@@ -93,6 +93,12 @@ func stripRawHTML(in string) string {
 		case nethtml.StartTagToken:
 			name, _ := z.TagName()
 			tag := string(name)
+			if skip == "" {
+				if safe, ok := safeFigureTag(z, tag, false); ok {
+					b.WriteString(safe)
+					continue
+				}
+			}
 			if skip != "" {
 				if tag == skip {
 					depth++
@@ -107,11 +113,21 @@ func stripRawHTML(in string) string {
 		case nethtml.SelfClosingTagToken:
 			name, _ := z.TagName()
 			tag := string(name)
+			if skip == "" {
+				if safe, ok := safeFigureTag(z, tag, true); ok {
+					b.WriteString(safe)
+					continue
+				}
+			}
 			if skip == "" && (tag == "script" || tag == "style" || tag == "iframe") {
 				skip, depth = tag, 1
 			}
 		case nethtml.EndTagToken:
 			name, _ := z.TagName()
+			if skip == "" && figureEndTags[string(name)] {
+				b.WriteString("</" + string(name) + ">")
+				continue
+			}
 			if skip != "" && string(name) == skip {
 				depth--
 				if depth == 0 {
@@ -242,4 +258,54 @@ func stripUnsafeInlineLinks(s string) string {
 		i = end + 1
 	}
 	return b.String()
+}
+
+// EditorY stores images as <figure data-layout="..."><img src alt title><figcaption>...<cite>...</cite></figcaption></figure>.
+// Those tags are kept when they carry only these attributes and the image URL is safe; every other
+// attribute (event handlers, styles) is dropped, and an image with an unsafe URL is removed.
+var figureEndTags = map[string]bool{"figure": true, "figcaption": true, "cite": true}
+
+func safeFigureTag(z *nethtml.Tokenizer, tag string, selfClosing bool) (string, bool) {
+	attrs := map[string]string{}
+	for {
+		k, v, more := z.TagAttr()
+		if len(k) > 0 {
+			attrs[strings.ToLower(string(k))] = string(v)
+		}
+		if !more {
+			break
+		}
+	}
+	attr := func(name, value string) string {
+		return " " + name + "=" + string(rune(34)) + html.EscapeString(value) + string(rune(34))
+	}
+	switch tag {
+	case "figure":
+		out := "<figure"
+		if l := attrs["data-layout"]; l == "box" || l == "container" || l == "full" {
+			out += attr("data-layout", l)
+		}
+		for _, a := range []string{"data-caption", "data-credit"} {
+			if v, ok := attrs[a]; ok {
+				out += attr(a, v)
+			}
+		}
+		return out + ">", true
+	case "img":
+		src := strings.TrimSpace(attrs["src"])
+		if src == "" || !MarkdownURLAllowed(src) {
+			return "", true
+		}
+		out := "<img" + attr("src", src)
+		for _, a := range []string{"alt", "title"} {
+			if v, ok := attrs[a]; ok {
+				out += attr(a, v)
+			}
+		}
+		_ = selfClosing
+		return out + ">", true
+	case "figcaption", "cite":
+		return "<" + tag + ">", true
+	}
+	return "", false
 }

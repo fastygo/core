@@ -21,7 +21,7 @@ func TestMarkdownSanitizedInRecordsAndExports(t *testing.T) {
 		{"javascript link", "[bad](javascript:alert(1))", []string{"javascript:"}},
 		{"javascript uppercase", "[bad](JaVaScRiPt:alert(1))", []string{"javascript:"}},
 		{"javascript entity", "[bad](javascript&#58;alert(1))", []string{"javascript"}},
-		{"image onerror", "<img src=x onerror=alert(1)>after", []string{"<img", "onerror"}},
+		{"image onerror", "<img src=x onerror=alert(1)>after", []string{"onerror"}}, // safe <img> is kept for EditorY figures; the handler is dropped
 		{"raw html", "<div class=\"raw\">inside</div><a href=\"javascript:alert(1)\" onclick=\"alert(2)\">link</a><b>bold tag</b>", []string{"<div", "onclick", "<b>", "javascript:"}},
 		{"reference link", "[bad][ref]\n[ref]: javascript:alert(1)", []string{"javascript:"}},
 	}
@@ -146,7 +146,7 @@ func TestMarkdownSanitizedInRecordsAndExports(t *testing.T) {
 func TestMarkdownSanitizerRemovesUnsafeRenderedHTML(t *testing.T) {
 	in := "<p onclick=\"alert(1)\">text</p><script>alert(2)</script><a href=\"javascript:alert(3)\">bad</a><img src=x onerror=\"alert(4)\"><a href=\"//evil.test\">x</a>"
 	got := sanitize.HTML(in)
-	for _, bad := range []string{"onclick", "<script", "javascript:", "<img", "onerror", "evil.test"} {
+	for _, bad := range []string{"onclick", "<script", "javascript:", "onerror", "evil.test"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("sanitized HTML contains %q: %s", bad, got)
 		}
