@@ -711,9 +711,9 @@ func stampPreferences(page string, r *http.Request) string {
 	skin := pick("adminity.skin", "sky", "sky", "minimal", "grafite")
 	density := pick("adminity.density", "comfortable", "comfortable", "compact")
 	lang := pick("adminity.locale", "en", "en", "ru")
-	attrs := "<html lang=\"" + lang + "\" data-theme=\"" + theme + "\" data-skin=\"" + skin + "\" data-density=\"" + density
+	attrs := "<html lang=\"" + lang + "\" data-theme=\"" + theme + "\" data-skin=\"" + skin + "\" data-density=\"" + density + "\""
 	if theme == "dark" {
-		attrs = "<html class=\"dark\" lang=\"" + lang + "\" data-theme=\"dark\" data-skin=\"" + skin + "\" data-density=\"" + density
+		attrs = "<html class=\"dark\" lang=\"" + lang + "\" data-theme=\"dark\" data-skin=\"" + skin + "\" data-density=\"" + density + "\""
 	}
 	return strings.Replace(page, "<html lang=\"en\"", attrs, 1)
 }

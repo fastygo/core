@@ -168,11 +168,11 @@ func TestSvelteShellStampsCookieThemeWithoutFlash(t *testing.T) {
 	pn := panel.New(svc, m, panel.Config{Dev: true, Media: st, UI: ui})
 	h := pn.Handler()
 	body := get(h, "/admin/").Body.String()
-	if !strings.Contains(body, `data-theme="system"`) || strings.Contains(body, `class="dark"`) {
+	if !strings.Contains(body, `<html lang="en" data-theme="system" data-skin="sky" data-density="comfortable">`) || strings.Contains(body, `class="dark"`) {
 		t.Errorf("default shell: %s", body[:min(len(body), 400)])
 	}
 	body = get(h, "/admin/", &http.Cookie{Name: "adminity.theme", Value: "dark"}, &http.Cookie{Name: "adminity.skin", Value: "grafite"}, &http.Cookie{Name: "adminity.locale", Value: "ru"}).Body.String()
-	if !strings.Contains(body, `<html class="dark" lang="ru" data-theme="dark" data-skin="grafite"`) {
+	if !strings.Contains(body, `<html class="dark" lang="ru" data-theme="dark" data-skin="grafite" data-density="comfortable">`) {
 		t.Errorf("cookie theme not stamped: %s", body[:min(len(body), 400)])
 	}
 	// Unknown cookie values fall back to defaults.
