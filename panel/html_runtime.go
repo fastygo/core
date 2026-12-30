@@ -294,7 +294,8 @@ func fsGlobCSS(p *Panel) (string, error) {
 		return "", err
 	}
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".css") {
+		// The panel stylesheet is index-*.css; lazily loaded chunks (EditorY) add other CSS files.
+		if strings.HasPrefix(e.Name(), "index-") && strings.HasSuffix(e.Name(), ".css") {
 			return "assets/" + e.Name(), nil
 		}
 	}
