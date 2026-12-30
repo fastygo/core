@@ -4,6 +4,7 @@ import Form from "./components/Form.svelte";
 import Cell from "./components/Cell.svelte";
 import { toLocalInput, fromLocalInput, saveDateTime } from "./lib/temporal";
 import { formatMoneyTotal } from "./lib/money";
+import { app } from "./lib/state.svelte";
 import type { Field, Row } from "./lib/api";
 
 const field = (name: string, type: string, control: string, column = control): Field =>
@@ -69,7 +70,8 @@ describe("date and datetime presentation", () => {
     }
   });
 
-  it("shows stored UTC in local time and saves UTC ISO", async () => {
+  it("shows stored UTC in the profile time zone and saves UTC ISO", async () => {
+    app.timezone = "Europe/Moscow";
     const c = await openForm();
     const input = c.querySelector("#in-occurredAt") as HTMLInputElement;
     expect(input.type).toBe("datetime-local");
@@ -95,6 +97,8 @@ describe("date and datetime presentation", () => {
 
     const c3 = await openForm();
     expect((c3.querySelector("#in-occurredAt") as HTMLInputElement).value).toBe("2027-01-01T01:15");
+    cleanup();
+    app.timezone = "UTC";
   });
 
   it("round-trips offsets, empty values and seconds", () => {
@@ -112,5 +116,13 @@ describe("date and datetime presentation", () => {
     expect(formatMoneyTotal(43200, { USD: 43200 }, "number", "en-US")).toBe("$43,200.00");
     expect(formatMoneyTotal(300, { USD: 100, EUR: 200 }, "number", "en-US")).toBe("€200.00 + $100.00");
     expect(formatMoneyTotal(1250, { USD: 1250 }, "money", "en-US")).toBe("$12.50");
+  });
+});
+
+describe("profile time zone conversion", () => {
+  it("round-trips through a non-browser zone", () => {
+    expect(toLocalInput("2026-12-30T04:35:00Z", "America/New_York")).toBe("2026-12-29T23:35");
+    expect(fromLocalInput("2026-12-29T23:35", "America/New_York")).toBe("2026-12-30T04:35:00Z");
+    expect(saveDateTime("2026-12-29T23:35", "2026-12-30T04:35:00Z", "America/New_York")).toBe("2026-12-30T04:35:00Z");
   });
 });
