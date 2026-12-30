@@ -59,7 +59,7 @@ func TestColumnTenancySharedCollectionReadsIsolated(t *testing.T) {
 	}
 	m := openMeta(t, ":memory:")
 	tenancy := func() *panel.Tenancy {
-		return &panel.Tenancy{Column: "team_id", Of: func(context.Context, meta.Session) []panel.Tenant {
+		return &panel.Tenancy{Column: "team_id", TenantScoped: map[string]bool{"contacts": false}, Of: func(context.Context, meta.Session) []panel.Tenant {
 			return []panel.Tenant{{ID: "alpha", Name: "Alpha"}, {ID: "beta", Name: "Beta"}}
 		}}
 	}

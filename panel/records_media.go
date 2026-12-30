@@ -70,14 +70,21 @@ func toStringSlice(v any) ([]string, bool) {
 }
 
 // tenantHasMedia reports whether the active tenant has an upload with this digest.
+// Media records without a tenant are legacy or unowned: only callers outside a tenant
+// (offline or single-tenant administration) may attach them.
 func (p *Panel) tenantHasMedia(ctx context.Context, digest string) bool {
 	recs, err := p.mediaRecords(ctx)
 	if err != nil {
 		return false
 	}
 	tid := activeTenantID(ctx)
+	inTenant := p.cfg.Tenancy != nil && tenantOf(ctx) != nil
 	for _, rec := range recs {
-		if str(rec.Data["digest"]) == digest && (str(rec.Data["tenant"]) == tid || str(rec.Data["tenant"]) == "") {
+		if str(rec.Data["digest"]) != digest {
+			continue
+		}
+		owner := str(rec.Data["tenant"])
+		if owner == tid || (owner == "" && !inTenant) {
 			return true
 		}
 	}

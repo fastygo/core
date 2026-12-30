@@ -40,7 +40,7 @@ func TestColumnTenancyKeepsSharedCollectionsVisible(t *testing.T) {
 		}
 	}
 	m := openMeta(t, ":memory:")
-	p := New(svc, m, Config{Media: st, Dev: true, Tenancy: &Tenancy{Column: "team_id", Of: func(context.Context, meta.Session) []Tenant {
+	p := New(svc, m, Config{Media: st, Dev: true, Tenancy: &Tenancy{Column: "team_id", TenantScoped: map[string]bool{"contacts": false}, Of: func(context.Context, meta.Session) []Tenant {
 		return []Tenant{{ID: "alpha", Name: "Alpha"}, {ID: "beta", Name: "Beta"}}
 	}}})
 	if err := p.SeedRoles(ctx); err != nil {

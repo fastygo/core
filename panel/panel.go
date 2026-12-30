@@ -586,6 +586,9 @@ func (p *Panel) me(ctx context.Context, s meta.Session) map[string]any {
 
 // resources lists every resource the panel knows, derived from dataset schemas.
 func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
+	if p.cfg.Tenancy != nil && p.cfg.Tenancy.Column != "" && tenantOf(ctx) != nil {
+		p.syncTenantCollections(ctx)
+	}
 	ds, err := p.svc.ListDatasets(ctx, domain.OfflinePrincipal{})
 	if err != nil {
 		return nil, err
@@ -603,7 +606,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
-			out = append(out, p.applyResourceActions(ctx, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(applyTenantField(ctx, res))))))
+			out = append(out, p.applyResourceActions(ctx, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(p.resourceTenantField(ctx, res))))))
 		}
 	}
 	return out, nil

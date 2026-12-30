@@ -9,25 +9,7 @@ import (
 	"github.com/fastygo/core/schema"
 )
 
-// tenantBearing reports whether a collection without Tenancy.Column still holds tenant data:
-// it references a tenant-split collection (activities.dealId, tasks.dealId), or it is a CRM
-// log or inbound collection keyed by record id (audit_log.entityId, intake.promotedDealId).
-func tenantBearing(res schema.Resource, split map[string]bool) bool {
-	for _, f := range res.Fields {
-		if f.Target != "" && f.Target != res.Collection && split[f.Target] {
-			return true
-		}
-	}
-	switch res.Collection {
-	case "audit_log":
-		return true
-	case "intake":
-		return true
-	}
-	return false
-}
-
-// ensureTenantColumn adds Tenancy.Column to a tenant-bearing collection that lacks it and
+// ensureTenantColumn adds Tenancy.Column to a tenant-scoped collection that lacks it and
 // backfills existing rows from the tenant-split record they reference. Rows whose owner cannot
 // be determined stay without the column and are hidden from tenant principals.
 func (p *Panel) ensureTenantColumn(ctx context.Context, d domain.Dataset, res schema.Resource, split map[string]bool) (domain.Dataset, bool) {
@@ -55,10 +37,7 @@ func (p *Panel) ensureTenantColumn(ctx context.Context, d domain.Dataset, res sc
 	if err != nil {
 		return d, false
 	}
-	nd := d
-	nd.EntityModel = raw
-	nd.EntityFingerprint = ""
-	updated, err := p.svc.CreateDataset(ctx, domain.OfflinePrincipal{}, nd)
+	updated, err := p.svc.SetDatasetSchema(ctx, domain.OfflinePrincipal{}, d.ID, raw)
 	if err != nil {
 		p.log.Warn("tenant column migration failed", "resource", res.Key(), "err", err)
 		return d, false

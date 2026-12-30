@@ -430,6 +430,11 @@ func (p *Panel) UnreferencedBlobs(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	referenced := map[string]bool{}
+	// Blobs are deduplicated store-wide, so every tenant's media records count as references,
+	// even when the caller context carries a tenant scope.
+	if _, scoped := domain.TenantScopeFrom(ctx); scoped {
+		ctx = domain.WithTenantScope(ctx, domain.TenantScope{ID: "all-tenants", DisableDefaultField: true})
+	}
 	recs, err := p.mediaRecords(ctx)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return nil, err

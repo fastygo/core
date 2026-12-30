@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/fastygo/core/schema"
@@ -31,8 +32,8 @@ func (p tenantPrincipal) TenantID() string { return domain.PrincipalTenant(p.Pri
 
 // bindTenant wraps pr for the tenant of ctx and denies snapshot capabilities.
 // With column tenancy the principal is also bound to the active tenant with domain.WithTenant,
-// so fastygo/server filters records of collections split by Tenancy.Column. The default tenant
-// field is disabled (SetTenantField("")), so every other collection stays shared.
+// so fastygo/server filters records. Every collection is registered either as tenant-scoped or
+// as explicitly shared before the principal is returned.
 func (p *Panel) bindTenant(ctx context.Context, pr domain.Principal) domain.Principal {
 	if p.cfg.Tenancy == nil || tenantOf(ctx) == nil || pr == nil {
 		return pr
@@ -44,11 +45,11 @@ func (p *Panel) bindTenant(ctx context.Context, pr domain.Principal) domain.Prin
 	return tenantPrincipal{Principal: pr}
 }
 
-// syncTenantCollections registers the tenant field of every collection that has Tenancy.Column
-// and marks truly shared collections (reference contacts, ...) as shared. Collections that hold
-// tenant data without the column (audit_log, activities, tasks, intake) get the column added and
-// backfilled first, then are scoped too. Media metadata is scoped on its own tenant field. It runs before a
-// tenant-bound principal is handed out and repeats when the set of datasets changes.
+// syncTenantCollections registers every collection of every dataset. Under column tenancy each
+// collection is tenant-scoped unless Tenancy.TenantScoped explicitly marks it shared. A scoped
+// collection without Tenancy.Column gets the column added and backfilled first. Media metadata is
+// scoped on its own tenant field. It runs before a tenant-bound principal is handed out and repeats
+// when the set of datasets changes.
 func (p *Panel) syncTenantCollections(ctx context.Context) {
 	if p.svc == nil {
 		return
@@ -66,36 +67,46 @@ func (p *Panel) syncTenantCollections(ctx context.Context) {
 		}
 		rs, err := schema.Resources(d.ID, d.EntityModel)
 		if err != nil {
+			// Fail closed: scope every collection the raw model names.
+			var raw struct {
+				Collections []struct {
+					Name string `json:"name"`
+				} `json:"collections"`
+			}
+			_ = json.Unmarshal(d.EntityModel, &raw)
+			for _, c := range raw.Collections {
+				want[d.ID+"/"+c.Name] = col
+			}
 			continue
 		}
+		// Backfill sources are collections that already carry the tenant column.
 		split := map[string]bool{}
 		for _, res := range rs {
-			if _, ok := res.Field(col); ok {
+			if _, ok := res.Field(col); ok && p.cfg.Tenancy.collectionTenantScoped(d.ID, res.Collection) {
 				split[res.Collection] = true
 			}
 		}
-		if len(split) > 0 {
-			for _, res := range rs {
-				if split[res.Collection] || !tenantBearing(res, split) {
-					continue
-				}
-				if nd, ok := p.ensureTenantColumn(ctx, d, res, split); ok {
-					d = nd
-					split[res.Collection] = true
-				}
-			}
-		}
 		for _, res := range rs {
-			field := ""
-			if split[res.Collection] {
-				field = col
-			}
+			key := res.Dataset + "/" + res.Collection
 			if d.ID == p.mediaDataset() && res.Collection == mediaCollection {
 				if _, ok := res.Field("tenant"); ok {
-					field = "tenant"
+					want[key] = "tenant"
+				} else {
+					want[key] = col
+				}
+				continue
+			}
+			if !p.cfg.Tenancy.collectionTenantScoped(d.ID, res.Collection) {
+				want[key] = ""
+				continue
+			}
+			if _, ok := res.Field(col); !ok {
+				if nd, ok := p.ensureTenantColumn(ctx, d, res, split); ok {
+					d = nd
 				}
 			}
-			want[res.Dataset+"/"+res.Collection] = field
+			// Even if the migration failed, scope the collection: rows without the field stay hidden.
+			want[key] = col
 		}
 	}
 	p.tenantFieldsMu.Lock()
@@ -127,4 +138,13 @@ func (p *Panel) syncTenantCollections(ctx context.Context) {
 		}
 		p.tenantFieldsDone[key] = field
 	}
+}
+
+// resourceTenantField applies the tenant column to a resource unless Tenancy.TenantScoped
+// explicitly marks the collection shared.
+func (p *Panel) resourceTenantField(ctx context.Context, res schema.Resource) schema.Resource {
+	if p.cfg.Tenancy != nil && !p.cfg.Tenancy.collectionTenantScoped(res.Dataset, res.Collection) {
+		return res
+	}
+	return applyTenantField(ctx, res)
 }

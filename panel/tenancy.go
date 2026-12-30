@@ -29,12 +29,32 @@ type Tenancy struct {
 	// Column is an optional Entity v3 field name (such as "team_id" or "tenantId")
 	// used to narrow records inside shared datasets.
 	Column string
+	// TenantScoped overrides the column-tenancy policy per collection. Keys are a collection name
+	// ("contacts") or "dataset/collection"; the dataset-specific key wins.
+	// Under column tenancy every collection is tenant-scoped unless its value is false (shared).
+	// These flags live only in panel configuration and do not change Entity v3 schemas.
+	TenantScoped map[string]bool `json:"tenantScoped,omitempty"`
 	// Of returns the tenants the signed-in session may access.
 	// A user with no tenants is denied access to the panel.
 	Of func(ctx context.Context, s meta.Session) []Tenant
 	// Label is shown above the tenant switcher (e.g. "Team", "Shop").
 	// Empty defaults to the localized "Workspace" label in the UI.
 	Label string
+}
+
+// collectionTenantScoped reports whether column tenancy scopes collection. The default is true;
+// only an explicit false flag marks a collection as shared.
+func (t *Tenancy) collectionTenantScoped(dataset, collection string) bool {
+	if t == nil || t.TenantScoped == nil {
+		return true
+	}
+	if v, ok := t.TenantScoped[dataset+"/"+collection]; ok {
+		return v
+	}
+	if v, ok := t.TenantScoped[collection]; ok {
+		return v
+	}
+	return true
 }
 
 type tenantKey struct{}
