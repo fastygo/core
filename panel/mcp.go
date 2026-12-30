@@ -121,7 +121,7 @@ func (p *Panel) MCPHandler() http.Handler {
 		r.ContentLength = int64(len(body))
 		rec := &capture{header: http.Header{}}
 		server.ServeHTTP(rec, r)
-		out := p.scopeMCPResponse(r, s, rec.body.Bytes())
+		out := p.scopeMCPResponse(r, s, p.mapMCPRecordError(r.Context(), body, rec.body.Bytes()))
 		for k, v := range rec.header {
 			w.Header()[k] = v
 		}

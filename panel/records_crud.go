@@ -151,7 +151,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 	stampTenant(r.Context(), res, data)
 	rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, body.ID, data)
 	if err != nil {
-		coreErr(w, err)
+		p.recordErr(w, r, res.Dataset, res.Collection, err)
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "created")
@@ -276,7 +276,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 	}
 	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"), data, body.Version)
 	if err != nil {
-		coreErr(w, err)
+		p.recordErr(w, r, res.Dataset, res.Collection, err)
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "updated")
@@ -466,7 +466,7 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 			}
 		}
 		if err != nil {
-			failed[id] = err.Error()
+			failed[id] = p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)
 			continue
 		}
 		done++

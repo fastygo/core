@@ -83,6 +83,10 @@ func (p *Panel) moduleMCPCall(r *http.Request, s meta.Session, body []byte) ([]b
 	}
 	out, err := p.ExecuteModuleAction(r.Context(), s, ds, action, input)
 	if err != nil {
+		collection, _ := args["collection"].(string)
+		if e := p.mcpRecordError(r.Context(), ds, collection, err); e != nil {
+			return recordMCPError(call.ID, e), true
+		}
 		return rpcServiceError(call.ID, err), true
 	}
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": call.ID, "result": out})

@@ -100,7 +100,13 @@ export type Field = {
   name: string; label: string; type: string; control: string; column: string;
   required: boolean; pii: boolean; options?: string[]; target?: string; sortable: boolean; readonly?: boolean; filterable?: boolean; filterOrder?: number; filterChoices?: string[]; format?: "date" | "datetime" | "money"; currencyField?: string;
   section?: string; step?: number; visibleWhen?: FieldCondition; repeaterFields?: RepeaterField[]; translatable?: boolean;
+  attributeSets?: AttributeSet[]; attributeSetField?: string;
 };
+export type Attribute = {
+  name: string; label: string; type: string; required?: boolean; nullable?: boolean; default?: any;
+  minLength?: number; maxLength?: number; minimum?: number; maximum?: number; currency?: string; options?: string[];
+};
+export type AttributeSet = { name: string; title?: string; attributes: Attribute[] };
 export type ActionField = { name: string; label: string; type?: string; required?: boolean; options?: string[] };
 export type ResourceAction = { name: string; label: string; scope: "row" | "header"; tone?: string; confirm?: string; fields?: ActionField[] };
 export type Resource = {

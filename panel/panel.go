@@ -144,6 +144,16 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 	for _, ep := range cfg.ExternalPlugins {
 		p.RegisterPlugin(ep)
 	}
+	if p.svc != nil && p.cfg.Tenancy != nil && p.cfg.Tenancy.Column != "" {
+		ds, err := p.svc.ListDatasets(context.Background(), domain.OfflinePrincipal{})
+		if err == nil {
+			for _, d := range ds {
+				if err := p.checkGlobalUniqueness(d); err != nil {
+					panic(err)
+				}
+			}
+		}
+	}
 	p.routes()
 	return p
 }

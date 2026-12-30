@@ -182,6 +182,9 @@ var htmlForm = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defin
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 {{if .Version}}<input type="hidden" name="version" value="{{.Version}}">{{end}}
 {{range .FormFields}}
+{{if eq .Type "attribute-marker"}}{{if not .Readonly}}<input type="hidden" name="_attributes.{{.Name}}" value="1">{{end}}
+{{else if eq .Type "attribute-error"}}<div class="field"><label>{{.Label}}</label><p role="alert" class="error">{{.Error}}</p></div>
+{{else}}
 <div class="field">
 <label for="f-{{.Name}}">{{.Label}}</label>
 {{if .Options}}
@@ -192,6 +195,12 @@ var htmlForm = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defin
 </select>
 {{else if eq .Type "textarea"}}
 <textarea id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}{{if .Readonly}} readonly{{end}}>{{.Value}}</textarea>
+{{else if eq .Type "attribute-boolean"}}
+<select id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}{{if .Readonly}} disabled{{end}}>
+<option value="">—</option>
+<option value="true"{{if eq .Value "true"}} selected{{end}}>true</option>
+<option value="false"{{if eq .Value "false"}} selected{{end}}>false</option>
+</select>
 {{else if eq .Type "checkbox"}}
 <input id="f-{{.Name}}" name="{{.Name}}" type="checkbox" value="true"{{if eq .Value "true"}} checked{{end}}{{if .Readonly}} disabled{{end}}>
 {{else}}
@@ -199,6 +208,7 @@ var htmlForm = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defin
 {{end}}
 {{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
 </div>
+{{end}}
 {{end}}
 <div class="row"><button type="submit" class="primary">Save</button><a href="{{.Resource}}">Cancel</a></div>
 </form>
@@ -651,6 +661,14 @@ func (p *Panel) buildHTMLFormFields(res schema.Resource, values map[string]any, 
 		if f.Name == res.TenantField {
 			continue
 		}
+		if len(f.AttributeSets) > 0 {
+			if e := errs[f.Name]; e != "" {
+				out = append(out, htmlFormField{Name: f.Name, Label: f.Label, Type: "attribute-error", Error: e, Readonly: true})
+			}
+			out = append(out, htmlAttributeFields(f, values, errs)...)
+			out = append(out, htmlFormField{Name: f.Name, Type: "attribute-marker", Readonly: f.Readonly})
+			continue
+		}
 		// Read-only fields (for example CRM pipeline, stage and status) are shown disabled, as in Svelte.
 		out = append(out, htmlFormField{
 			Readonly: f.Readonly,
@@ -732,6 +750,22 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 		if f.Readonly || f.Name == res.TenantField {
 			continue
 		}
+		if len(f.AttributeSets) > 0 {
+			selected := ""
+			if f.AttributeSetField != "" {
+				if v, ok := r.PostForm[f.AttributeSetField]; ok && len(v) > 0 {
+					selected = strings.TrimSpace(v[0])
+				} else {
+					selected = str(values[f.AttributeSetField])
+				}
+			}
+			if attrs, ok := htmlAttributeInput(r.PostForm, f, selected, values); ok {
+				if len(attrs) > 0 || id != "" {
+					rawIn[f.Name] = attrs
+				}
+				continue
+			}
+		}
 		if f.Control == "toggle" {
 			rawIn[f.Name] = r.PostForm.Get(f.Name) == "true"
 			continue
@@ -759,7 +793,7 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 		stampTenant(r.Context(), res, data)
 		rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, "", data)
 		if err != nil {
-			renderForm(http.StatusUnprocessableEntity, rawIn, nil, err.Error())
+			htmlRecordError(p, r, res.Dataset, res.Collection, err, renderForm, rawIn)
 			return
 		}
 		p.activity(r.Context(), s, res, rec.ID, "created")
@@ -773,7 +807,7 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 	}
 	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, id, data, ver)
 	if err != nil {
-		renderForm(http.StatusUnprocessableEntity, rawIn, nil, err.Error())
+		htmlRecordError(p, r, res.Dataset, res.Collection, err, renderForm, rawIn)
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "updated")
@@ -783,4 +817,12 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 	}
 	p.addHistory(r.Context(), res, actor(s), rec.ID, "updated", before, rec.Data)
 	http.Redirect(w, r, p.cfg.Path+"/r/"+dataset+"/"+collection+"/"+url.PathEscape(rec.ID), http.StatusSeeOther)
+}
+
+func htmlRecordError(p *Panel, r *http.Request, ds, collection string, err error, render func(int, map[string]any, map[string]string, string), values map[string]any) {
+	if e := p.classifyRecordError(r.Context(), ds, collection, err); e != nil {
+		render(http.StatusUnprocessableEntity, values, e.fields, e.message)
+		return
+	}
+	render(http.StatusUnprocessableEntity, values, nil, err.Error())
 }

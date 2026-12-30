@@ -86,6 +86,9 @@ type Field struct {
 	RepeaterFields []RepeaterField `json:"repeaterFields,omitempty"`
 	// Translatable marks a field whose value is a map of locale code to translated text.
 	Translatable bool `json:"translatable,omitempty"`
+	// AttributeSets describes typed inputs stored inside this json field.
+	AttributeSets     []AttributeSet `json:"attributeSets,omitempty"`
+	AttributeSetField string         `json:"attributeSetField,omitempty"`
 	// temporalFixed is set when the schema declares the date or datetime presentation explicitly.
 	temporalFixed bool
 }
@@ -304,6 +307,7 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 			inferPresentation(&fd, c.Fields, hintFor(ci, fi))
 			r.Fields = append(r.Fields, fd)
 		}
+		attachAttributeSets(&r, c)
 		r.TitleField = titleField(r.Fields)
 		r.TabField = tabField(c.Name, r.Fields)
 		out = append(out, r)

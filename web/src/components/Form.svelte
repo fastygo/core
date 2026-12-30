@@ -4,6 +4,7 @@
   import Combobox from "./Combobox.svelte";
   import Lightbox from "./Lightbox.svelte";
   import RichEditor from "./RichEditor.svelte";
+  import Attributes from "./Attributes.svelte";
   import { api, base, ApiError, type Field, type FormSection, type Resource, type Row } from "../lib/api";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { app, t, toast } from "../lib/state.svelte";
@@ -44,6 +45,7 @@
   const locales = ["en", "ru"];
 
   function initial(f: Field, v: any) {
+    if (f.attributeSets?.length) return v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {};
     if (f.translatable) {
       if (v && typeof v === "object" && !Array.isArray(v)) return { ...v };
       return v ? { [app.locale]: String(v) } : { en: "", ru: "" };
@@ -162,6 +164,16 @@
     for (const f of resource!.fields) {
       if (f.readonly) continue;
       let v = values[f.name];
+      if (f.attributeSets?.length) {
+        const set = f.attributeSetField ? f.attributeSets.find((s) => s.name === values[f.attributeSetField!]) : f.attributeSets[0];
+        const attrs: Record<string, any> = {};
+        for (const a of set?.attributes ?? []) {
+          if (v && Object.prototype.hasOwnProperty.call(v, a.name)) attrs[a.name] = v[a.name];
+        }
+        if (!editing && !f.required && Object.keys(attrs).length === 0) continue;
+        data[f.name] = attrs;
+        continue;
+      }
       if (!f.translatable) {
         if (tc(f) === "datetime") v = saveDateTime(v, record?.data[f.name], app.timezone);
         if (f.control === "number" || f.control === "money" || f.control === "decimal") v = v === "" ? null : Number(String(v).replace(",", "."));
@@ -184,7 +196,7 @@
     } catch (err) {
       if (err instanceof ApiError) {
         errors = err.fields ?? {};
-        message = err.status === 409 ? t("conflict") : err.message;
+        message = err.status === 409 && err.code !== "duplicate" ? t("conflict") : err.message;
         revealFirstError();
       } else message = String(err);
     } finally {
@@ -204,7 +216,7 @@
   }
 
   function beforeUnload(e: BeforeUnloadEvent) { if (dirty) e.preventDefault(); }
-  const full = (f: Field) => ["textarea", "markdown", "repeater", "gallery", "json", "manyToMany"].includes(f.control);
+  const full = (f: Field) => !!f.attributeSets?.length || ["textarea", "markdown", "repeater", "gallery", "json", "manyToMany"].includes(f.control);
   function wrapRich(name: string, openTag: string, closeTag: string) {
     const cur = String(values[name] ?? "");
     const el = document.getElementById("in-" + name) as HTMLTextAreaElement | null;
@@ -363,6 +375,8 @@
           {#if values[f.name]}<a href={base + "/api/uploads/" + values[f.name]} target="_blank" rel="noopener">{String(values[f.name]).slice(0, 12)}</a><button type="button" class="sm" onclick={() => { values[f.name] = ""; changed(); }}>{t("clear")}</button>{/if}
           <input id={"in-" + f.name} type="file" onchange={(e) => uploadMedia(f.name, e.currentTarget.files?.[0])} aria-invalid={errors[f.name] ? "true" : undefined} />
         </div>
+      {:else if f.attributeSets?.length}
+        <Attributes {f} value={values[f.name] ?? {}} selected={f.attributeSetField ? values[f.attributeSetField] : undefined} {errors} onchange={(v) => { values[f.name] = v; changed(); }} />
       {:else if f.control === "json"}
         <textarea id={"in-" + f.name} bind:value={values[f.name]} oninput={changed} style="font-family: var(--font-mono)" aria-invalid={errors[f.name] ? "true" : undefined}></textarea>
       {:else if f.control === "toggle"}

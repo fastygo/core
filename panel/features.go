@@ -387,6 +387,10 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 		Input:      body.Input,
 	})
 	if err != nil {
+		if p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err) != nil {
+			p.recordErr(w, r, res.Dataset, res.Collection, err)
+			return
+		}
 		writeErr(w, http.StatusUnprocessableEntity, "action_failed", err.Error())
 		return
 	}

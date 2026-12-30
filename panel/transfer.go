@@ -106,7 +106,11 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		created, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, rawID, data)
 		if err != nil {
 			failed++
-			rowErrors = append(rowErrors, map[string]any{"row": rowNum, "error": err.Error()})
+			rowError := map[string]any{"row": rowNum, "error": p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)}
+			if e := p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err); e != nil && len(e.fields) > 0 {
+				rowError["fields"] = e.fields
+			}
+			rowErrors = append(rowErrors, rowError)
 			continue
 		}
 		p.activity(r.Context(), s, res, created.ID, "created")
