@@ -1,0 +1,677 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "KanbanCard",
+  "description": "Movable board card with a title, optional badge and drag handle, and metadata for money (tabular numerals), person and last activity (datetime). Space or Enter picks up the card; pressing it again drops the card. Arrow keys move a picked-up card between columns and positions, and Escape cancels. The active and dragging variants represent an elevated card; a polite live region announces pickup, movement, drop and cancellation.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "space.2"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "width": "full",
+        "position": "relative",
+        "shadow": {
+          "$token": "shadow.sm"
+        },
+        "typography": {
+          "$token": "typography.body"
+        }
+      },
+      "density": {
+        "comfortable": {
+          "padding": 16
+        },
+        "compact": {
+          "padding": 8
+        }
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "active": {
+          "shadow": {
+            "$token": "shadow.lg"
+          },
+          "borderColor": {
+            "$token": "color.ring"
+          }
+        },
+        "selected": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "borderColor": {
+            "$token": "color.primary"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled"
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      }
+    },
+    "header": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "start",
+        "gap": {
+          "$token": "space.2"
+        },
+        "justify": "between"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.body-strong"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "grow": true,
+        "truncate": {
+          "ellipsis": true,
+          "lines": 2
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.title",
+          "mode": "read"
+        }
+      }
+    },
+    "drag-handle": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": {
+          "$token": "space.2"
+        },
+        "justify": "center",
+        "width": {
+          "$token": "density.controlHeight"
+        },
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "cursor": "pointer"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "background": {
+            "$token": "color.muted"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "disabled": {
+          "opacity": "disabled"
+        }
+      },
+      "media": {
+        "coarse": {
+          "width": 48,
+          "height": 48,
+          "minHeight": 48,
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "icon": {
+        "name": "more",
+        "position": "start"
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "item.dragLabel"
+          },
+          "aria-pressed": {
+            "$": "item.dragging"
+          },
+          "aria-keyshortcuts": "Space Enter ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
+        }
+      },
+      "bind": {
+        "actions": {
+          "dragStart": {
+            "action": "pickUp"
+          }
+        }
+      },
+      "keyboard": {
+        "Space": [
+          {
+            "action": "pickUp",
+            "preventDefault": true,
+            "params": {
+              "id": {
+                "$": "item.id"
+              }
+            },
+            "when": {
+              "not": {
+                "$": "item.dragging"
+              }
+            }
+          },
+          {
+            "action": "drop",
+            "preventDefault": true,
+            "params": {
+              "id": {
+                "$": "item.id"
+              }
+            },
+            "when": {
+              "$": "item.dragging"
+            }
+          }
+        ],
+        "Enter": [
+          {
+            "action": "pickUp",
+            "preventDefault": true,
+            "params": {
+              "id": {
+                "$": "item.id"
+              }
+            },
+            "when": {
+              "not": {
+                "$": "item.dragging"
+              }
+            }
+          },
+          {
+            "action": "drop",
+            "preventDefault": true,
+            "params": {
+              "id": {
+                "$": "item.id"
+              }
+            },
+            "when": {
+              "$": "item.dragging"
+            }
+          }
+        ],
+        "ArrowUp": {
+          "action": "moveUp",
+          "preventDefault": true,
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          },
+          "when": {
+            "$": "item.dragging"
+          }
+        },
+        "ArrowDown": {
+          "action": "moveDown",
+          "preventDefault": true,
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          },
+          "when": {
+            "$": "item.dragging"
+          }
+        },
+        "ArrowLeft": {
+          "action": "moveLeft",
+          "preventDefault": true,
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          },
+          "when": {
+            "$": "item.dragging"
+          }
+        },
+        "ArrowRight": {
+          "action": "moveRight",
+          "preventDefault": true,
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          },
+          "when": {
+            "$": "item.dragging"
+          }
+        },
+        "Escape": {
+          "action": "cancel",
+          "preventDefault": true,
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          },
+          "when": {
+            "$": "item.dragging"
+          }
+        }
+      }
+    },
+    "badge": {
+      "base": {
+        "display": "none",
+        "direction": "row",
+        "align": "center",
+        "gap": {
+          "$token": "space.2"
+        },
+        "justify": "center",
+        "height": {
+          "$token": "density.badgeHeight"
+        },
+        "padding": {
+          "block": 0,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.badge",
+          "mode": "read"
+        }
+      }
+    },
+    "meta": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "space.2"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "money": {
+      "base": {
+        "typography": {
+          "$token": "typography.body-strong"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.money",
+          "mode": "read"
+        }
+      }
+    },
+    "contact": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.contact",
+          "mode": "read"
+        }
+      }
+    },
+    "last-activity": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.lastActivity",
+          "mode": "read"
+        }
+      }
+    },
+    "announcement": {
+      "base": {
+        "position": "absolute",
+        "width": 0,
+        "height": 0,
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.announcement",
+          "mode": "read"
+        }
+      },
+      "aria": {
+        "role": "status",
+        "live": {
+          "politeness": "polite",
+          "atomic": true,
+          "relevant": [
+            "additions",
+            "text"
+          ]
+        }
+      }
+    }
+  },
+  "defaultVariant": "default",
+  "variants": {
+    "default": {},
+    "with-badge": {
+      "badge": {
+        "base": {
+          "display": "inline-flex"
+        }
+      }
+    },
+    "dragging": {
+      "root": {
+        "base": {
+          "shadow": {
+            "$token": "shadow.lg"
+          },
+          "borderColor": {
+            "$token": "color.ring"
+          }
+        }
+      }
+    },
+    "dragging-with-badge": {
+      "root": {
+        "base": {
+          "shadow": {
+            "$token": "shadow.lg"
+          },
+          "borderColor": {
+            "$token": "color.ring"
+          }
+        }
+      },
+      "badge": {
+        "base": {
+          "display": "inline-flex"
+        }
+      }
+    }
+  },
+  "bind": {
+    "actions": {
+      "pickUp": {
+        "action": "pickUp"
+      },
+      "drop": {
+        "action": "drop"
+      },
+      "moveUp": {
+        "action": "moveUp"
+      },
+      "moveDown": {
+        "action": "moveDown"
+      },
+      "moveLeft": {
+        "action": "moveLeft"
+      },
+      "moveRight": {
+        "action": "moveRight"
+      },
+      "cancel": {
+        "action": "cancel"
+      }
+    }
+  },
+  "keyboard": {
+    "Space": [
+      {
+        "action": "pickUp",
+        "preventDefault": true,
+        "params": {
+          "id": {
+            "$": "item.id"
+          }
+        },
+        "when": {
+          "not": {
+            "$": "item.dragging"
+          }
+        }
+      },
+      {
+        "action": "drop",
+        "preventDefault": true,
+        "params": {
+          "id": {
+            "$": "item.id"
+          }
+        },
+        "when": {
+          "$": "item.dragging"
+        }
+      }
+    ],
+    "Enter": [
+      {
+        "action": "pickUp",
+        "preventDefault": true,
+        "params": {
+          "id": {
+            "$": "item.id"
+          }
+        },
+        "when": {
+          "not": {
+            "$": "item.dragging"
+          }
+        }
+      },
+      {
+        "action": "drop",
+        "preventDefault": true,
+        "params": {
+          "id": {
+            "$": "item.id"
+          }
+        },
+        "when": {
+          "$": "item.dragging"
+        }
+      }
+    ],
+    "ArrowUp": {
+      "action": "moveUp",
+      "preventDefault": true,
+      "params": {
+        "id": {
+          "$": "item.id"
+        }
+      },
+      "when": {
+        "$": "item.dragging"
+      }
+    },
+    "ArrowDown": {
+      "action": "moveDown",
+      "preventDefault": true,
+      "params": {
+        "id": {
+          "$": "item.id"
+        }
+      },
+      "when": {
+        "$": "item.dragging"
+      }
+    },
+    "ArrowLeft": {
+      "action": "moveLeft",
+      "preventDefault": true,
+      "params": {
+        "id": {
+          "$": "item.id"
+        }
+      },
+      "when": {
+        "$": "item.dragging"
+      }
+    },
+    "ArrowRight": {
+      "action": "moveRight",
+      "preventDefault": true,
+      "params": {
+        "id": {
+          "$": "item.id"
+        }
+      },
+      "when": {
+        "$": "item.dragging"
+      }
+    },
+    "Escape": {
+      "action": "cancel",
+      "preventDefault": true,
+      "params": {
+        "id": {
+          "$": "item.id"
+        }
+      },
+      "when": {
+        "$": "item.dragging"
+      }
+    }
+  },
+  "aria": {
+    "role": "group",
+    "attributes": {
+      "aria-labelledby": {
+        "parts": [
+          "title"
+        ]
+      },
+      "aria-roledescription": {
+        "$": "item.roleDescription"
+      },
+      "aria-description": {
+        "$": "item.instructions"
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

@@ -1,0 +1,534 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "KpiTile",
+  "description": "Key performance indicator with a label, a value in tabular numerals, a directional delta and an optional currency code. The sparkline part and currency part are optional and hidden by default. While loading, skeleton parts replace the label, value and delta.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "space.2"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "width": "full"
+      },
+      "density": {
+        "comfortable": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        },
+        "compact": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "states": {
+        "default": {},
+        "loading": {
+          "opacity": "muted"
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        }
+      }
+    },
+    "header": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": {
+          "$token": "space.2"
+        },
+        "justify": "between"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "label": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "none"
+        }
+      },
+      "bind": {
+        "text": {
+          "$": "item.label",
+          "mode": "read"
+        }
+      }
+    },
+    "currency": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "display": "none"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "item.currency",
+          "mode": "read"
+        }
+      }
+    },
+    "value-row": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "baseline",
+        "gap": {
+          "$token": "space.2"
+        },
+        "justify": "between",
+        "wrap": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "value": {
+      "base": {
+        "typography": {
+          "$token": "typography.stat"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "none"
+        }
+      },
+      "bind": {
+        "text": {
+          "$": "item.value",
+          "mode": "read"
+        }
+      }
+    },
+    "delta": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": {
+          "$token": "space.2"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "none"
+        }
+      },
+      "bind": {
+        "text": {
+          "$": "item.delta",
+          "mode": "read"
+        }
+      }
+    },
+    "delta-icon": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "width": 16,
+        "height": 16
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "remove",
+        "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "sparkline": {
+      "base": {
+        "display": "none",
+        "width": "full",
+        "height": 40,
+        "overflow": "hidden",
+        "foreground": {
+          "$token": "color.chart-1"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      },
+      "bind": {
+        "items": {
+          "source": "item",
+          "field": "series",
+          "mode": "read"
+        }
+      }
+    },
+    "skeleton-label": {
+      "base": {
+        "display": "none",
+        "width": "full",
+        "height": 16,
+        "background": {
+          "$token": "color.muted"
+        },
+        "radius": {
+          "$token": "radius.default"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "block"
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "skeleton-value": {
+      "base": {
+        "display": "none",
+        "width": "full",
+        "height": 32,
+        "background": {
+          "$token": "color.muted"
+        },
+        "radius": {
+          "$token": "radius.default"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "block"
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "skeleton-delta": {
+      "base": {
+        "display": "none",
+        "width": "full",
+        "height": 16,
+        "background": {
+          "$token": "color.muted"
+        },
+        "radius": {
+          "$token": "radius.default"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "block"
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    }
+  },
+  "defaultVariant": "neutral",
+  "variants": {
+    "up": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.success"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.success"
+          },
+          "icon": {
+            "name": "trending-up",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "up-extended": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.success"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.success"
+          },
+          "icon": {
+            "name": "trending-up",
+            "position": "start"
+          }
+        }
+      },
+      "sparkline": {
+        "base": {
+          "display": "block"
+        }
+      },
+      "currency": {
+        "base": {
+          "display": "inline"
+        }
+      }
+    },
+    "down": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.danger"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.danger"
+          },
+          "icon": {
+            "name": "arrow-down-right",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "down-extended": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.danger"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.danger"
+          },
+          "icon": {
+            "name": "arrow-down-right",
+            "position": "start"
+          }
+        }
+      },
+      "sparkline": {
+        "base": {
+          "display": "block"
+        }
+      },
+      "currency": {
+        "base": {
+          "display": "inline"
+        }
+      }
+    },
+    "neutral": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          },
+          "icon": {
+            "name": "remove",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "neutral-extended": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          },
+          "icon": {
+            "name": "remove",
+            "position": "start"
+          }
+        }
+      },
+      "sparkline": {
+        "base": {
+          "display": "block"
+        }
+      },
+      "currency": {
+        "base": {
+          "display": "inline"
+        }
+      }
+    },
+    "sparkline": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          },
+          "icon": {
+            "name": "remove",
+            "position": "start"
+          }
+        }
+      },
+      "sparkline": {
+        "base": {
+          "display": "block"
+        }
+      }
+    },
+    "currency": {
+      "delta": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          }
+        }
+      },
+      "delta-icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.muted-foreground"
+          },
+          "icon": {
+            "name": "remove",
+            "position": "start"
+          }
+        }
+      },
+      "currency": {
+        "base": {
+          "display": "inline"
+        }
+      }
+    }
+  },
+  "aria": {
+    "role": "group",
+    "attributes": {
+      "aria-labelledby": {
+        "parts": [
+          "label"
+        ]
+      }
+    }
+  }
+}

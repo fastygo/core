@@ -1,0 +1,326 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Timeline",
+  "description": "Vertical list of events grouped by day. Each event has an 8px dot or a 16px icon marker and a 1px connector; the last event of the timeline omits the connector. The icon variant uses an icon marker bound to the event.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 16,
+        "width": "full",
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "typography": {
+          "$token": "typography.body"
+        }
+      },
+      "density": {
+        "comfortable": {
+          "gap": 16
+        },
+        "compact": {
+          "gap": 8
+        }
+      },
+      "aria": {
+        "role": "list"
+      },
+      "bind": {
+        "items": {
+          "source": "timeline",
+          "field": "days",
+          "mode": "read"
+        }
+      }
+    },
+    "day-group": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "space.2"
+        }
+      },
+      "density": {
+        "comfortable": {
+          "gap": 16
+        },
+        "compact": {
+          "gap": 8
+        }
+      },
+      "aria": {
+        "role": "listitem"
+      }
+    },
+    "day-header": {
+      "base": {
+        "typography": {
+          "$token": "typography.label"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "day.label",
+          "mode": "read"
+        }
+      },
+      "aria": {
+        "role": "heading"
+      }
+    },
+    "events": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 0
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "list"
+      }
+    },
+    "event": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "stretch",
+        "gap": {
+          "$token": "space.2"
+        },
+        "position": "relative"
+      },
+      "density": {
+        "comfortable": {
+          "padding": {
+            "blockEnd": 16
+          }
+        },
+        "compact": {
+          "padding": {
+            "blockEnd": 8
+          }
+        }
+      },
+      "aria": {
+        "role": "listitem"
+      }
+    },
+    "rail": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 0,
+        "align": "center",
+        "width": 16,
+        "position": "relative"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "marker-area": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": {
+          "$token": "space.2"
+        },
+        "width": 16,
+        "height": 16,
+        "justify": "center",
+        "position": "relative"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "dot": {
+      "base": {
+        "display": "block",
+        "width": 8,
+        "height": 8,
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "icon": {
+      "base": {
+        "display": "none",
+        "align": "center",
+        "justify": "center",
+        "width": 16,
+        "height": 16,
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "clock",
+        "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "connector": {
+      "base": {
+        "display": "block",
+        "grow": true,
+        "width": 0,
+        "minHeight": 8,
+        "indicator": {
+          "thickness": 1,
+          "position": "start",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "content": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 8,
+        "grow": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.body-strong"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "event.title",
+          "mode": "read"
+        }
+      }
+    },
+    "datetime": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "event.datetime",
+          "mode": "read"
+        }
+      }
+    },
+    "body": {
+      "base": {
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "bind": {
+        "text": {
+          "$": "event.body",
+          "mode": "read"
+        }
+      }
+    }
+  },
+  "defaultVariant": "dot",
+  "variants": {
+    "dot": {},
+    "icon": {
+      "dot": {
+        "base": {
+          "display": "none"
+        }
+      },
+      "icon": {
+        "base": {
+          "display": "inline-flex"
+        }
+      }
+    }
+  }
+}
