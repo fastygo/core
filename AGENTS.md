@@ -51,3 +51,13 @@ go test ./...
 - `web/`: Svelte 5 panel application (`@fastygo/core-panel`).
 - `packages/tokens`, `packages/icons`, `packages/fonts`, `packages/specs`, `packages/ui`: design system workspace packages.
 - `tools/codegen`: vendored UI8Kit generator.
+
+## Design rules
+
+- DRY: share tokens, dictionaries and runtime components instead of copying markup.
+- KISS: prefer the smallest change that keeps behavior and tests clear.
+- SOLID: one feature owns its handlers, specs and tests; depend on panel interfaces, not domain modules.
+- TDD: add a failing test before changing behavior.
+- OOP: keep state and rules with the type that owns them.
+
+Skills: `.cursor/skills/add-feature` and `.cursor/skills/add-design-component`.

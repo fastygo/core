@@ -42,6 +42,19 @@ jobs:
         run: '! go list -m all | grep -E "github.com/fastygo/(crm|cms|adminity)"'
       - name: Core code is domain-neutral
         run: scripts/check-domain-neutral.sh
+      - name: Coverage report
+        run: |
+          go test ./... -count=1 -coverprofile=coverage.out
+          go tool cover -func=coverage.out | tail -1
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+      - name: SLO list p95 on 10000 records
+        env:
+          CORE_SLO: "1"
+        run: go test ./panel -run TestSLOListP95 -count=1 -v
 
   database:
     name: database (${{ matrix.database }})
