@@ -46,6 +46,8 @@ type Config struct {
 	Auth auth.Chain
 	// UI is the built Svelte app (index.html at its root).
 	UI fs.FS
+	// HTMLRuntime serves server-rendered pages instead of the Svelte app.
+	HTMLRuntime bool
 	// DataDir holds backup files; empty keeps backups in memory only.
 	DataDir string
 	// Backups stores backup files. When nil, files go to DataDir/backups, or to memory if DataDir is empty.
@@ -152,6 +154,12 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			token := r.Header.Get("X-CSRF-Token")
+			if token == "" && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+				r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+				if err := r.ParseForm(); err == nil {
+					token = r.PostForm.Get("csrf")
+				}
+			}
 			if token == "" && r.URL.Path == p.cfg.Path+"/api/tenant" && isTenantForm(r) {
 				r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 				if err := r.ParseForm(); err == nil {
@@ -614,6 +622,10 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 }
 
 func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
+	if p.cfg.HTMLRuntime {
+		p.serveHTML(w, r)
+		return
+	}
 	if p.cfg.UI == nil {
 		http.Error(w, "The panel UI is not built. Run: cd web && bun run build", http.StatusServiceUnavailable)
 		return
