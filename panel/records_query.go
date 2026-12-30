@@ -1,0 +1,483 @@
+package panel
+
+import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/fastygo/server/pkg/domain"
+
+	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/schema"
+)
+
+type listQuery struct {
+	Search  string
+	Sort    string
+	Desc    bool
+	Filters map[string]string
+	Ranges  map[string][2]string
+	Tab     string
+	Trash   bool
+	Cursor  string
+	PerPage int
+}
+
+func parseList(r *http.Request, res schema.Resource) listQuery {
+	q := r.URL.Query()
+	lq := listQuery{
+		Search:  strings.TrimSpace(q.Get("q")),
+		Filters: map[string]string{},
+		Ranges:  map[string][2]string{},
+		Tab:     q.Get("tab"),
+		Trash:   q.Get("trash") == "1",
+		Cursor:  strings.TrimSpace(q.Get("cursor")),
+	}
+	lq.Sort = strings.TrimSpace(q.Get("sort"))
+	if strings.HasPrefix(lq.Sort, "-") {
+		lq.Desc = true
+		lq.Sort = lq.Sort[1:]
+	}
+	for k, v := range q {
+		if f, ok := strings.CutPrefix(k, "filter."); ok && len(v) > 0 && v[0] != "" {
+			if name, isFrom := strings.CutSuffix(f, ".from"); isFrom {
+				rg := lq.Ranges[name]
+				rg[0] = v[0]
+				lq.Ranges[name] = rg
+			} else if name, isTo := strings.CutSuffix(f, ".to"); isTo {
+				rg := lq.Ranges[name]
+				rg[1] = v[0]
+				lq.Ranges[name] = rg
+			} else {
+				lq.Filters[f] = v[0]
+			}
+		}
+	}
+	limitStr := q.Get("limit")
+	if limitStr == "" {
+		limitStr = q.Get("perPage")
+	}
+	lq.PerPage, _ = strconv.Atoi(limitStr)
+	if lq.PerPage <= 0 {
+		lq.PerPage = 24
+	}
+	if lq.PerPage > 200 {
+		lq.PerPage = 200
+	}
+	_ = res
+	return lq
+}
+
+func encodeRowCursor(id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte("id:" + id))
+}
+
+func decodeRowCursor(cur string) string {
+	if cur == "" {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cur)
+	if err != nil {
+		return ""
+	}
+	if id, ok := strings.CutPrefix(string(raw), "id:"); ok {
+		return id
+	}
+	return string(raw)
+}
+
+func pushedFilters(res schema.Resource, lq listQuery, includeTab bool) map[string]string {
+	out := map[string]string{}
+	for k, v := range lq.Filters {
+		if v == "" {
+			continue
+		}
+		if _, ok := res.Field(k); ok {
+			out[k] = v
+		}
+	}
+	if includeTab && lq.Tab != "" && res.TabField != "" {
+		out[res.TabField] = lq.Tab
+	}
+	return out
+}
+
+// queryAllPushed streams records from the core cursor API with exact filters pushed down.
+func (p *Panel) queryAllPushed(ctx context.Context, s meta.Session, res schema.Resource, filter map[string]string) ([]Row, error) {
+	if res.TenantField != "" {
+		merged := map[string]string{res.TenantField: activeTenantID(ctx)}
+		for k, v := range filter {
+			if k != res.TenantField {
+				merged[k] = v
+			}
+		}
+		filter = merged
+	}
+	out := []Row{}
+	cursor := ""
+	for {
+		page, err := p.svc.QueryRecords(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, domain.Query{
+			Filter: filter,
+			Limit:  domain.MaxPageSize,
+			Cursor: cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range page.Records {
+			if !recordInTenant(ctx, res, rec.Data) {
+				continue
+			}
+			row := rowOf(rec)
+			row.Data = p.stripPII(ctx, s, res, row.Data)
+			out = append(out, row)
+		}
+		if page.NextCursor == "" {
+			break
+		}
+		cursor = page.NextCursor
+	}
+	return out, nil
+}
+
+func (p *Panel) rows(ctx context.Context, s meta.Session, res schema.Resource, trash bool) ([]Row, error) {
+	if trash {
+		items, err := p.meta.Trash(ctx, activeTenantID(ctx), res.Dataset, res.Collection)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]Row, 0, len(items))
+		for _, t := range items {
+			at := t.DeletedAt
+			out = append(out, Row{ID: t.ID, Version: t.Version, Data: p.stripPII(ctx, s, res, t.Data), DeletedAt: &at, DeletedBy: t.DeletedBy})
+		}
+		return out, nil
+	}
+	return p.queryAllPushed(ctx, s, res, nil)
+}
+
+func matches(row Row, res schema.Resource, lq listQuery, ignoreTab bool) bool {
+	if lq.Search != "" {
+		needle := strings.ToLower(lq.Search)
+		hit := strings.Contains(strings.ToLower(row.ID), needle)
+		if !hit {
+			for _, f := range res.Fields {
+				if strings.Contains(strings.ToLower(str(row.Data[f.Name])), needle) {
+					hit = true
+					break
+				}
+			}
+		}
+		if !hit {
+			return false
+		}
+	}
+	for k, want := range lq.Filters {
+		if str(row.Data[k]) != want {
+			return false
+		}
+	}
+	for k, rg := range lq.Ranges {
+		val := str(row.Data[k])
+		if rg[0] != "" && val < rg[0] {
+			return false
+		}
+		if rg[1] != "" && val > rg[1] {
+			return false
+		}
+	}
+	if !ignoreTab && lq.Tab != "" && res.TabField != "" && str(row.Data[res.TabField]) != lq.Tab {
+		return false
+	}
+	return true
+}
+
+func fieldValue(row Row, name string) any {
+	switch name {
+	case "id":
+		return row.ID
+	case "createdAt":
+		return row.CreatedAt.Format(time.RFC3339)
+	case "updatedAt":
+		return row.UpdatedAt.Format(time.RFC3339)
+	case "deletedAt":
+		if row.DeletedAt != nil {
+			return row.DeletedAt.Format(time.RFC3339)
+		}
+		return ""
+	}
+	return row.Data[name]
+}
+
+func sortRows(rows []Row, field string, desc bool) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		c := compare(fieldValue(rows[i], field), fieldValue(rows[j], field))
+		if c == 0 {
+			c = strings.Compare(rows[i].ID, rows[j].ID)
+		}
+		if desc {
+			return c > 0
+		}
+		return c < 0
+	})
+}
+
+func computeTotals(res schema.Resource, rows []Row) map[string]float64 {
+	totals := map[string]float64{}
+	for _, f := range res.Fields {
+		if f.Type == "integer" || f.Type == "number" || f.Type == "money" || f.Type == "decimal" {
+			sum := 0.0
+			for _, row := range rows {
+				if v, ok := num(row.Data[f.Name]); ok {
+					sum += v
+				}
+			}
+			totals[f.Name] = sum
+		}
+	}
+	return totals
+}
+
+func schemaTabs(res schema.Resource, rows []Row, includeCounts bool) []map[string]any {
+	if res.TabField == "" {
+		return []map[string]any{}
+	}
+	tabs := []map[string]any{}
+	if includeCounts {
+		counts := map[string]int{}
+		for _, row := range rows {
+			counts[str(row.Data[res.TabField])]++
+		}
+		tabs = append(tabs, map[string]any{"value": "", "count": len(rows)})
+		keys := make([]string, 0, len(counts))
+		for k := range counts {
+			if k != "" {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			tabs = append(tabs, map[string]any{"value": k, "count": counts[k]})
+		}
+		return tabs
+	}
+	tabs = append(tabs, map[string]any{"value": ""})
+	if f, ok := res.Field(res.TabField); ok && len(f.Options) > 0 {
+		for _, opt := range f.Options {
+			tabs = append(tabs, map[string]any{"value": opt})
+		}
+	}
+	return tabs
+}
+
+func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	res, ok := p.guard(w, r, s, "read")
+	if !ok {
+		return
+	}
+	lq := parseList(r, res)
+	trashCount := 0
+	if counts, err := p.meta.TrashCounts(r.Context(), activeTenantID(r.Context())); err == nil {
+		trashCount = counts[res.Key()]
+	}
+
+	// Fast path: direct keyset cursor query against fastygo/server with exact filters pushed down.
+	fastPath := !lq.Trash && lq.Search == "" && len(lq.Ranges) == 0 && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
+	if fastPath {
+		coreFilter := pushedFilters(res, lq, true)
+		if res.TenantField != "" {
+			if coreFilter == nil {
+				coreFilter = map[string]string{}
+			}
+			coreFilter[res.TenantField] = activeTenantID(r.Context())
+		}
+		page, err := p.svc.QueryRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, domain.Query{
+			Filter: coreFilter,
+			Limit:  lq.PerPage,
+			Cursor: lq.Cursor,
+		})
+		if err != nil {
+			coreErr(w, err)
+			return
+		}
+		rows := make([]Row, 0, len(page.Records))
+		for _, rec := range page.Records {
+			if !recordInTenant(r.Context(), res, rec.Data) {
+				continue
+			}
+			rows = append(rows, rowOf(rec))
+		}
+		p.resolveRelations(r.Context(), s, res, rows)
+		res = temporalResource(res, rows)
+
+		cheapSinglePage := lq.Cursor == "" && page.NextCursor == ""
+		// Tabs and totals cover every filtered row, not only the current page.
+		allRows := rows
+		if !cheapSinglePage {
+			if all, err := p.queryAllPushed(r.Context(), s, res, pushedFilters(res, lq, false)); err == nil {
+				allRows = all
+			}
+		}
+		tabRows := make([]Row, 0, len(allRows))
+		for _, row := range allRows {
+			if matches(row, res, lq, true) {
+				tabRows = append(tabRows, row)
+			}
+		}
+		filteredRows := make([]Row, 0, len(allRows))
+		for _, row := range allRows {
+			if matches(row, res, lq, false) {
+				filteredRows = append(filteredRows, row)
+			}
+		}
+		tabs := schemaTabs(res, tabRows, true)
+		totals := computeTotals(res, filteredRows)
+		resp := map[string]any{
+			"resource":       res,
+			"records":        cleanMarkdownRows(res, rows, false),
+			"nextCursor":     page.NextCursor,
+			"hasMore":        page.NextCursor != "",
+			"perPage":        lq.PerPage,
+			"tabs":           tabs,
+			"totals":         totals,
+			"currencyTotals": currencyTotals(res, filteredRows),
+			"trashCount":     trashCount,
+			"total":          len(filteredRows),
+		}
+		writeJSON(w, http.StatusOK, resp)
+		return
+	}
+
+	// Filtered/sorted/searched path: push exact equality filters down to the core cursor API,
+	// apply search/range/sort server-side, and paginate with a keyset cursor.
+	var all []Row
+	var err error
+	if lq.Trash {
+		all, err = p.rows(r.Context(), s, res, true)
+	} else {
+		// Push non-tab exact filters down; tab counts can be computed cheaply on the pushed set.
+		all, err = p.queryAllPushed(r.Context(), s, res, pushedFilters(res, lq, false))
+	}
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	tabs := []map[string]any{}
+	if res.TabField != "" {
+		tabRows := make([]Row, 0, len(all))
+		for _, row := range all {
+			if matches(row, res, lq, true) {
+				tabRows = append(tabRows, row)
+			}
+		}
+		tabs = schemaTabs(res, tabRows, true)
+	}
+	filtered := make([]Row, 0, len(all))
+	for _, row := range all {
+		if matches(row, res, lq, false) {
+			filtered = append(filtered, row)
+		}
+	}
+	sortField := lq.Sort
+	if sortField == "" {
+		if lq.Trash {
+			sortField = "deletedAt"
+			lq.Desc = true
+		} else {
+			sortField = "id"
+		}
+	}
+	sortRows(filtered, sortField, lq.Desc)
+
+	start := 0
+	if afterID := decodeRowCursor(lq.Cursor); afterID != "" {
+		start = len(filtered)
+		for i, row := range filtered {
+			if row.ID == afterID {
+				start = i + 1
+				break
+			}
+		}
+	}
+	end := start + lq.PerPage
+	if end > len(filtered) {
+		end = len(filtered)
+	}
+	page := filtered[start:end]
+	nextCursor := ""
+	if end < len(filtered) && len(page) > 0 {
+		nextCursor = encodeRowCursor(page[len(page)-1].ID)
+	}
+	p.resolveRelations(r.Context(), s, res, page)
+	res = temporalResource(res, filtered)
+	totals := computeTotals(res, filtered)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"resource":       res,
+		"records":        cleanMarkdownRows(res, page, false),
+		"total":          len(filtered),
+		"nextCursor":     nextCursor,
+		"hasMore":        nextCursor != "",
+		"perPage":        lq.PerPage,
+		"tabs":           tabs,
+		"totals":         totals,
+		"currencyTotals": currencyTotals(res, filtered),
+		"trashCount":     trashCount,
+	})
+}
+
+func (p *Panel) handleSearch(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	rs, err := p.resources(r.Context())
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	groups := []map[string]any{}
+	for _, res := range rs {
+		if !p.Can(r.Context(), s.Role, res.Key(), "read") {
+			continue
+		}
+		hit := q != "" && strings.Contains(strings.ToLower(res.Label), q)
+		items := []map[string]string{}
+		if q != "" {
+			recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection)
+			if err == nil {
+				rows := make([]Row, 0, len(recs))
+				for _, rec := range recs {
+					if !recordInTenant(r.Context(), res, rec.Data) {
+						continue
+					}
+					rows = append(rows, rowOf(rec))
+				}
+				p.resolveRelations(r.Context(), s, res, rows)
+				for _, rec := range rows {
+					label := recordLabel(res, rec)
+					match := strings.Contains(strings.ToLower(label), q) || strings.Contains(strings.ToLower(rec.ID), q)
+					if !match {
+						for _, f := range res.Fields {
+							if !f.PII && (strings.Contains(strings.ToLower(str(rec.Data[f.Name])), q) ||
+								(f.Target != "" && strings.Contains(strings.ToLower(str(rec.Data[f.Name+"__label"])), q))) {
+								match = true
+								break
+							}
+						}
+					}
+					if match {
+						items = append(items, map[string]string{"id": rec.ID, "label": label})
+					}
+					if len(items) >= 5 {
+						break
+					}
+				}
+			}
+		}
+		if hit || len(items) > 0 {
+			groups = append(groups, map[string]any{"resource": res, "records": items})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"groups": groups})
+}

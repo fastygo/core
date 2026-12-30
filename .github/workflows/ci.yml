@@ -39,6 +39,8 @@ jobs:
       - run: bun run test:ui
       - name: Build panel UI
         run: bun run build:ui
+      - name: Panel UI bundle size under 600 KB
+        run: bun run bundle:check
       - run: go vet ./...
       - run: go test ./...
       - name: No dependency on domain modules
@@ -54,10 +56,10 @@ jobs:
         with:
           name: coverage
           path: coverage.out
-      - name: SLO list p95 on 10000 records
+      - name: SLO list and dashboard p95 on 10000 records
         env:
           CORE_SLO: "1"
-        run: go test ./panel -run TestSLOListP95 -count=1 -v
+        run: go test ./panel -run 'TestSLO(List|Dashboard)P95' -count=1 -v
 
   database:
     name: database (${{ matrix.database }})

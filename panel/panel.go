@@ -22,6 +22,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fastygo/server/pkg/domain"
@@ -93,6 +94,9 @@ type Panel struct {
 	dashboards []Dashboard
 	pages      []CustomPage
 	actions    []CustomAction
+	logHTTP    bool
+	httpTotal  atomic.Int64
+	http5xx    atomic.Int64
 	settings   []SettingDef
 
 	mediaMu    sync.Mutex
@@ -118,6 +122,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 	if cfg.Brand == "" {
 		cfg.Brand = "Adminity"
 	}
+	logHTTP := cfg.Logger != nil
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
@@ -131,7 +136,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 	if cfg.Auth.Passwords == nil && cfg.Auth.Redirect == nil && cfg.Dev {
 		cfg.Auth.Passwords = []auth.PasswordProvider{auth.Dev{}}
 	}
-	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), log: slog.New(logTee{Handler: cfg.Logger.Handler(), meta: m}), attempts: map[string][]time.Time{}, extPlugins: map[string]ExternalPlugin{}}
+	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), logHTTP: logHTTP, log: slog.New(logTee{Handler: cfg.Logger.Handler(), meta: m}), attempts: map[string][]time.Time{}, extPlugins: map[string]ExternalPlugin{}}
 	for _, ep := range cfg.ExternalPlugins {
 		p.RegisterPlugin(ep)
 	}
@@ -289,9 +294,35 @@ func (p *Panel) Handler() http.Handler {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		p.mux.ServeHTTP(w, r.WithContext(ctx))
+		start := time.Now()
+		sr := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		p.mux.ServeHTTP(sr, r.WithContext(ctx))
+		p.httpTotal.Add(1)
+		if sr.status >= 500 {
+			p.http5xx.Add(1)
+			p.log.Warn("http.request", "method", r.Method, "path", r.URL.Path, "status", sr.status, "duration_ms", time.Since(start).Milliseconds())
+		} else if p.logHTTP {
+			p.log.Info("http.request", "method", r.Method, "path", r.URL.Path, "status", sr.status, "duration_ms", time.Since(start).Milliseconds())
+		}
 	})
 }
+
+// HTTPStats returns total handled HTTP requests and 5xx responses observed by Handler.
+func (p *Panel) HTTPStats() (total int64, errors5xx int64) {
+	return p.httpTotal.Load(), p.http5xx.Load()
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusRecorder) WriteHeader(code int) {
+	s.status = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 type nonceKey struct{}
 
