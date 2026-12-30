@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -21,25 +22,30 @@ import (
 // It is enabled by Config.HTMLRuntime (the adminity -tags html build).
 
 type htmlPage struct {
-	Title    string
-	Brand    string
-	Base     string
-	CSS      string
-	Theme    string
-	Skin     string
-	Density  string
-	Lang     string
-	Dark     bool
-	CSRF     string
-	User     string
-	Error    string
-	Nav      []htmlNav
-	Columns  []string
-	Rows     []htmlRow
-	Fields   []htmlField
-	Query    string
-	Resource string
-	Total    int
+	Title      string
+	Brand      string
+	Base       string
+	CSS        string
+	Theme      string
+	Skin       string
+	Density    string
+	Lang       string
+	Dark       bool
+	CSRF       string
+	User       string
+	Error      string
+	Nav        []htmlNav
+	Columns    []string
+	Rows       []htmlRow
+	Fields     []htmlField
+	Query      string
+	Resource   string
+	Total      int
+	Action     string
+	Version    int64
+	EditHref   string
+	NewHref    string
+	FormFields []htmlFormField
 }
 
 type htmlNav struct {
@@ -55,6 +61,16 @@ type htmlRow struct {
 type htmlField struct {
 	Label string
 	Value string
+}
+
+type htmlFormField struct {
+	Name     string
+	Label    string
+	Type     string
+	Value    string
+	Required bool
+	Error    string
+	Options  []string
 }
 
 var htmlTemplates = template.Must(template.New("page").Parse(`<!doctype html>
@@ -89,7 +105,7 @@ var htmlList = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defin
 <form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Sign out</button></form>
 </nav>
 <main class="content">
-<h1>{{.Title}}</h1>
+<div class="page-head"><h1>{{.Title}}</h1>{{if .NewHref}}<a class="button primary" href="{{.NewHref}}">New</a>{{end}}</div>
 {{if .Resource}}
 <form method="get" role="search"><label>Search <input type="search" name="q" value="{{.Query}}"></label><button type="submit">Search</button></form>
 <table class="data"><thead><tr>{{range .Columns}}<th>{{.}}</th>{{end}}</tr></thead>
@@ -107,8 +123,42 @@ var htmlDetail = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{def
 <nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul></nav>
 <main class="content">
 <p><a href="{{.Resource}}">Back</a></p>
-<h1>{{.Title}}</h1>
+<div class="page-head"><h1>{{.Title}}</h1>{{if .EditHref}}<a class="button primary" href="{{.EditHref}}">Edit</a>{{end}}</div>
 <dl>{{range .Fields}}<div class="detail-item"><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+</main>
+</div>
+{{end}}`))
+
+var htmlForm = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{define "body"}}
+<div class="shell">
+<nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul></nav>
+<main class="content">
+<p><a href="{{.Resource}}">Back</a></p>
+<h1>{{.Title}}</h1>
+{{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
+<form method="post" action="{{.Action}}" class="card card-body stack">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+{{if .Version}}<input type="hidden" name="version" value="{{.Version}}">{{end}}
+{{range .FormFields}}
+<div class="field">
+<label for="f-{{.Name}}">{{.Label}}</label>
+{{if .Options}}
+<select id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}>
+<option value="">—</option>
+{{$val := .Value}}{{range .Options}}<option value="{{.}}"{{if eq . $val}} selected{{end}}>{{.}}</option>{{end}}
+</select>
+{{else if eq .Type "textarea"}}
+<textarea id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}>{{.Value}}</textarea>
+{{else if eq .Type "checkbox"}}
+<input id="f-{{.Name}}" name="{{.Name}}" type="checkbox" value="true"{{if eq .Value "true"}} checked{{end}}>
+{{else}}
+<input id="f-{{.Name}}" name="{{.Name}}" type="{{.Type}}" value="{{.Value}}"{{if .Required}} required{{end}}>
+{{end}}
+{{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
+</div>
+{{end}}
+<div class="row"><button type="submit" class="primary">Save</button><a href="{{.Resource}}">Cancel</a></div>
+</form>
 </main>
 </div>
 {{end}}`))
@@ -194,6 +244,14 @@ func (p *Panel) serveHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(strings.Trim(rel, "/"), "/")
 	if len(parts) >= 3 && parts[0] == "r" {
+		if len(parts) == 4 && parts[3] == "new" {
+			p.htmlRecordForm(w, r, s, parts[1], parts[2], "")
+			return
+		}
+		if len(parts) == 5 && parts[4] == "edit" {
+			p.htmlRecordForm(w, r, s, parts[1], parts[2], parts[3])
+			return
+		}
 		if len(parts) >= 4 {
 			p.htmlDetail(w, r, s, parts[1], parts[2], parts[3])
 			return
@@ -298,6 +356,9 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 	page.CSRF = s.CSRF
 	page.Nav = p.htmlNav(r.Context(), s)
 	page.Resource = res.Key()
+	if p.Can(r.Context(), s.Role, res.Key(), "create") && !res.Readonly {
+		page.NewHref = "r/" + res.Dataset + "/" + res.Collection + "/new"
+	}
 	page.Query = r.URL.Query().Get("q")
 	for _, f := range cols {
 		page.Columns = append(page.Columns, f.Label)
@@ -349,8 +410,170 @@ func (p *Panel) htmlDetail(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	}
 	page.Nav = p.htmlNav(r.Context(), s)
 	page.Resource = "r/" + dataset + "/" + collection
+	if p.Can(r.Context(), s.Role, res.Key(), "update") && !res.Readonly {
+		page.EditHref = "r/" + dataset + "/" + collection + "/" + url.PathEscape(id) + "/edit"
+	}
 	for _, f := range res.Fields {
 		page.Fields = append(page.Fields, htmlField{Label: f.Label, Value: cellText(data[f.Name])})
 	}
 	p.writeHTML(w, http.StatusOK, htmlDetail, page)
+}
+
+func htmlInputType(f schema.Field) string {
+	switch f.Control {
+	case "toggle":
+		return "checkbox"
+	case "number", "money", "decimal":
+		return "number"
+	case "date":
+		return "date"
+	case "datetime":
+		return "datetime-local"
+	case "textarea", "markdown":
+		return "textarea"
+	default:
+		if f.Type == "email" {
+			return "email"
+		}
+		return "text"
+	}
+}
+
+func csrfMatch(got, want string) bool {
+	return len(got) > 0 && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+func (p *Panel) buildHTMLFormFields(res schema.Resource, values map[string]any, errs map[string]string) []htmlFormField {
+	var out []htmlFormField
+	for _, f := range res.Fields {
+		if f.Readonly || f.Name == res.TenantField {
+			continue
+		}
+		out = append(out, htmlFormField{
+			Name:     f.Name,
+			Label:    f.Label,
+			Type:     htmlInputType(f),
+			Value:    cellText(values[f.Name]),
+			Required: f.Required,
+			Error:    errs[f.Name],
+			Options:  f.Options,
+		})
+	}
+	return out
+}
+
+func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Session, dataset, collection, id string) {
+	op := "create"
+	if id != "" {
+		op = "update"
+	}
+	res, err := p.Resource(r.Context(), dataset, collection)
+	if err != nil || res.Readonly || !p.Can(r.Context(), s.Role, res.Key(), op) {
+		http.NotFound(w, r)
+		return
+	}
+	var existing *domain.Record
+	values := map[string]any{}
+	if id != "" {
+		rec, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, id)
+		if err != nil || !recordInTenant(r.Context(), res, rec.Data) {
+			http.NotFound(w, r)
+			return
+		}
+		existing = &rec
+		for k, v := range p.stripPII(r.Context(), s, res, rec.Data) {
+			values[k] = v
+		}
+	}
+
+	title := "New " + res.Singular
+	action := p.cfg.Path + "/r/" + dataset + "/" + collection + "/new"
+	if id != "" {
+		title = "Edit " + res.Singular
+		action = p.cfg.Path + "/r/" + dataset + "/" + collection + "/" + url.PathEscape(id) + "/edit"
+	}
+
+	renderForm := func(status int, vals map[string]any, fieldErrs map[string]string, errMsg string) {
+		page := p.htmlBase(r, title)
+		page.CSRF = s.CSRF
+		page.Nav = p.htmlNav(r.Context(), s)
+		page.Resource = "r/" + dataset + "/" + collection
+		page.Action = action
+		if existing != nil {
+			page.Version = existing.Version
+		}
+		page.Error = errMsg
+		page.FormFields = p.buildHTMLFormFields(res, vals, fieldErrs)
+		p.writeHTML(w, status, htmlForm, page)
+	}
+
+	if r.Method != http.MethodPost {
+		renderForm(http.StatusOK, values, nil, "")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := r.ParseForm(); err != nil {
+		renderForm(http.StatusBadRequest, values, nil, "Invalid form submission.")
+		return
+	}
+	if !csrfMatch(r.PostForm.Get("csrf"), s.CSRF) {
+		http.Error(w, "Missing or invalid CSRF token.", http.StatusForbidden)
+		return
+	}
+	rawIn := map[string]any{}
+	for _, f := range res.Fields {
+		if f.Readonly || f.Name == res.TenantField {
+			continue
+		}
+		if f.Control == "toggle" {
+			rawIn[f.Name] = r.PostForm.Get(f.Name) == "true"
+			continue
+		}
+		v := strings.TrimSpace(r.PostForm.Get(f.Name))
+		if v == "" && id != "" && !f.Required {
+			continue
+		}
+		rawIn[f.Name] = v
+	}
+	data, fieldErrs := normalize(res, rawIn, id != "")
+	if len(fieldErrs) == 0 {
+		fieldErrs = p.checkTreeParent(r.Context(), s, res, id, data)
+	}
+	if len(fieldErrs) > 0 {
+		renderForm(http.StatusUnprocessableEntity, rawIn, fieldErrs, "Check the highlighted fields.")
+		return
+	}
+	for k, v := range data {
+		if v == nil {
+			delete(data, k)
+		}
+	}
+	if id == "" {
+		stampTenant(r.Context(), res, data)
+		rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, "", data)
+		if err != nil {
+			renderForm(http.StatusUnprocessableEntity, rawIn, nil, err.Error())
+			return
+		}
+		p.activity(r.Context(), s, res, rec.ID, "created")
+		p.addHistory(r.Context(), res, actor(s), rec.ID, "created", nil, rec.Data)
+		http.Redirect(w, r, p.cfg.Path+"/r/"+dataset+"/"+collection+"/"+url.PathEscape(rec.ID), http.StatusSeeOther)
+		return
+	}
+	var ver int64
+	if existing != nil {
+		ver = existing.Version
+	}
+	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, id, data, ver)
+	if err != nil {
+		renderForm(http.StatusUnprocessableEntity, rawIn, nil, err.Error())
+		return
+	}
+	p.activity(r.Context(), s, res, rec.ID, "updated")
+	var before map[string]any
+	if existing != nil {
+		before = existing.Data
+	}
+	p.addHistory(r.Context(), res, actor(s), rec.ID, "updated", before, rec.Data)
+	http.Redirect(w, r, p.cfg.Path+"/r/"+dataset+"/"+collection+"/"+url.PathEscape(rec.ID), http.StatusSeeOther)
 }
