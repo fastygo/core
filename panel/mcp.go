@@ -150,7 +150,7 @@ func (p *Panel) mcpResource(ctx context.Context, args map[string]any) (schema.Re
 	return res, true
 }
 
-// scopeMCPRequest enforces panel RBAC, MCP key scopes and the tenant dataset allowlist on a tools/call request.
+// scopeMCPRequest enforces panel RBAC and tenant scoping on a tools/call request.
 func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([]byte, string) {
 	var call rpcCall
 	if err := json.Unmarshal(body, &call); err != nil || call.Method != "tools/call" {
@@ -182,6 +182,24 @@ func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([
 		if !mcpKeyHasScope(ctx, reqScope) {
 			return body, "forbidden"
 		}
+		if res.TenantField != "" {
+			if name == "records.query" {
+				filter, _ := args["filter"].(map[string]any)
+				if filter == nil {
+					filter = map[string]any{}
+				}
+				filter[res.TenantField] = activeTenantID(ctx)
+				args["filter"] = filter
+			}
+			if name == "records.create" {
+				data, _ := args["data"].(map[string]any)
+				if data == nil {
+					data = map[string]any{}
+				}
+				data[res.TenantField] = activeTenantID(ctx)
+				args["data"] = data
+			}
+		}
 	default:
 		if !mcpKeyHasScope(ctx, "modules.call") && !mcpKeyHasScope(ctx, "records.write") {
 			return body, "forbidden"
@@ -210,8 +228,7 @@ func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([
 	return out, ""
 }
 
-// scopeMCPResponse keeps datasets of the active tenant, drops resources the role cannot read,
-// and removes PII fields unless the key has pii.read. Record tenancy is enforced by the store.
+// scopeMCPResponse removes records outside the active tenant and resources the role cannot read.
 func (p *Panel) scopeMCPResponse(r *http.Request, s meta.Session, body []byte) []byte {
 	var resp map[string]any
 	if err := json.Unmarshal(body, &resp); err != nil {
@@ -247,6 +264,9 @@ func (p *Panel) scopeMCPResponse(r *http.Request, s meta.Session, body []byte) [
 				continue
 			}
 			data, _ := rm["data"].(map[string]any)
+			if !recordInTenant(ctx, res, data) {
+				continue
+			}
 			if data != nil {
 				data = cleanMarkdown(res, data, false)
 				rm["data"] = data
