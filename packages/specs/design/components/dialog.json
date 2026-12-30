@@ -62,9 +62,8 @@
       "base": {
         "position": "fixed",
         "background": {
-          "$token": "color.foreground"
-        },
-        "opacity": "muted"
+          "$token": "color.overlay"
+        }
       },
       "density": {
         "comfortable": {},
