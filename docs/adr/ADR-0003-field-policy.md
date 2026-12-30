@@ -22,3 +22,10 @@ Date: 2026-12-30
   because core also uses them for upload staging, builds and migrations. Tests and fixtures are excluded.
 
 The list filter heuristic and tab and badge inference no longer special-case CRM field names.
+
+## Presentation hints
+
+Modules register display hints with panel.AddFieldPresentation, separately from the read-only rules
+of panel.FieldPolicy. A FieldPresentation selects a dataset and collection and marks fields as badges
+or filterable. FilterOrder optionally sets the order of filters; otherwise filters keep schema order.
+Core infers no domain-specific fields. Hints without a matching registration leave inferred presentation unchanged.

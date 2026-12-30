@@ -25,6 +25,9 @@ type Field struct {
 	Target   string   `json:"target,omitempty"`
 	Sortable bool     `json:"sortable"`
 	Readonly bool     `json:"readonly,omitempty"`
+	// Filterable and FilterOrder are display hints registered by modules.
+	Filterable  bool `json:"filterable,omitempty"`
+	FilterOrder *int `json:"filterOrder,omitempty"`
 	// temporalFixed is set when the schema declares the date or datetime presentation explicitly.
 	temporalFixed bool
 }

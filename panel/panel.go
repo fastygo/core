@@ -89,7 +89,8 @@ type Panel struct {
 	mediaMu    sync.Mutex
 	mediaReady bool
 
-	policies []FieldPolicy
+	policies      []FieldPolicy
+	presentations []FieldPresentation
 
 	apiRoutes []apiRoute
 }
@@ -495,7 +496,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
-			out = append(out, p.applyFieldPolicies(applyTenantField(ctx, res)))
+			out = append(out, p.applyFieldPresentations(p.applyFieldPolicies(applyTenantField(ctx, res))))
 		}
 	}
 	return out, nil

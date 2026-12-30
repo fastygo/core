@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -54,7 +55,10 @@ var mediaModel = []byte(`{
         {"name": "trashed", "type": "boolean"},
         {"name": "image", "type": "boolean"},
         {"name": "uploadedBy", "type": "string"},
-        {"name": "uploadedAt", "type": "string"}
+        {"name": "uploadedAt", "type": "string"},
+        {"name": "createdAt", "type": "string"},
+        {"name": "updatedAt", "type": "string"},
+        {"name": "legacyOrder", "type": "integer"}
       ]
     }
   ]
@@ -112,6 +116,15 @@ func (p *Panel) ensureMediaDataset(ctx context.Context) error {
 	for _, d := range ds {
 		if d.ID == p.mediaDataset() {
 			found = true
+			upgraded, changed, err := upgradeMediaModel(d.EntityModel)
+			if err != nil {
+				return err
+			}
+			if changed {
+				if _, err := p.svc.SetDatasetSchema(ctx, admin, d.ID, upgraded); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	if !found {
@@ -160,12 +173,19 @@ func mediaItem(rec domain.Record, path string) map[string]any {
 	d := rec.Data
 	digest := str(d["digest"])
 	created := str(d["uploadedAt"])
+	if original := str(d["createdAt"]); original != "" {
+		created = original
+	}
 	if created == "" {
 		created = rec.CreatedAt.UTC().Format(time.RFC3339)
 	}
+	updated := str(d["updatedAt"])
+	if updated == "" {
+		updated = created
+	}
 	return map[string]any{
 		"digest": digest, "name": str(d["filename"]), "mime": str(d["mime"]), "image": truthy(d["image"]),
-		"size": mediaNum(d["size"]), "alt": str(d["alt"]), "uploadedBy": str(d["uploadedBy"]), "createdAt": created,
+		"size": mediaNum(d["size"]), "alt": str(d["alt"]), "uploadedBy": str(d["uploadedBy"]), "createdAt": created, "updatedAt": updated,
 		"url": path + "/api/uploads/" + digest,
 	}
 }
@@ -242,16 +262,21 @@ func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Sess
 	}
 	name := filepath.Base(hdr.Filename)
 	alt := strings.TrimSpace(r.FormValue("alt"))
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	fields := map[string]any{
 		"digest": digest, "filename": name, "mime": up.MIME, "size": int64(len(data)), "alt": alt,
 		"tenant": tenant, "trashed": false, "image": up.Image, "uploadedBy": actor(s),
-		"uploadedAt": time.Now().UTC().Format(time.RFC3339),
+		"uploadedAt": now, "createdAt": now, "updatedAt": now,
 	}
 	id := mediaRecordID(tenant, digest)
 	admin := domain.OfflinePrincipal{}
 	if cur, err := p.svc.GetRecord(ctx, admin, p.mediaDataset(), mediaCollection, id); err == nil {
 		if alt == "" {
 			fields["alt"] = str(cur.Data["alt"])
+		}
+		if _, migrated := cur.Data["legacyOrder"]; migrated {
+			// Keep the marker so a later migration run does not restore the legacy position.
+			fields["legacyOrder"] = int64(-1)
 		}
 		if _, err := p.svc.PatchRecord(ctx, admin, p.mediaDataset(), mediaCollection, id, fields, cur.Version); err != nil {
 			coreErr(w, err)
@@ -328,8 +353,9 @@ func (p *Panel) handleUploadsList(w http.ResponseWriter, r *http.Request, s meta
 	}
 	tenant := activeTenantID(r.Context())
 	type item struct {
-		at  string
-		row map[string]any
+		at     time.Time
+		legacy int64
+		row    map[string]any
 	}
 	var items []item
 	for _, rec := range recs {
@@ -337,9 +363,22 @@ func (p *Panel) handleUploadsList(w http.ResponseWriter, r *http.Request, s meta
 			continue
 		}
 		row := mediaItem(rec, p.cfg.Path)
-		items = append(items, item{at: str(row["createdAt"]), row: row})
+		at, _ := time.Parse(time.RFC3339Nano, str(row["createdAt"]))
+		items = append(items, item{at: at, legacy: mediaNum(rec.Data["legacyOrder"]), row: row})
 	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].at > items[j].at })
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if !a.at.Equal(b.at) {
+			return a.at.After(b.at)
+		}
+		if a.legacy > 0 && b.legacy > 0 && a.legacy != b.legacy {
+			return a.legacy < b.legacy
+		}
+		if (a.legacy > 0) != (b.legacy > 0) {
+			return a.legacy <= 0
+		}
+		return str(a.row["digest"]) < str(b.row["digest"])
+	})
 	if len(items) > 200 {
 		items = items[:200]
 	}
@@ -427,3 +466,39 @@ func (p *Panel) CollectBlobs(ctx context.Context) ([]string, error) {
 }
 
 var _ ports.MediaStore
+
+// upgradeMediaModel adds timestamp and ordering fields to a media dataset created by an earlier version.
+func upgradeMediaModel(raw json.RawMessage) (json.RawMessage, bool, error) {
+	var model map[string]any
+	if err := json.Unmarshal(raw, &model); err != nil {
+		return nil, false, fmt.Errorf("panel: media schema: %w", err)
+	}
+	collections, _ := model["collections"].([]any)
+	changed := false
+	for _, c := range collections {
+		col, _ := c.(map[string]any)
+		if col["name"] != mediaCollection {
+			continue
+		}
+		fields, _ := col["fields"].([]any)
+		have := map[string]bool{}
+		for _, f := range fields {
+			if m, ok := f.(map[string]any); ok {
+				name, _ := m["name"].(string)
+				have[name] = true
+			}
+		}
+		for _, add := range [][2]string{{"createdAt", "string"}, {"updatedAt", "string"}, {"legacyOrder", "integer"}} {
+			if !have[add[0]] {
+				fields = append(fields, map[string]any{"name": add[0], "type": add[1]})
+				changed = true
+			}
+		}
+		col["fields"] = fields
+	}
+	if !changed {
+		return raw, false, nil
+	}
+	out, err := json.Marshal(model)
+	return out, true, err
+}

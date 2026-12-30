@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
+  import { listFilterFields } from "../lib/filters";
   import { api, ApiError, base, download, key, type Field, type Resource, type Row } from "../lib/api";
   import { formatMoneyTotal } from "../lib/money";
   import { app, t, toast, can, loadMeta } from "../lib/state.svelte";
@@ -119,7 +120,7 @@
     setParam({ sort: sort === name ? "-" + name : sort === "-" + name ? name : name });
   }
 
-  const filterFields = $derived((resource?.fields ?? []).filter((f) => ["enum", "boolean", "belongsTo"].includes(f.control) || ["status", "kind"].includes(f.name) || ["date", "datetime"].includes(f.control) || f.name.endsWith("At")));
+  const filterFields = $derived(listFilterFields(resource?.fields ?? []));
   let optionCache = $state<Record<string, { id: string; label: string }[]>>({});
   async function optionsFor(target: string) {
     if (optionCache[target]) return;

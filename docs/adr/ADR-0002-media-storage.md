@@ -42,8 +42,15 @@ content-addressed blobs through `ports.MediaStore`. The admin core must use fast
 2. For every row of the meta `uploads` table (all tenants), read `<data>/uploads/<digest>`, or the
    `uploads/<digest>` key of Adminity's storage adapter.
 3. Check that the sha256 of the bytes equals `<digest>`, then call `PutBlob`.
-4. Create the `media` record for `(tenant, digest)` with filename, mime, size, image flag, uploadedBy and
-   createdAt; `alt` is empty and `trashed` is false. Existing records are left unchanged.
+4. Create the media record for (tenant, digest) with filename, mime, size, image flag and uploadedBy.
+   Copy the original created_at into uploadedAt and createdAt, and updated_at into updatedAt.
+   Legacy tables without updated_at use created_at for both. Store the original legacy list position
+   in legacyOrder to preserve the order of uploads created within the same second.
+   alt is empty and trashed is false.
+   Existing media datasets are upgraded with these fields. On the first run, existing migrated records
+   receive the same timestamps and order once; other metadata, including trash state, is kept.
+   Later runs leave repaired records unchanged.
+
 5. Compare the number of migrated records with the uploads rows, then keep the old files and table as a backup
    until the owner agrees to remove them.
 

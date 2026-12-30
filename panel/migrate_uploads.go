@@ -6,6 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
+
+	"github.com/fastygo/core/meta"
 
 	"github.com/fastygo/server/pkg/domain"
 )
@@ -25,17 +28,19 @@ type UploadMigration struct {
 	Migrated int
 	// Skipped lists "<tenant>/<digest>" rows whose file was missing or did not match its digest.
 	Skipped []string
+	// Repaired is the number of existing media records whose original timestamps and order were restored.
+	Repaired int
 }
 
 // MigrateFileUploads copies file-based uploads recorded in the meta uploads table into
-// Config.Media and the media collection. Existing media records are left unchanged.
+// Config.Media and the media collection. Existing media records keep their metadata; missing original timestamps and order are restored once.
 // The legacy files and table are not modified. It is safe to run on every start.
 func (p *Panel) MigrateFileUploads(ctx context.Context, read LegacyUploadReader) (UploadMigration, error) {
 	var res UploadMigration
 	if p.cfg.Media == nil {
 		return res, ErrMediaNotConfigured
 	}
-	rows, err := p.meta.AllUploads(ctx)
+	rows, err := p.meta.LegacyUploadsForMigration(ctx)
 	if err != nil {
 		return res, err
 	}
@@ -51,7 +56,13 @@ func (p *Panel) MigrateFileUploads(ctx context.Context, read LegacyUploadReader)
 	for _, u := range rows {
 		tenant := u.TenantID
 		id := mediaRecordID(tenant, u.Digest)
-		if _, err := p.svc.GetRecord(ctx, admin, p.mediaDataset(), mediaCollection, id); err == nil {
+		if cur, err := p.svc.GetRecord(ctx, admin, p.mediaDataset(), mediaCollection, id); err == nil {
+			if cur.Data["legacyOrder"] == nil {
+				if _, err := p.svc.PatchRecord(ctx, admin, p.mediaDataset(), mediaCollection, id, legacyTimestamps(u), cur.Version); err != nil {
+					return res, fmt.Errorf("repair upload %s/%s: %w", tenant, u.Digest, err)
+				}
+				res.Repaired++
+			}
 			res.Migrated++
 			continue
 		} else if !errors.Is(err, domain.ErrNotFound) {
@@ -84,7 +95,9 @@ func (p *Panel) MigrateFileUploads(ctx context.Context, read LegacyUploadReader)
 		fields := map[string]any{
 			"digest": u.Digest, "filename": u.Name, "mime": u.MIME, "size": int64(len(data)), "alt": "",
 			"tenant": tenant, "trashed": false, "image": u.Image, "uploadedBy": u.UploadedBy,
-			"uploadedAt": u.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		}
+		for k, v := range legacyTimestamps(u) {
+			fields[k] = v
 		}
 		if _, err := p.svc.CreateRecord(ctx, admin, p.mediaDataset(), mediaCollection, id, fields); err != nil {
 			return res, fmt.Errorf("migrate upload %s/%s: %w", tenant, u.Digest, err)
@@ -92,4 +105,13 @@ func (p *Panel) MigrateFileUploads(ctx context.Context, read LegacyUploadReader)
 		res.Migrated++
 	}
 	return res, nil
+}
+
+func legacyTimestamps(u meta.LegacyUpload) map[string]any {
+	created := u.CreatedAt.UTC().Format(time.RFC3339Nano)
+	updated := u.UpdatedAt.UTC().Format(time.RFC3339Nano)
+	return map[string]any{
+		"uploadedAt": created, "createdAt": created, "updatedAt": updated,
+		"legacyOrder": int64(u.Order),
+	}
 }
