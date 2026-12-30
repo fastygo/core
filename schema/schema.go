@@ -155,7 +155,7 @@ func plural(s string) []string {
 }
 
 // relationTarget guesses the collection a belongsTo/manyToMany field points at from its name:
-// "contactId" -> "contacts", "dealIds" -> "deals", "owner" -> a collection named owner(s).
+// "contactId" -> "contacts", "itemIds" -> "items", "owner" -> a collection named owner(s).
 func relationTarget(field string, collections []string) string {
 	base := field
 	for _, suf := range []string{"Ids", "IDs", "_ids", "Id", "ID", "_id"} {
@@ -226,7 +226,7 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 			if f.Type == "belongsTo" || f.Type == "manyToMany" || f.Type == "relation" {
 				fd.Target = relationTarget(f.Name, names)
 			} else if f.Type == "string" && hasIDSuffix(f.Name) {
-				// CRM presets store references as plain strings named <collection>Id.
+				// Some schemas store references as plain strings named <collection>Id.
 				if t := relationTarget(f.Name, names); t != "" && t != c.Name {
 					fd.Target = t
 					fd.Control, fd.Column = "belongsTo", "belongsTo"
@@ -235,7 +235,6 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 			inferPresentation(&fd, c.Fields, hintFor(ci, fi))
 			r.Fields = append(r.Fields, fd)
 		}
-		markManaged(&r)
 		r.TitleField = titleField(r.Fields)
 		r.TabField = tabField(c.Name, r.Fields)
 		out = append(out, r)
@@ -260,9 +259,9 @@ func titleField(fields []Field) string {
 	return ""
 }
 
-// tabField picks the field whose values become list tabs: "status" or "stage" first, else the first enum.
+// tabField picks the field whose values become list tabs: "status" first, else the first enum.
 func tabField(collection string, fields []Field) string {
-	for _, want := range []string{"status", "stage", "kind", "state"} {
+	for _, want := range []string{"status", "kind", "state"} {
 		for _, f := range fields {
 			if f.Name == want && (f.Type == "string" || f.Type == "enum") {
 				return f.Name
@@ -276,26 +275,6 @@ func tabField(collection string, fields []Field) string {
 	}
 	_ = collection
 	return ""
-}
-
-// markManaged marks fields owned by the CRM module. Writing them is rejected by the core.
-func markManaged(r *Resource) {
-	if r.Collection == "audit_log" {
-		r.Readonly = true
-		for i := range r.Fields {
-			r.Fields[i].Readonly = true
-		}
-		return
-	}
-	if r.Collection != "deals" {
-		return
-	}
-	for i := range r.Fields {
-		switch r.Fields[i].Name {
-		case "stage", "status", "pipeline":
-			r.Fields[i].Readonly = true
-		}
-	}
 }
 
 type temporalHint struct {
@@ -361,7 +340,7 @@ func RefineTemporal(r Resource, rows []map[string]any) Resource {
 	return r
 }
 
-// inferPresentation refines controls for CRM presets that store dates, categories and
+// inferPresentation refines controls for schemas that store dates, categories and
 // amounts as plain strings or numbers: *At strings become datetime, category names become
 // badges, and "amount" becomes money when the collection also has a currency field.
 func inferPresentation(fd *Field, siblings []entity.Field, hints ...temporalHint) {
@@ -408,7 +387,7 @@ func inferPresentation(fd *Field, siblings []entity.Field, hints ...temporalHint
 	}
 	if fd.Type == "string" && len(fd.Options) == 0 {
 		switch fd.Name {
-		case "kind", "status", "stage", "pipeline", "state", "type":
+		case "kind", "status", "state", "type":
 			fd.Column = "badge"
 		}
 	}

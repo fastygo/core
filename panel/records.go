@@ -531,7 +531,7 @@ func (p *Panel) resolveRelationsDepth(ctx context.Context, s meta.Session, res s
 					}
 					targets = append(targets, rowOf(rec))
 				}
-				// A related record may itself be titled by a relation (for example an activity titled by its deal).
+				// A related record may itself be titled by a relation (for example a child record titled by its parent).
 				if tf, ok := tr.Field(tr.TitleField); ok && tf.Target != "" && tf.Target != target {
 					p.resolveRelationsDepth(ctx, s, tr, targets, depth+1)
 				}

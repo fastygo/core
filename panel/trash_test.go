@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"github.com/fastygo/server/pkg/store/factory"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -12,7 +14,6 @@ import (
 
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
-	"github.com/fastygo/server/pkg/store/factory"
 
 	"github.com/fastygo/core/meta"
 	"modernc.org/sqlite"
@@ -25,6 +26,9 @@ var (
 )
 
 func TestSoftDeleteFailureBetweenSteps(t *testing.T) {
+	if os.Getenv("CORE_TEST_DB") == "postgres" {
+		t.Skip("failure injection uses SQLite triggers on the panel.db file")
+	}
 	cases := []struct {
 		name        string
 		coreTrigger string
@@ -91,12 +95,8 @@ func TestSoftDeleteFailureBetweenSteps(t *testing.T) {
 			if _, err := svc.CreateRecord(ctx, admin, "sales", "contacts", "c1", map[string]any{"name": "Anna"}); err != nil {
 				t.Fatal(err)
 			}
-			m, err := meta.Open(ctx, metaPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { m.Close() })
-			p := New(svc, m, Config{Dev: true})
+			m := openMeta(t, metaPath)
+			p := New(svc, m, Config{Dev: true, Media: st})
 			s := meta.Session{Username: "admin", Role: "admin"}
 			res, err := p.resource(ctx, "sales", "contacts")
 			if err != nil {

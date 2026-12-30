@@ -36,3 +36,37 @@ jobs:
       - run: go test ./...
       - name: No dependency on domain modules
         run: '! go list -m all | grep -E "github.com/fastygo/(crm|cms|adminity)"'
+      - name: Core code is domain-neutral
+        run: scripts/check-domain-neutral.sh
+
+  database:
+    name: database (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: core
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CORE_TEST_DB: ${{ matrix.database }}
+      CORE_TEST_POSTGRES_DSN: postgres://postgres:postgres@127.0.0.1:5432/core?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+      - name: Go tests on ${{ matrix.database }}
+        run: go test ./... -count=1

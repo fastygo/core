@@ -25,11 +25,13 @@ import (
 	"time"
 
 	"github.com/fastygo/server/pkg/domain"
+	"github.com/fastygo/server/pkg/ports"
 	"github.com/fastygo/server/pkg/service"
 
 	"github.com/fastygo/core/auth"
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
+	"github.com/fastygo/core/storage"
 )
 
 // Config configures the panel.
@@ -44,8 +46,18 @@ type Config struct {
 	Auth auth.Chain
 	// UI is the built Svelte app (index.html at its root).
 	UI fs.FS
-	// DataDir holds backups; empty keeps backups in memory only.
+	// DataDir holds backup files; empty keeps backups in memory only.
 	DataDir string
+	// Backups stores backup files. When nil, files go to DataDir/backups, or to memory if DataDir is empty.
+	Backups storage.Blobs
+	// Media stores upload bytes in fastygo/server's content-addressed blob store (ADR-0002).
+	Media ports.MediaStore
+	// MediaDataset is the dataset holding media metadata records. Default "panel-media".
+	MediaDataset string
+	// MaxUploadBytes limits one upload. Default 25 MB.
+	MaxUploadBytes int64
+	// BlobDeleter removes unreferenced blobs during garbage collection. Default: no-op until fastygo/server adds DeleteBlob.
+	BlobDeleter BlobDeleter
 	// Datasets limits the panel to these datasets; empty means every dataset.
 	Datasets []string
 	// Tenancy enables multi-tenancy (workspace switching and strict isolation).
@@ -72,8 +84,12 @@ type Panel struct {
 	mu         sync.Mutex
 	trashMu    sync.Mutex
 	attempts   map[string][]time.Time
-	backups    map[string][]byte
 	extPlugins map[string]ExternalPlugin
+
+	mediaMu    sync.Mutex
+	mediaReady bool
+
+	policies []FieldPolicy
 }
 
 const sessionCookie = "adminity_session"
@@ -90,10 +106,17 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
+	if cfg.Backups == nil {
+		if cfg.DataDir != "" {
+			cfg.Backups = storage.Dir{Root: cfg.DataDir}
+		} else {
+			cfg.Backups = storage.NewMemory()
+		}
+	}
 	if cfg.Auth.Passwords == nil && cfg.Auth.Redirect == nil && cfg.Dev {
 		cfg.Auth.Passwords = []auth.PasswordProvider{auth.Dev{}}
 	}
-	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), log: cfg.Logger, attempts: map[string][]time.Time{}, backups: map[string][]byte{}, extPlugins: map[string]ExternalPlugin{}}
+	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), log: cfg.Logger, attempts: map[string][]time.Time{}, extPlugins: map[string]ExternalPlugin{}}
 	for _, ep := range cfg.ExternalPlugins {
 		p.RegisterPlugin(ep)
 	}
@@ -463,7 +486,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
-			out = append(out, applyTenantField(ctx, res))
+			out = append(out, p.applyFieldPolicies(applyTenantField(ctx, res)))
 		}
 	}
 	return out, nil

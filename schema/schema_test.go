@@ -44,34 +44,20 @@ func TestLabelsAndControls(t *testing.T) {
 	}
 }
 
-func TestManagedFieldsAreReadonly(t *testing.T) {
-	raw := []byte(`{"$schema":"urn:smarty-cab:entity:3","version":3,"name":"sales","collections":[{"name":"deals","fields":[{"name":"title","type":"string","required":true},{"name":"stage","type":"string"},{"name":"status","type":"string"},{"name":"pipeline","type":"string"}]},{"name":"audit_log","fields":[{"name":"action","type":"string"}]}]}`)
-	res, err := Resources("sales", raw)
+func TestSchemaDoesNotMarkFieldsReadonly(t *testing.T) {
+	raw := []byte(`{"$schema":"urn:smarty-cab:entity:3","version":3,"name":"shop","collections":[{"name":"orders","fields":[{"name":"title","type":"string","required":true},{"name":"state","type":"string"}]},{"name":"audit_log","fields":[{"name":"action","type":"string"}]}]}`)
+	res, err := Resources("shop", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var deals, audit Resource
 	for _, r := range res {
-		switch r.Collection {
-		case "deals":
-			deals = r
-		case "audit_log":
-			audit = r
+		if r.Readonly {
+			t.Fatalf("%s: schema derivation must not mark resources read-only", r.Collection)
 		}
-	}
-	if deals.Readonly {
-		t.Fatal("deals resource should stay writable")
-	}
-	for _, name := range []string{"stage", "status", "pipeline"} {
-		f, ok := deals.Field(name)
-		if !ok || !f.Readonly {
-			t.Fatalf("deals.%s readonly = %v", name, f.Readonly)
+		for _, f := range r.Fields {
+			if f.Readonly {
+				t.Fatalf("%s.%s: schema derivation must not mark fields read-only", r.Collection, f.Name)
+			}
 		}
-	}
-	if f, _ := deals.Field("title"); f.Readonly {
-		t.Fatal("deals.title should be writable")
-	}
-	if !audit.Readonly {
-		t.Fatal("audit_log should be readonly")
 	}
 }

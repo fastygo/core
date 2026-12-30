@@ -168,6 +168,9 @@ func (p *Panel) handleSwitchTenant(w http.ResponseWriter, r *http.Request, s met
 
 // datasetAllowed reports whether dataset is visible under Config.Datasets and the active tenant.
 func (p *Panel) datasetAllowed(ctx context.Context, dataset string) bool {
+	if dataset == p.mediaDataset() {
+		return false // media metadata is served by the uploads API, not as a resource
+	}
 	if len(p.cfg.Datasets) > 0 && !contains(p.cfg.Datasets, dataset) {
 		return false
 	}

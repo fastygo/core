@@ -13,7 +13,6 @@ import (
 
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
-	"github.com/fastygo/server/pkg/store/factory"
 
 	"github.com/fastygo/core/auth"
 	"github.com/fastygo/core/meta"
@@ -57,11 +56,7 @@ func uploadPNG(t *testing.T, c *client, filename string, payload []byte) (*httpt
 
 func TestTenancyDatasetIsolation(t *testing.T) {
 	ctx := context.Background()
-	st, err := factory.Open(ctx, "sqlite://"+t.TempDir()+"/core.db")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := openCore(t)
 	svc := service.NewCoreService(st, st, st, st, st)
 	admin := domain.OfflinePrincipal{}
 	for _, ds := range []string{"acme", "beta"} {
@@ -82,14 +77,11 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m, err := meta.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { m.Close() })
+	m := openMeta(t, ":memory:")
 
 	var pluginSeenTenant string
 	p := panel.New(svc, m, panel.Config{
+		Media:    st,
 		Dev:      true,
 		Auth:     auth.Chain{Passwords: []auth.PasswordProvider{multiUserAuth{}}},
 		Datasets: []string{"acme", "beta"},
@@ -319,11 +311,7 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 
 func TestTenancyColumnIsolation(t *testing.T) {
 	ctx := context.Background()
-	st, err := factory.Open(ctx, "sqlite://"+t.TempDir()+"/core.db")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := openCore(t)
 	svc := service.NewCoreService(st, st, st, st, st)
 
 	model := json.RawMessage("{\"$schema\":\"urn:smarty-cab:entity:3\",\"version\":3,\"name\":\"shared\",\"collections\":[{\"name\":\"tickets\",\"fields\":[{\"name\":\"team_id\",\"type\":\"string\",\"required\":true},{\"name\":\"title\",\"type\":\"string\",\"required\":true},{\"name\":\"dueAt\",\"type\":\"date\"}]}]}")
@@ -338,14 +326,11 @@ func TestTenancyColumnIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m, err := meta.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { m.Close() })
+	m := openMeta(t, ":memory:")
 
 	p := panel.New(svc, m, panel.Config{
-		Dev: true,
+		Media: st,
+		Dev:   true,
 		Tenancy: &panel.Tenancy{
 			Column: "team_id",
 			Of: func(_ context.Context, _ meta.Session) []panel.Tenant {

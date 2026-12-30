@@ -16,7 +16,7 @@ The admin core carries 1:1 feature parity with [Tungsten](https://github.com/tun
 scenarios (CRM, CMS, PIM) as Entity v3 schemas, workflows and screen specifications; see
 [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md).
 
-Source: extracted from [fastygo/adminity](https://github.com/fastygo/adminity) `main` at `c7c4612`.
+Source: extracted from [fastygo/adminity](https://github.com/fastygo/adminity) `main` at `c7c4612`; panel metadata store ported from `d60db30`.
 
 ## Packages
 
@@ -27,7 +27,7 @@ Go module `github.com/fastygo/core`:
 | `panel` | Panel HTTP handler: sessions, CSRF, login, records, lists, forms, relations, trash, import/export, saved views, uploads UI, dashboards, notifications, plugins, roles, tenancy, profile, UI serving |
 | `schema` | Entity v3 model to resource, column, control, filter and relation mapping |
 | `auth` | Authentication port and providers (development login, provider chain) |
-| `meta` | Panel metadata store (sessions, roles, users, trash, activity, logs, backups index, saved views, upload index, notifications, profiles) |
+| `meta` | Panel metadata store (sessions, roles, users, trash, activity, logs, backups index, saved views, legacy upload index, notifications, profiles); SQLite and PostgreSQL |
 | `sanitize` | HTML sanitizing and upload type checks |
 | `uiassets` | Visual acceptance tests for the panel CSS and bundled fonts |
 

@@ -6,6 +6,8 @@ fastygo/server.
 ## Index
 
 - [ADR-0001: Core extracted from Adminity](../docs/adr/ADR-0001-core-extracted-from-adminity.md)
+- [ADR-0002: Media storage](../docs/adr/ADR-0002-media-storage.md)
+- [ADR-0003: Field policies](../docs/adr/ADR-0003-field-policy.md)
 - [SLO: Service level objectives](./SLO.md)
 
 ## Non-goals

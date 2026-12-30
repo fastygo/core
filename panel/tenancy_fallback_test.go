@@ -15,11 +15,7 @@ import (
 
 func TestTenantNoJSFallback(t *testing.T) {
 	ctx := context.Background()
-	m, err := meta.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { m.Close() })
+	m := openMeta(t, ":memory:")
 	ui := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte(`<html><head></head><body><div id="app"></div></body></html>`)}}
 	p := New(nil, m, Config{Dev: true, UI: ui, Tenancy: &Tenancy{Of: func(context.Context, meta.Session) []Tenant {
 		return []Tenant{{ID: "default", Name: "HQ <Main>"}, {ID: "eu", Name: "Europe"}}

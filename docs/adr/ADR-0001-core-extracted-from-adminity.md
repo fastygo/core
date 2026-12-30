@@ -49,12 +49,10 @@ fastygo/core never imports a starter or a domain module.
 
 ## Known leftovers
 
-- `schema.markManaged` marks `deals.stage`, `deals.status` and `deals.pipeline` read-only. This is a CRM rule kept for
-  behavioral parity; it moves to the CRM module through module presentation overrides.
-- `meta` is a SQLite-only sidecar store for panel state. Adminity epic #2 phase 2 adds PostgreSQL. It stores panel
-  state, not Entity records.
-- Panel uploads are content-addressed files in the data directory plus an index in `meta`. fastygo/server has a
-  content-addressed `ports.MediaStore`; the panel upload backend should be replaced with it.
+- `schema.markManaged` was replaced by `panel.FieldPolicy` (ADR-0003).
+- `meta` stores panel state on SQLite and PostgreSQL, ported from Adminity `d60db30`. PostgreSQL tables use the
+  `panel_` prefix; tables created by Adminity with `adminity_panel_` are renamed on open.
+- Uploads use fastygo/server's `ports.MediaStore` and an Entity v3 `media` collection (ADR-0002).
 
 ## Consequences
 

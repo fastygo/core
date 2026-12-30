@@ -2,11 +2,8 @@ package panel
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,7 +15,6 @@ import (
 	"github.com/fastygo/server/pkg/domain"
 
 	"github.com/fastygo/core/meta"
-	"github.com/fastygo/core/sanitize"
 )
 
 func (p *Panel) handleDashboard(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -100,70 +96,6 @@ func (p *Panel) handleDashboard(w http.ResponseWriter, r *http.Request, s meta.S
 	activity, _ := p.meta.RecentActivity(ctx, activeTenantID(ctx), 8)
 	activity = p.filterActivity(ctx, s, activity)
 	writeJSON(w, http.StatusOK, map[string]any{"stats": stats, "labels": labels, "series": series, "breakdown": breakdown, "activity": activity})
-}
-
-func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "create") {
-		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot upload files.")
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
-		writeErr(w, http.StatusRequestEntityTooLarge, "too_large", "Files are limited to 10 MB.")
-		return
-	}
-	f, hdr, err := r.FormFile("file")
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "Attach a file.")
-		return
-	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "Could not read the file.")
-		return
-	}
-	up, ok := sanitize.CheckUpload(data)
-	if !ok {
-		writeErr(w, http.StatusUnsupportedMediaType, "unsupported", "This file type is not allowed.")
-		return
-	}
-	sum := sha256.Sum256(data)
-	digest := hex.EncodeToString(sum[:])
-	if err := p.putUpload(digest, data); err != nil {
-		coreErr(w, err)
-		return
-	}
-	_ = p.meta.PutUploadMeta(r.Context(), meta.UploadMeta{
-		TenantID: activeTenantID(r.Context()), Digest: digest, Name: filepath.Base(hdr.Filename), MIME: up.MIME,
-		Image: up.Image, Size: len(data), UploadedBy: actor(s),
-	})
-	writeJSON(w, http.StatusCreated, map[string]any{"digest": digest, "mime": up.MIME, "image": up.Image, "name": filepath.Base(hdr.Filename), "size": len(data), "url": p.cfg.Path + "/api/uploads/" + digest})
-}
-
-func (p *Panel) handleUploadGet(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "read") {
-		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot read files.")
-		return
-	}
-	digest := r.PathValue("digest")
-	if ok, err := p.meta.HasUpload(r.Context(), activeTenantID(r.Context()), digest); err != nil || !ok {
-		writeErr(w, http.StatusNotFound, "not_found", "File not found.")
-		return
-	}
-	data, err := p.getUpload(digest)
-	if err != nil {
-		coreErr(w, err)
-		return
-	}
-	up, ok := sanitize.CheckUpload(data)
-	if !ok {
-		writeErr(w, http.StatusUnsupportedMediaType, "unsupported", "This file type is not allowed.")
-		return
-	}
-	w.Header().Set("Content-Type", up.MIME)
-	w.Header().Set("Content-Disposition", "inline")
-	_, _ = w.Write(data)
 }
 
 // Plugin describes one panel plugin.
@@ -366,12 +298,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 			coreErr(w, err)
 			return
 		}
-		p.mu.Lock()
-		delete(p.backups, name)
-		p.mu.Unlock()
-		if p.cfg.DataDir != "" {
-			_ = os.Remove(filepath.Join(p.cfg.DataDir, "backups", name))
-		}
+		_ = p.cfg.Backups.Delete(r.Context(), "backups/"+name)
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	p.api("GET "+b+"impersonate", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -552,18 +479,9 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 		return meta.Backup{}, err
 	}
 	name := "backup-" + time.Now().UTC().Format("20060102-150405") + "-" + randomToken(4) + ".json"
-	if p.cfg.DataDir != "" {
-		dir := filepath.Join(p.cfg.DataDir, "backups")
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return meta.Backup{}, err
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o640); err != nil {
-			return meta.Backup{}, err
-		}
+	if err := p.cfg.Backups.Put(ctx, "backups/"+name, data); err != nil {
+		return meta.Backup{}, err
 	}
-	p.mu.Lock()
-	p.backups[name] = data
-	p.mu.Unlock()
 	bk := meta.Backup{TenantID: tid, Name: name, CreatedAt: time.Now().UTC(), Size: int64(len(data)), Kind: kind}
 	if err := p.meta.PutBackup(ctx, bk); err != nil {
 		return bk, err
@@ -571,56 +489,11 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 	list, _ := p.meta.Backups(ctx, tid)
 	for i := 7; i < len(list); i++ {
 		_ = p.meta.DeleteBackup(ctx, tid, list[i].Name)
-		if p.cfg.DataDir != "" {
-			_ = os.Remove(filepath.Join(p.cfg.DataDir, "backups", list[i].Name))
-		}
+		_ = p.cfg.Backups.Delete(ctx, "backups/"+list[i].Name)
 	}
 	return bk, nil
 }
 
 func (p *Panel) backupData(name string) ([]byte, error) {
-	p.mu.Lock()
-	data, ok := p.backups[name]
-	p.mu.Unlock()
-	if ok {
-		return data, nil
-	}
-	if p.cfg.DataDir != "" {
-		return os.ReadFile(filepath.Join(p.cfg.DataDir, "backups", name))
-	}
-	return nil, os.ErrNotExist
-}
-
-var _ = sha256.Size
-var _ = hex.EncodeToString
-
-// Uploads are content-addressed files in the data directory (or memory when none is set).
-func (p *Panel) putUpload(digest string, data []byte) error {
-	if p.cfg.DataDir != "" {
-		dir := filepath.Join(p.cfg.DataDir, "uploads")
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(dir, digest), data, 0o640)
-	}
-	p.mu.Lock()
-	p.backups["upload:"+digest] = data
-	p.mu.Unlock()
-	return nil
-}
-
-func (p *Panel) getUpload(digest string) ([]byte, error) {
-	if _, err := hex.DecodeString(digest); err != nil || len(digest) != 64 {
-		return nil, os.ErrNotExist
-	}
-	if p.cfg.DataDir != "" {
-		return os.ReadFile(filepath.Join(p.cfg.DataDir, "uploads", digest))
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	data, ok := p.backups["upload:"+digest]
-	if !ok {
-		return nil, os.ErrNotExist
-	}
-	return data, nil
+	return p.cfg.Backups.Get(context.Background(), "backups/"+name)
 }

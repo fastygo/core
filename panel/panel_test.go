@@ -13,9 +13,7 @@ import (
 
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
-	"github.com/fastygo/server/pkg/store/factory"
 
-	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
 )
 
@@ -29,11 +27,7 @@ type client struct {
 func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
 	t.Helper()
 	ctx := context.Background()
-	st, err := factory.Open(ctx, "sqlite://"+t.TempDir()+"/core.db")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := openCore(t)
 	svc := service.NewCoreService(st, st, st, st, st)
 	admin := domain.OfflinePrincipal{}
 	if _, err := svc.CreateDataset(ctx, admin, domain.Dataset{ID: "sales", Name: "sales", EntityModel: salesModel(t)}); err != nil {
@@ -51,12 +45,8 @@ func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
 			t.Fatal(err)
 		}
 	}
-	m, err := meta.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { m.Close() })
-	p := panel.New(svc, m, panel.Config{Dev: dev})
+	m := openMeta(t, ":memory:")
+	p := panel.New(svc, m, panel.Config{Dev: dev, Media: st})
 	if err := p.SeedRoles(ctx); err != nil {
 		t.Fatal(err)
 	}

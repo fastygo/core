@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/fastygo/core/meta"
@@ -311,52 +309,6 @@ func (p *Panel) handleViewDelete(w http.ResponseWriter, r *http.Request, s meta.
 	if err := p.meta.DeleteView(r.Context(), activeTenantID(r.Context()), r.PathValue("id"), s.Username); err != nil {
 		coreErr(w, err)
 		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
-}
-
-func (p *Panel) handleUploadsList(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "read") {
-		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot list files.")
-		return
-	}
-	items, err := p.meta.ListUploads(r.Context(), activeTenantID(r.Context()))
-	if err != nil {
-		coreErr(w, err)
-		return
-	}
-	out := make([]map[string]any, 0, len(items))
-	for _, u := range items {
-		out = append(out, map[string]any{
-			"digest": u.Digest, "name": u.Name, "mime": u.MIME, "image": u.Image,
-			"size": u.Size, "uploadedBy": u.UploadedBy, "createdAt": u.CreatedAt,
-			"url": p.cfg.Path + "/api/uploads/" + u.Digest,
-		})
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"uploads": out})
-}
-
-func (p *Panel) handleUploadDelete(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "delete") {
-		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot delete files.")
-		return
-	}
-	digest := r.PathValue("digest")
-	if len(digest) != 64 || strings.Trim(digest, "0123456789abcdef") != "" {
-		writeErr(w, http.StatusNotFound, "not_found", "File not found.")
-		return
-	}
-	if err := p.meta.DeleteUploadMeta(r.Context(), activeTenantID(r.Context()), digest); err != nil {
-		coreErr(w, err)
-		return
-	}
-	if refs, err := p.meta.UploadRefCount(r.Context(), digest); err == nil && refs == 0 {
-		if p.cfg.DataDir != "" {
-			_ = os.Remove(filepath.Join(p.cfg.DataDir, "uploads", digest))
-		}
-		p.mu.Lock()
-		delete(p.backups, "upload:"+digest)
-		p.mu.Unlock()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

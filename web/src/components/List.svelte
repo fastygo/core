@@ -119,7 +119,7 @@
     setParam({ sort: sort === name ? "-" + name : sort === "-" + name ? name : name });
   }
 
-  const filterFields = $derived((resource?.fields ?? []).filter((f) => ["enum", "boolean", "belongsTo"].includes(f.control) || ["status", "stage", "kind", "pipeline"].includes(f.name) || ["date", "datetime"].includes(f.control) || f.name.endsWith("At")));
+  const filterFields = $derived((resource?.fields ?? []).filter((f) => ["enum", "boolean", "belongsTo"].includes(f.control) || ["status", "kind"].includes(f.name) || ["date", "datetime"].includes(f.control) || f.name.endsWith("At")));
   let optionCache = $state<Record<string, { id: string; label: string }[]>>({});
   async function optionsFor(target: string) {
     if (optionCache[target]) return;
