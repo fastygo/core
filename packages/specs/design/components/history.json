@@ -1,0 +1,812 @@
+{
+  "specVersion": 2,
+  "kind": "design-component",
+  "name": "History",
+  "description": "Record history table with the columns field, before, after, who and when. Rows and cells are density.tableRowHeight (48 comfortable, 40 compact); cell padding is density.tableCellPadding. The when cell uses format datetime and is rendered in the profile timezone. The pii variant renders a change to a personal field as a single row of the same height without before and after values: the field cell shows a label such as '{field} changed' (translation key history.fieldChanged), followed by a 16px lock icon and the visually hidden tooltip text 'value not stored' (history.valueNotStored), which is also the lock icon's accessible description. Below 1024px the header row is hidden and each row wraps, so before, after, who and when move under the field without horizontal overflow; the cells keep their columnheader association through the table semantics. The loading state shows skeleton rows of the row height, the empty flag shows an empty message (history.empty), and the error state shows an alert with a retry button (history.retry). Table semantics: table, row, columnheader and cell roles.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "width": "full",
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "loading": {},
+        "error": {}
+      },
+      "aria": {
+        "role": "region",
+        "attributes": {
+          "aria-labelledby": {
+            "parts": [
+              "title"
+            ]
+          },
+          "aria-busy": {
+            "$": "history.loading"
+          }
+        }
+      },
+      "bind": {
+        "items": {
+          "source": "history",
+          "field": "entries",
+          "mode": "read"
+        }
+      }
+    },
+    "header": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": 8,
+        "padding": 16
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": 16
+        }
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.title"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "heading"
+      }
+    },
+    "count": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "height": {
+          "$token": "density.badgeHeight"
+        },
+        "padding": {
+          "block": 0,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "fontVariantNumeric": "tabular-nums",
+      "bind": {
+        "text": {
+          "$": "history.count",
+          "mode": "read"
+        }
+      }
+    },
+    "table": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "width": "full"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "display": "none"
+        },
+        "error": {
+          "display": "none"
+        }
+      },
+      "aria": {
+        "role": "table",
+        "attributes": {
+          "aria-labelledby": {
+            "parts": [
+              "title"
+            ]
+          }
+        }
+      },
+      "bind": {
+        "items": {
+          "source": "history",
+          "field": "entries",
+          "mode": "read"
+        }
+      }
+    },
+    "header-row": {
+      "base": {
+        "display": "none",
+        "direction": "row",
+        "align": "center",
+        "minHeight": {
+          "$token": "density.tableHeaderHeight"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "indicator": {
+          "thickness": 1,
+          "position": "bottom",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "responsive": {
+        "lg": {
+          "display": "flex"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "row"
+      }
+    },
+    "column-field": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "grow": true,
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.label"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "columnheader"
+      }
+    },
+    "column-before": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "grow": true,
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.label"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "columnheader"
+      }
+    },
+    "column-after": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "grow": true,
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.label"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "columnheader"
+      }
+    },
+    "column-who": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "grow": true,
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.label"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "columnheader"
+      }
+    },
+    "column-when": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "grow": true,
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.label"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "columnheader"
+      }
+    },
+    "row": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "wrap": true,
+        "align": "center",
+        "minHeight": {
+          "$token": "density.tableRowHeight"
+        },
+        "indicator": {
+          "thickness": 1,
+          "position": "bottom",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "responsive": {
+        "lg": {
+          "wrap": false
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "row"
+      }
+    },
+    "cell-field": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": 8,
+        "grow": true,
+        "minHeight": {
+          "$token": "density.tableRowHeight"
+        },
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.body-strong"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "width": "full"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "cell"
+      },
+      "responsive": {
+        "lg": {
+          "width": "auto"
+        }
+      },
+      "bind": {
+        "text": {
+          "$": "entry.field",
+          "mode": "read"
+        }
+      }
+    },
+    "cell-before": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": 8,
+        "grow": true,
+        "minHeight": {
+          "$token": "density.tableRowHeight"
+        },
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1,
+          "tooltip": true
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "cell"
+      },
+      "bind": {
+        "text": {
+          "$": "entry.before",
+          "mode": "read"
+        }
+      }
+    },
+    "cell-after": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": 8,
+        "grow": true,
+        "minHeight": {
+          "$token": "density.tableRowHeight"
+        },
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1,
+          "tooltip": true
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "cell"
+      },
+      "bind": {
+        "text": {
+          "$": "entry.after",
+          "mode": "read"
+        }
+      }
+    },
+    "cell-who": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": 8,
+        "grow": true,
+        "minHeight": {
+          "$token": "density.tableRowHeight"
+        },
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "cell"
+      },
+      "bind": {
+        "text": {
+          "$": "entry.actor",
+          "mode": "read"
+        }
+      }
+    },
+    "cell-when": {
+      "base": {
+        "display": "flex",
+        "direction": "row",
+        "align": "center",
+        "gap": 8,
+        "grow": true,
+        "minHeight": {
+          "$token": "density.tableRowHeight"
+        },
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "cell"
+      },
+      "format": "datetime",
+      "fontVariantNumeric": "tabular-nums",
+      "bind": {
+        "text": {
+          "$": "entry.at",
+          "mode": "read"
+        }
+      }
+    },
+    "pii-lock": {
+      "base": {
+        "display": "none",
+        "align": "center",
+        "justify": "center",
+        "width": 16,
+        "height": 16,
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "lock",
+        "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "pii-tooltip": {
+      "base": {
+        "display": "block",
+        "typography": {
+          "$token": "typography.small"
+        },
+        "visuallyHidden": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "loading": {
+      "base": {
+        "display": "none",
+        "direction": "column",
+        "gap": 8,
+        "padding": 16
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": 16
+        }
+      },
+      "states": {
+        "default": {
+          "display": "none"
+        },
+        "loading": {
+          "display": "flex"
+        },
+        "error": {
+          "display": "none"
+        }
+      },
+      "aria": {
+        "role": "status"
+      }
+    },
+    "skeleton-row": {
+      "base": {
+        "display": "block",
+        "width": "full",
+        "height": {
+          "$token": "density.tableRowHeight"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "radius": {
+          "$token": "radius.default"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      }
+    },
+    "empty": {
+      "base": {
+        "display": "none",
+        "direction": "column",
+        "align": "center",
+        "justify": "center",
+        "gap": 8,
+        "minHeight": 80,
+        "padding": 16,
+        "textAlign": "center",
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "aria": {
+        "role": "status"
+      }
+    },
+    "error": {
+      "base": {
+        "display": "none",
+        "direction": "column",
+        "align": "start",
+        "gap": 8,
+        "padding": 16
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": 16
+        }
+      },
+      "states": {
+        "default": {
+          "display": "none"
+        },
+        "loading": {
+          "display": "none"
+        },
+        "error": {
+          "display": "flex"
+        }
+      },
+      "aria": {
+        "role": "alert"
+      }
+    },
+    "error-message": {
+      "base": {
+        "typography": {
+          "$token": "typography.body"
+        },
+        "foreground": {
+          "$token": "color.danger"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "retry": {
+      "base": {
+        "display": "none",
+        "align": "center",
+        "justify": "center",
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "padding": {
+          "block": 0,
+          "inline": 16
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "cursor": "pointer"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {
+          "display": "none"
+        },
+        "loading": {
+          "display": "none"
+        },
+        "error": {
+          "display": "inline-flex"
+        },
+        "hover": {
+          "background": {
+            "$token": "color.muted"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        }
+      },
+      "media": {
+        "coarse": {
+          "height": 48,
+          "minHeight": 48,
+          "touchTargetHeight": 48
+        }
+      },
+      "aria": {
+        "role": "button"
+      },
+      "bind": {
+        "actions": {
+          "click": {
+            "action": "retry"
+          }
+        }
+      }
+    }
+  },
+  "defaultVariant": "default",
+  "variants": {
+    "default": {},
+    "pii": {
+      "cell-before": {
+        "base": {
+          "display": "none"
+        }
+      },
+      "cell-after": {
+        "base": {
+          "display": "none"
+        }
+      },
+      "pii-lock": {
+        "base": {
+          "display": "inline-flex"
+        }
+      }
+    }
+  },
+  "flags": {
+    "empty": {
+      "description": "The record has no history entries.",
+      "default": false,
+      "show": [
+        "empty"
+      ],
+      "hide": [
+        "table"
+      ]
+    }
+  },
+  "bind": {
+    "actions": {
+      "retry": {
+        "action": "retry"
+      }
+    }
+  }
+}

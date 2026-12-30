@@ -1,8 +1,8 @@
 {
-  "specVersion": 1,
+  "specVersion": 2,
   "kind": "design-component",
   "name": "KanbanCard",
-  "description": "Movable board card with a title, optional badge and drag handle, and metadata for money (tabular numerals), person and last activity (datetime). Space or Enter picks up the card; pressing it again drops the card. Arrow keys move a picked-up card between columns and positions, and Escape cancels. The active and dragging variants represent an elevated card; a polite live region announces pickup, movement, drop and cancellation.",
+  "description": "Movable board card with a title, optional badge and drag handle, and metadata for money (tabular numerals), person and last activity (datetime). Space or Enter picks up the card; pressing it again drops the card. Arrow keys move a picked-up card between columns and positions, and Escape cancels. The dragging state represents an elevated card; a polite live region, visually hidden, announces pickup, movement, drop and cancellation. The showBadge flag shows the badge.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -57,14 +57,6 @@
           "focusWidth": 2,
           "focusOffset": 2
         },
-        "active": {
-          "shadow": {
-            "$token": "shadow.lg"
-          },
-          "borderColor": {
-            "$token": "color.ring"
-          }
-        },
         "selected": {
           "background": {
             "$token": "color.accent"
@@ -75,6 +67,14 @@
         },
         "disabled": {
           "opacity": "disabled"
+        },
+        "dragging": {
+          "shadow": {
+            "$token": "shadow.lg"
+          },
+          "borderColor": {
+            "$token": "color.ring"
+          }
         }
       },
       "media": {
@@ -180,7 +180,7 @@
         }
       },
       "icon": {
-        "name": "more",
+        "name": "drag-handle",
         "position": "start"
       },
       "aria": {
@@ -323,7 +323,7 @@
     },
     "badge": {
       "base": {
-        "display": "none",
+        "display": "inline-flex",
         "direction": "row",
         "align": "center",
         "gap": {
@@ -392,7 +392,10 @@
           "$": "item.money",
           "mode": "read"
         }
-      }
+      },
+      "format": "money",
+      "currencyField": "item.currency",
+      "fontVariantNumeric": "tabular-nums"
     },
     "contact": {
       "base": {
@@ -436,14 +439,13 @@
           "$": "item.lastActivity",
           "mode": "read"
         }
-      }
+      },
+      "format": "datetime"
     },
     "announcement": {
       "base": {
         "position": "absolute",
-        "width": 0,
-        "height": 0,
-        "overflow": "hidden"
+        "visuallyHidden": true
       },
       "density": {
         "comfortable": {},
@@ -470,43 +472,7 @@
   },
   "defaultVariant": "default",
   "variants": {
-    "default": {},
-    "with-badge": {
-      "badge": {
-        "base": {
-          "display": "inline-flex"
-        }
-      }
-    },
-    "dragging": {
-      "root": {
-        "base": {
-          "shadow": {
-            "$token": "shadow.lg"
-          },
-          "borderColor": {
-            "$token": "color.ring"
-          }
-        }
-      }
-    },
-    "dragging-with-badge": {
-      "root": {
-        "base": {
-          "shadow": {
-            "$token": "shadow.lg"
-          },
-          "borderColor": {
-            "$token": "color.ring"
-          }
-        }
-      },
-      "badge": {
-        "base": {
-          "display": "inline-flex"
-        }
-      }
-    }
+    "default": {}
   },
   "bind": {
     "actions": {
@@ -672,6 +638,15 @@
     "element": "link",
     "fallback": {
       "behavior": "navigate"
+    }
+  },
+  "flags": {
+    "showBadge": {
+      "description": "Show the badge part.",
+      "default": false,
+      "show": [
+        "badge"
+      ]
     }
   }
 }

@@ -1,8 +1,8 @@
 {
-  "specVersion": 1,
+  "specVersion": 2,
   "kind": "design-component",
   "name": "KpiTile",
-  "description": "Key performance indicator with a label, a value in tabular numerals, a directional delta and an optional currency code. The sparkline part and currency part are optional and hidden by default. While loading, skeleton parts replace the label, value and delta.",
+  "description": "Key performance indicator with a label, a value in tabular numerals, a directional delta and an optional currency code. The direction is a variant (up, down, neutral). The showSparkline and showCurrency flags show the optional sparkline and currency parts. While loading, skeleton parts replace the label, value and delta. Dashboard stat widgets render this tile directly, without a second card.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -101,8 +101,7 @@
         },
         "foreground": {
           "$token": "color.muted-foreground"
-        },
-        "display": "none"
+        }
       },
       "density": {
         "comfortable": {},
@@ -154,7 +153,8 @@
           "$": "item.value",
           "mode": "read"
         }
-      }
+      },
+      "fontVariantNumeric": "tabular-nums"
     },
     "delta": {
       "base": {
@@ -211,7 +211,6 @@
     },
     "sparkline": {
       "base": {
-        "display": "none",
         "width": "full",
         "height": 40,
         "overflow": "hidden",
@@ -340,36 +339,6 @@
         }
       }
     },
-    "up-extended": {
-      "delta": {
-        "base": {
-          "foreground": {
-            "$token": "color.success"
-          }
-        }
-      },
-      "delta-icon": {
-        "base": {
-          "foreground": {
-            "$token": "color.success"
-          },
-          "icon": {
-            "name": "trending-up",
-            "position": "start"
-          }
-        }
-      },
-      "sparkline": {
-        "base": {
-          "display": "block"
-        }
-      },
-      "currency": {
-        "base": {
-          "display": "inline"
-        }
-      }
-    },
     "down": {
       "delta": {
         "base": {
@@ -387,36 +356,6 @@
             "name": "arrow-down-right",
             "position": "start"
           }
-        }
-      }
-    },
-    "down-extended": {
-      "delta": {
-        "base": {
-          "foreground": {
-            "$token": "color.danger"
-          }
-        }
-      },
-      "delta-icon": {
-        "base": {
-          "foreground": {
-            "$token": "color.danger"
-          },
-          "icon": {
-            "name": "arrow-down-right",
-            "position": "start"
-          }
-        }
-      },
-      "sparkline": {
-        "base": {
-          "display": "block"
-        }
-      },
-      "currency": {
-        "base": {
-          "display": "inline"
         }
       }
     },
@@ -439,86 +378,6 @@
           }
         }
       }
-    },
-    "neutral-extended": {
-      "delta": {
-        "base": {
-          "foreground": {
-            "$token": "color.muted-foreground"
-          }
-        }
-      },
-      "delta-icon": {
-        "base": {
-          "foreground": {
-            "$token": "color.muted-foreground"
-          },
-          "icon": {
-            "name": "remove",
-            "position": "start"
-          }
-        }
-      },
-      "sparkline": {
-        "base": {
-          "display": "block"
-        }
-      },
-      "currency": {
-        "base": {
-          "display": "inline"
-        }
-      }
-    },
-    "sparkline": {
-      "delta": {
-        "base": {
-          "foreground": {
-            "$token": "color.muted-foreground"
-          }
-        }
-      },
-      "delta-icon": {
-        "base": {
-          "foreground": {
-            "$token": "color.muted-foreground"
-          },
-          "icon": {
-            "name": "remove",
-            "position": "start"
-          }
-        }
-      },
-      "sparkline": {
-        "base": {
-          "display": "block"
-        }
-      }
-    },
-    "currency": {
-      "delta": {
-        "base": {
-          "foreground": {
-            "$token": "color.muted-foreground"
-          }
-        }
-      },
-      "delta-icon": {
-        "base": {
-          "foreground": {
-            "$token": "color.muted-foreground"
-          },
-          "icon": {
-            "name": "remove",
-            "position": "start"
-          }
-        }
-      },
-      "currency": {
-        "base": {
-          "display": "inline"
-        }
-      }
     }
   },
   "aria": {
@@ -528,6 +387,28 @@
         "parts": [
           "label"
         ]
+      }
+    }
+  },
+  "flags": {
+    "showSparkline": {
+      "description": "Show the sparkline part.",
+      "default": false,
+      "show": [
+        "sparkline"
+      ]
+    },
+    "showCurrency": {
+      "description": "Show the currency code next to the label and format the value as money.",
+      "default": false,
+      "show": [
+        "currency"
+      ],
+      "parts": {
+        "value": {
+          "format": "money",
+          "currencyField": "item.currency"
+        }
       }
     }
   }

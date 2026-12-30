@@ -1,5 +1,16 @@
 {
   "topbar.menu": "Меню",
   "topbar.search": "Поиск",
-  "topbar.notifications": "Уведомления"
+  "topbar.notifications": "Уведомления",
+  "history.title": "История",
+  "history.column.field": "Поле",
+  "history.column.before": "До",
+  "history.column.after": "После",
+  "history.column.who": "Кто",
+  "history.column.when": "Когда",
+  "history.fieldChanged": "Поле «{field}» изменено",
+  "history.valueNotStored": "Значение не сохранено",
+  "history.empty": "Истории пока нет",
+  "history.retry": "Повторить",
+  "history.loadFailed": "Не удалось загрузить историю"
 }

@@ -1,8 +1,8 @@
 {
-  "specVersion": 1,
+  "specVersion": 2,
   "kind": "design-component",
   "name": "Timeline",
-  "description": "Vertical list of events grouped by day. Each event has an 8px dot or a 16px icon marker and a 1px connector; the last event of the timeline omits the connector. The icon variant uses an icon marker bound to the event.",
+  "description": "Vertical list of events grouped by day. Each event has an 8px dot or a 16px icon marker and a 1px connector; the connector sets hideLast, so the last event of the timeline omits it. The showIcon flag replaces the dot with an icon marker whose icon is read from the event.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -187,7 +187,6 @@
     },
     "icon": {
       "base": {
-        "display": "none",
         "align": "center",
         "justify": "center",
         "width": 16,
@@ -201,7 +200,9 @@
         "compact": {}
       },
       "icon": {
-        "name": "clock",
+        "name": {
+          "$": "event.icon"
+        },
         "position": "start"
       },
       "aria": {
@@ -232,7 +233,8 @@
         "attributes": {
           "aria-hidden": true
         }
-      }
+      },
+      "hideLast": true
     },
     "content": {
       "base": {
@@ -284,7 +286,8 @@
           "$": "event.datetime",
           "mode": "read"
         }
-      }
+      },
+      "format": "datetime"
     },
     "body": {
       "base": {
@@ -307,20 +310,16 @@
       }
     }
   },
-  "defaultVariant": "dot",
-  "variants": {
-    "dot": {},
-    "icon": {
-      "dot": {
-        "base": {
-          "display": "none"
-        }
-      },
-      "icon": {
-        "base": {
-          "display": "inline-flex"
-        }
-      }
+  "flags": {
+    "showIcon": {
+      "description": "Use an icon marker read from the event instead of the dot.",
+      "default": false,
+      "show": [
+        "icon"
+      ],
+      "hide": [
+        "dot"
+      ]
     }
   }
 }

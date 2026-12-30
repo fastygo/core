@@ -2009,12 +2009,34 @@
   "en": {
     "topbar.menu": "Menu",
     "topbar.search": "Search",
-    "topbar.notifications": "Notifications"
+    "topbar.notifications": "Notifications",
+    "history.title": "History",
+    "history.column.field": "Field",
+    "history.column.before": "Before",
+    "history.column.after": "After",
+    "history.column.who": "Who",
+    "history.column.when": "When",
+    "history.fieldChanged": "{field} changed",
+    "history.valueNotStored": "Value not stored",
+    "history.empty": "No history yet",
+    "history.retry": "Retry",
+    "history.loadFailed": "Could not load history"
   },
   "ru": {
     "topbar.menu": "Меню",
     "topbar.search": "Поиск",
-    "topbar.notifications": "Уведомления"
+    "topbar.notifications": "Уведомления",
+    "history.title": "История",
+    "history.column.field": "Поле",
+    "history.column.before": "До",
+    "history.column.after": "После",
+    "history.column.who": "Кто",
+    "history.column.when": "Когда",
+    "history.fieldChanged": "Поле «{field}» изменено",
+    "history.valueNotStored": "Значение не сохранено",
+    "history.empty": "Истории пока нет",
+    "history.retry": "Повторить",
+    "history.loadFailed": "Не удалось загрузить историю"
   },
   "icons": [
     "database",
@@ -2345,12 +2367,40 @@
       "name": "DashboardWidget",
       "primitive": "Box",
       "parts": [
-        "root"
+        "root",
+        "header",
+        "title",
+        "view-all",
+        "body",
+        "plot",
+        "legend",
+        "legend-item",
+        "legend-swatch",
+        "legend-swatch-2",
+        "legend-swatch-3",
+        "legend-swatch-4",
+        "legend-swatch-5",
+        "legend-label",
+        "table",
+        "table-header",
+        "table-row",
+        "numeric-cell",
+        "loading",
+        "skeleton",
+        "empty",
+        "error",
+        "retry"
       ],
-      "variants": [],
+      "variants": [
+        "chart",
+        "trend",
+        "table"
+      ],
       "sizes": [],
-      "role": "",
-      "flags": []
+      "role": "region",
+      "flags": [
+        "empty"
+      ]
     },
     "date-input": {
       "name": "DateInput",
@@ -2437,6 +2487,46 @@
       "role": "group",
       "flags": []
     },
+    "history": {
+      "name": "History",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "header",
+        "title",
+        "count",
+        "table",
+        "header-row",
+        "column-field",
+        "column-before",
+        "column-after",
+        "column-who",
+        "column-when",
+        "row",
+        "cell-field",
+        "cell-before",
+        "cell-after",
+        "cell-who",
+        "cell-when",
+        "pii-lock",
+        "pii-tooltip",
+        "loading",
+        "skeleton-row",
+        "empty",
+        "error",
+        "error-message",
+        "retry"
+      ],
+      "variants": [
+        "default",
+        "pii"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": [
+        "empty"
+      ]
+    },
     "icon-button": {
       "name": "IconButton",
       "primitive": "Button",
@@ -2485,14 +2575,13 @@
         "announcement"
       ],
       "variants": [
-        "default",
-        "with-badge",
-        "dragging",
-        "dragging-with-badge"
+        "default"
       ],
       "sizes": [],
       "role": "group",
-      "flags": []
+      "flags": [
+        "showBadge"
+      ]
     },
     "kanban-column": {
       "name": "KanbanColumn",
@@ -2508,13 +2597,13 @@
         "empty"
       ],
       "variants": [
-        "default",
-        "empty",
-        "drop-target"
+        "default"
       ],
       "sizes": [],
       "role": "",
-      "flags": []
+      "flags": [
+        "empty"
+      ]
     },
     "kpi-tile": {
       "name": "KpiTile",
@@ -2535,17 +2624,15 @@
       ],
       "variants": [
         "up",
-        "up-extended",
         "down",
-        "down-extended",
-        "neutral",
-        "neutral-extended",
-        "sparkline",
-        "currency"
+        "neutral"
       ],
       "sizes": [],
       "role": "group",
-      "flags": []
+      "flags": [
+        "showSparkline",
+        "showCurrency"
+      ]
     },
     "media-library": {
       "name": "MediaLibrary",
@@ -2893,13 +2980,12 @@
         "datetime",
         "body"
       ],
-      "variants": [
-        "dot",
-        "icon"
-      ],
+      "variants": [],
       "sizes": [],
       "role": "",
-      "flags": []
+      "flags": [
+        "showIcon"
+      ]
     },
     "toast": {
       "name": "Toast",

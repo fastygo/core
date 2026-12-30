@@ -1,8 +1,8 @@
 {
-  "specVersion": 1,
+  "specVersion": 2,
   "kind": "design-component",
   "name": "KanbanColumn",
-  "description": "Board column with a title, count badge, summary and a vertically scrollable list of cards. Full width below 1024px inside a horizontally scrolling board with scroll snap; 280px wide from lg. Each column snaps to the start of the board. The active state represents a drop target.",
+  "description": "Board column with a title, count badge, summary and a vertically scrollable list of cards. Columns are snap items of the horizontally scrolling board: the board sets overflowX auto and scrollSnap {axis: x, strictness: mandatory}, and each column snaps to the start with scrollSnapAlign start. Full width below 1024px; 280px wide from lg. The drop-target state highlights the column while a card is dragged over it. The empty flag shows the empty message instead of the list.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -27,7 +27,8 @@
         "radius": {
           "$token": "radius.default"
         },
-        "overflow": "hidden"
+        "overflow": "hidden",
+        "scrollSnapAlign": "start"
       },
       "density": {
         "comfortable": {
@@ -39,20 +40,20 @@
       },
       "states": {
         "default": {},
-        "active": {
-          "background": {
-            "$token": "color.accent"
-          },
-          "borderColor": {
-            "$token": "color.ring"
-          }
-        },
         "focus-visible": {
           "focusColor": {
             "$token": "color.ring"
           },
           "focusWidth": 2,
           "focusOffset": 2
+        },
+        "drop-target": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "borderColor": {
+            "$token": "color.ring"
+          }
         }
       },
       "responsive": {
@@ -198,7 +199,10 @@
           "$": "column.sum",
           "mode": "read"
         }
-      }
+      },
+      "format": "money",
+      "currencyField": "column.currency",
+      "fontVariantNumeric": "tabular-nums"
     },
     "list": {
       "base": {
@@ -269,37 +273,25 @@
   },
   "defaultVariant": "default",
   "variants": {
-    "default": {},
-    "empty": {
-      "empty": {
-        "base": {
-          "display": "flex"
-        }
-      },
-      "list": {
-        "base": {
-          "display": "none"
-        }
-      }
-    },
-    "drop-target": {
-      "root": {
-        "base": {
-          "background": {
-            "$token": "color.accent"
-          },
-          "borderColor": {
-            "$token": "color.ring"
-          }
-        }
-      }
-    }
+    "default": {}
   },
   "bind": {
     "actions": {
       "drop": {
         "action": "drop"
       }
+    }
+  },
+  "flags": {
+    "empty": {
+      "description": "The column has no cards.",
+      "default": false,
+      "show": [
+        "empty"
+      ],
+      "hide": [
+        "list"
+      ]
     }
   }
 }

@@ -1,5 +1,16 @@
 {
   "topbar.menu": "Menu",
   "topbar.search": "Search",
-  "topbar.notifications": "Notifications"
+  "topbar.notifications": "Notifications",
+  "history.title": "History",
+  "history.column.field": "Field",
+  "history.column.before": "Before",
+  "history.column.after": "After",
+  "history.column.who": "Who",
+  "history.column.when": "When",
+  "history.fieldChanged": "{field} changed",
+  "history.valueNotStored": "Value not stored",
+  "history.empty": "No history yet",
+  "history.retry": "Retry",
+  "history.loadFailed": "Could not load history"
 }
