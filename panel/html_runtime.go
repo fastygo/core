@@ -453,9 +453,6 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 			continue
 		}
 		cols = append(cols, f)
-		if len(cols) == 6 {
-			break
-		}
 	}
 	page := p.htmlBase(r, res.Label)
 	page.CSRF = s.CSRF
