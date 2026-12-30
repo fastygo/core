@@ -36,10 +36,11 @@
     keyBusy = true;
     createdToken = "";
     try {
-      const scopes = Object.keys(keyScopes).filter((k) => keyScopes[k]);
-      const out = await api("/plugins/mcp/keys", { method: "POST", json: { name: keyName, scopes, expiresInDays: Number(keyDays) || 90 } });
+      const scopes = Object.keys(keyScopes).filter((k) => k !== "pii.read" && keyScopes[k]);
+      const out = await api("/plugins/mcp/keys", { method: "POST", json: { name: keyName, scopes, allowPii: keyScopes["pii.read"] === true, expiresInDays: Number(keyDays) || 90 } });
       createdToken = out.token ?? "";
       keyName = "";
+      keyScopes["pii.read"] = false;
       await loadMcpKeys();
       toast(t("saved"));
     } catch (err) {

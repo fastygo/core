@@ -71,6 +71,7 @@ func renderMarkdown(md string) string {
 	if strings.TrimSpace(md) == "" {
 		return ""
 	}
+	md = sanitize.MarkdownSource(md)
 	var b strings.Builder
 	inList := false
 	closeList := func() {

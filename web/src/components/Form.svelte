@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Combobox from "./Combobox.svelte";
-  import { api, base, renderMarkdown, ApiError, type Field, type FormSection, type Resource, type Row } from "../lib/api";
+  import { api, base, ApiError, type Field, type FormSection, type Resource, type Row } from "../lib/api";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { app, t, toast } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
@@ -20,6 +20,21 @@
   let options = $state<Record<string, { id: string; label: string }[]>>({});
   let activeSection = $state(0);
   let mdPreview = $state<Record<string, boolean>>({});
+  let serverPreviews = $state<Record<string, string>>({});
+  $effect(() => {
+    if (!resource) return;
+    let stale = false;
+    const requested: Record<string, string> = {};
+    for (const f of resource.fields) {
+      if (f.control === "markdown" && mdPreview[f.name]) requested[f.name] = String(values[f.name] ?? "");
+    }
+    for (const [name, markdown] of Object.entries(requested)) {
+      api("/markdown/preview", { method: "POST", json: { markdown }, independent: true })
+        .then((out) => { if (!stale) serverPreviews[name] = out.html ?? ""; })
+        .catch(() => { if (!stale) serverPreviews[name] = ""; });
+    }
+    return () => { stale = true; };
+  });
   let editLocale = $state<Record<string, string>>({});
   let lightbox = $state<string | null>(null);
   const locales = ["en", "ru", "ar"];
@@ -244,7 +259,7 @@
           {/if}
         </div>
         {#if mdPreview[f.name]}
-          <div class="card card-body markdown" style="min-height: 96px">{@html renderMarkdown(String(values[f.name] ?? ""))}</div>
+          <div class="card card-body markdown" style="min-height: 96px">{@html (serverPreviews[f.name] ?? "")}</div>
         {:else}
           <textarea id={"in-" + f.name} bind:value={values[f.name]} oninput={changed} style="font-family: var(--font-mono)" aria-invalid={errors[f.name] ? "true" : undefined}></textarea>
         {/if}

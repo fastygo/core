@@ -267,6 +267,10 @@ func (p *Panel) scopeMCPResponse(r *http.Request, s meta.Session, body []byte) [
 			if !recordInTenant(ctx, res, data) {
 				continue
 			}
+			if data != nil {
+				data = cleanMarkdown(res, data, false)
+				rm["data"] = data
+			}
 			if !mcpKeyHasScope(ctx, "pii.read") && data != nil {
 				for _, f := range res.Fields {
 					if f.PII {

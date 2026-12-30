@@ -247,7 +247,7 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 		if len(rows) > limit {
 			rows = rows[:limit]
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": rows, "fields": res.Fields})
+		writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": cleanMarkdownRows(res, rows, false), "fields": res.Fields})
 		return
 	}
 	q := wd.Query

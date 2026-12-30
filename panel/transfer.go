@@ -158,7 +158,7 @@ func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.
 		filtered = kept
 	}
 
-	xlsxBytes, err := buildXLSX(res, filtered)
+	xlsxBytes, err := buildXLSX(res, cleanMarkdownRows(res, filtered, false))
 	if err != nil {
 		coreErr(w, err)
 		return

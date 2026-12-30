@@ -226,7 +226,8 @@ CREATE TABLE IF NOT EXISTS mcp_keys (
   expires_at INTEGER NOT NULL,
   last_used_at INTEGER NOT NULL DEFAULT 0,
   revoked_at INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  public_prefix TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS mcp_keys_tenant ON mcp_keys (tenant_id, created_at);
 CREATE INDEX IF NOT EXISTS mcp_keys_digest ON mcp_keys (digest);
@@ -269,7 +270,12 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, dialect: "sqlite"}, nil
+	s := &Store{db: db, dialect: "sqlite"}
+	if err := s.migrateMCPKeyPrefix(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 // TablePrefix is prepended to panel tables stored in PostgreSQL, next to the core tables.
@@ -359,6 +365,10 @@ func openPostgres(ctx context.Context, dsn string) (*Store, error) {
 			db.Close()
 			return nil, err
 		}
+	}
+	if err := s.migrateMCPKeyPrefix(ctx); err != nil {
+		db.Close()
+		return nil, err
 	}
 	return s, nil
 }

@@ -433,7 +433,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		totals := computeTotals(res, filteredRows)
 		resp := map[string]any{
 			"resource":       res,
-			"records":        rows,
+			"records":        cleanMarkdownRows(res, rows, false),
 			"nextCursor":     page.NextCursor,
 			"hasMore":        page.NextCursor != "",
 			"perPage":        lq.PerPage,
@@ -512,7 +512,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	totals := computeTotals(res, filtered)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"resource":       res,
-		"records":        page,
+		"records":        cleanMarkdownRows(res, page, false),
 		"total":          len(filtered),
 		"nextCursor":     nextCursor,
 		"hasMore":        nextCursor != "",
@@ -606,9 +606,13 @@ func normalize(res schema.Resource, in map[string]any, partial bool) (map[string
 		}
 		if s, ok := v.(string); ok {
 			v = strings.TrimSpace(s)
-			if f.Type == "text" && looksLikeHTML(s) {
+			if isMarkdownField(f) {
+				v = strings.TrimSpace(sanitize.MarkdownSource(v.(string)))
+			} else if f.Type == "text" && looksLikeHTML(s) {
 				v = sanitize.HTML(s)
 			}
+		} else if isMarkdownField(f) {
+			v = cleanMarkdownValue(v)
 		}
 		empty := v == nil || v == "" || (isEmptyList(v))
 		if empty {
@@ -740,7 +744,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 	}
 	p.activity(r.Context(), s, res, rec.ID, "created")
 	p.addHistory(r.Context(), res, actor(s), rec.ID, "created", nil, rec.Data)
-	writeJSON(w, http.StatusCreated, rowOf(rec))
+	writeJSON(w, http.StatusCreated, markdownRow(res, rowOf(rec)))
 }
 
 func (p *Panel) handleGet(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -800,10 +804,11 @@ func (p *Panel) handleGet(w http.ResponseWriter, r *http.Request, s meta.Session
 			}
 			p.resolveRelations(r.Context(), s, other, items)
 			other = temporalResource(other, items)
+			items = cleanMarkdownRows(other, items, true)
 			related = append(related, map[string]any{"resource": other, "field": f.Name, "records": items, "total": len(items)})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"resource": res, "record": rows[0], "related": related})
+	writeJSON(w, http.StatusOK, map[string]any{"resource": res, "record": markdownRow(res, rows[0]), "related": related})
 }
 
 func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -851,7 +856,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 	}
 	p.activity(r.Context(), s, res, rec.ID, "updated")
 	p.addHistory(r.Context(), res, actor(s), rec.ID, "updated", beforePatch, rec.Data)
-	writeJSON(w, http.StatusOK, rowOf(rec))
+	writeJSON(w, http.StatusOK, markdownRow(res, rowOf(rec)))
 }
 
 // softDelete copies the record into the trash, then deletes it from the core.
@@ -1070,6 +1075,12 @@ func (p *Panel) handleExport(w http.ResponseWriter, r *http.Request, s meta.Sess
 			}
 		}
 		filtered = kept
+	}
+	filtered = cleanMarkdownRows(res, filtered, false)
+	if strings.HasSuffix(r.URL.Path, "/export.json") {
+		exportMarkdownFilename(w, res.Collection, cleanMarkdownRows(res, filtered, true))
+		p.activity(r.Context(), s, res, "", "exported")
+		return
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", res.Collection+".csv"))

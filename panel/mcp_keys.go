@@ -2,7 +2,9 @@ package panel
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
 	"strings"
@@ -21,6 +23,34 @@ var validMCPScopes = map[string]bool{
 }
 
 type mcpScopesKey struct{}
+
+// mcpSecretBytes gives every new key a 256-bit secret.
+const mcpSecretBytes = 32
+
+func mcpRandomHex(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+func isLowerHex(s string, n int) bool {
+	if len(s) != n {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+func mcpDigestMatches(token, stored string) bool {
+	return subtle.ConstantTimeCompare([]byte(hashMCPToken(token)), []byte(stored)) == 1
+}
 
 func hashMCPToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
@@ -46,11 +76,30 @@ func (p *Panel) authMCPBearer(r *http.Request) (meta.Session, []string, bool) {
 		return meta.Session{}, nil, false
 	}
 	token := strings.TrimSpace(auth[7:])
-	if token == "" {
+	if token == "" || !strings.HasPrefix(token, mcpKeyPrefix) {
 		return meta.Session{}, nil, false
 	}
-	k, err := p.meta.FindMCPKeyByDigest(r.Context(), hashMCPToken(token))
+	var k meta.MCPKey
+	var err error
+	body := strings.TrimPrefix(token, mcpKeyPrefix)
+	if strings.Contains(body, ".") {
+		pub, secret, _ := strings.Cut(body, ".")
+		if !isLowerHex(pub, 16) || !isLowerHex(secret, mcpSecretBytes*2) {
+			return meta.Session{}, nil, false
+		}
+		k, err = p.meta.FindMCPKeyByPrefix(r.Context(), mcpKeyPrefix+pub)
+	} else {
+		// Keys issued before public prefixes existed have no separator.
+		k, err = p.meta.FindMCPKeyByDigest(r.Context(), hashMCPToken(token))
+		if err == nil && k.Prefix != "" {
+			return meta.Session{}, nil, false
+		}
+	}
 	if err != nil {
+		_ = mcpDigestMatches(token, hashMCPToken(""))
+		return meta.Session{}, nil, false
+	}
+	if !mcpDigestMatches(token, k.Digest) {
 		return meta.Session{}, nil, false
 	}
 	if k.RevokedAt != nil || time.Now().UTC().After(k.ExpiresAt) {
@@ -103,6 +152,7 @@ func (p *Panel) handleMCPKeyCreate(w http.ResponseWriter, r *http.Request, s met
 		Name          string   `json:"name"`
 		Scopes        []string `json:"scopes"`
 		ExpiresInDays int      `json:"expiresInDays"`
+		AllowPII      *bool    `json:"allowPii"`
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
@@ -127,6 +177,19 @@ func (p *Panel) handleMCPKeyCreate(w http.ResponseWriter, r *http.Request, s met
 		seen[sc] = true
 		scopes = append(scopes, sc)
 	}
+	if body.AllowPII != nil {
+		if *body.AllowPII {
+			if len(scopes) == 0 {
+				scopes = append(scopes, "records.read")
+			}
+			if !contains(scopes, "pii.read") {
+				scopes = append(scopes, "pii.read")
+			}
+		} else if contains(scopes, "pii.read") {
+			writeFieldErrs(w, map[string]string{"scopes": "pii.read requires explicit opt-in"})
+			return
+		}
+	}
 	if len(scopes) == 0 {
 		scopes = []string{"records.read"}
 	}
@@ -142,7 +205,9 @@ func (p *Panel) handleMCPKeyCreate(w http.ResponseWriter, r *http.Request, s met
 		writeFieldErrs(w, map[string]string{"expiresInDays": "max 365"})
 		return
 	}
-	token := mcpKeyPrefix + randomToken(24)
+	publicPrefix := mcpKeyPrefix + mcpRandomHex(8)
+	secret := mcpRandomHex(mcpSecretBytes)
+	token := publicPrefix + "." + secret
 	now := time.Now().UTC()
 	userID := s.Username
 	if userID == "" {
@@ -160,6 +225,7 @@ func (p *Panel) handleMCPKeyCreate(w http.ResponseWriter, r *http.Request, s met
 		Owner:     owner,
 		Role:      s.Role,
 		Digest:    hashMCPToken(token),
+		Prefix:    publicPrefix,
 		Ending:    token[len(token)-4:],
 		Scopes:    scopes,
 		ExpiresAt: now.AddDate(0, 0, days),

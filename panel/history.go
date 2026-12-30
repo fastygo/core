@@ -22,8 +22,8 @@ func (p *Panel) handleHistory(w http.ResponseWriter, r *http.Request, s Session)
 		return
 	}
 	for i := range items {
-		items[i].Before = p.stripPII(r.Context(), s, res, items[i].Before)
-		items[i].After = p.stripPII(r.Context(), s, res, items[i].After)
+		items[i].Before = cleanMarkdown(res, p.stripPII(r.Context(), s, res, items[i].Before), false)
+		items[i].After = cleanMarkdown(res, p.stripPII(r.Context(), s, res, items[i].After), false)
 		if res.TenantField != "" {
 			delete(items[i].Before, res.TenantField)
 			delete(items[i].After, res.TenantField)

@@ -2,7 +2,7 @@
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
-  import { api, base, renderMarkdown, localizedValue, ApiError, type Resource, type ResourceAction, type Row } from "../lib/api";
+  import { api, base, localizedValue, ApiError, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
 
@@ -143,7 +143,7 @@
                 <button class="sm" onclick={() => (editing = null)}>{t("cancel")}</button>
               {:else}
                 {#if f.column === "markdown" && record.data[f.name]}
-                  <div class="markdown">{@html renderMarkdown(f.translatable ? localizedValue(record.data[f.name], app.locale) : String(record.data[f.name]))}</div>
+                  <div class="markdown">{@html (f.translatable ? localizedValue(record.data[f.name + "__html"], app.locale) : String(record.data[f.name + "__html"] ?? ""))}</div>
                 {:else if f.column === "gallery" && Array.isArray(record.data[f.name]) && record.data[f.name].length}
                   <div class="row" style="flex-wrap: wrap; gap: 8px">
                     {#each record.data[f.name] as d}

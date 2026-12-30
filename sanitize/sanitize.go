@@ -90,6 +90,9 @@ func safeHref(h string) string {
 	if h == "" {
 		return ""
 	}
+	if strings.HasPrefix(h, "//") || strings.HasPrefix(h, "/\\") {
+		return ""
+	}
 	if strings.HasPrefix(h, "/") || strings.HasPrefix(h, "#") {
 		return h
 	}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -18,6 +19,7 @@ type MCPKey struct {
 	Owner      string     `json:"owner"`
 	Role       string     `json:"role"`
 	Digest     string     `json:"-"`
+	Prefix     string     `json:"prefix,omitempty"`
 	Ending     string     `json:"ending"`
 	Scopes     []string   `json:"scopes"`
 	ExpiresAt  time.Time  `json:"expiresAt"`
@@ -36,8 +38,8 @@ func (s *Store) PutMCPKey(ctx context.Context, k MCPKey) error {
 	if created == 0 {
 		created = time.Now().UTC().Unix()
 	}
-	_, err = s.exec(ctx, `INSERT INTO mcp_keys (id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
-		k.ID, normTenant(k.TenantID), k.Name, k.UserID, k.Owner, k.Role, k.Digest, k.Ending, string(sc), k.ExpiresAt.UTC().Unix(), created)
+	_, err = s.exec(ctx, `INSERT INTO mcp_keys (id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at, public_prefix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+		k.ID, normTenant(k.TenantID), k.Name, k.UserID, k.Owner, k.Role, k.Digest, k.Ending, string(sc), k.ExpiresAt.UTC().Unix(), created, k.Prefix)
 	return err
 }
 
@@ -45,7 +47,7 @@ func scanMCPKey(scan func(dest ...any) error) (MCPKey, error) {
 	var k MCPKey
 	var sc string
 	var exp, last, rev, created int64
-	if err := scan(&k.ID, &k.TenantID, &k.Name, &k.UserID, &k.Owner, &k.Role, &k.Digest, &k.Ending, &sc, &exp, &last, &rev, &created); err != nil {
+	if err := scan(&k.ID, &k.TenantID, &k.Name, &k.UserID, &k.Owner, &k.Role, &k.Digest, &k.Ending, &sc, &exp, &last, &rev, &created, &k.Prefix); err != nil {
 		return MCPKey{}, err
 	}
 	_ = json.Unmarshal([]byte(sc), &k.Scopes)
@@ -67,7 +69,7 @@ func scanMCPKey(scan func(dest ...any) error) (MCPKey, error) {
 
 // ListMCPKeys lists all MCP API keys for a tenant, newest first.
 func (s *Store) ListMCPKeys(ctx context.Context, tenantID string) ([]MCPKey, error) {
-	rows, err := s.query(ctx, `SELECT id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at FROM mcp_keys WHERE tenant_id = ? ORDER BY created_at DESC, id DESC`, normTenant(tenantID))
+	rows, err := s.query(ctx, `SELECT id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at, public_prefix FROM mcp_keys WHERE tenant_id = ? ORDER BY created_at DESC, id DESC`, normTenant(tenantID))
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +87,7 @@ func (s *Store) ListMCPKeys(ctx context.Context, tenantID string) ([]MCPKey, err
 
 // FindMCPKeyByDigest looks up an MCP API key by its SHA-256 hex digest.
 func (s *Store) FindMCPKeyByDigest(ctx context.Context, digest string) (MCPKey, error) {
-	row := s.queryRow(ctx, `SELECT id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at FROM mcp_keys WHERE digest = ?`, digest)
+	row := s.queryRow(ctx, `SELECT id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at, public_prefix FROM mcp_keys WHERE digest = ?`, digest)
 	k, err := scanMCPKey(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return MCPKey{}, ErrNotFound
@@ -109,4 +111,39 @@ func (s *Store) RevokeMCPKey(ctx context.Context, tenantID, id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) migrateMCPKeyPrefix(ctx context.Context) error {
+	if s.dialect == "postgres" {
+		if _, err := s.exec(ctx, "ALTER TABLE mcp_keys ADD COLUMN IF NOT EXISTS public_prefix TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("panel store: mcp key prefix: %w", err)
+		}
+	} else {
+		ok, err := hasColumn(ctx, s.db, "mcp_keys", "public_prefix")
+		if err != nil {
+			return err
+		}
+		if !ok {
+			if _, err := s.exec(ctx, "ALTER TABLE mcp_keys ADD COLUMN public_prefix TEXT NOT NULL DEFAULT ''"); err != nil {
+				return fmt.Errorf("panel store: mcp key prefix: %w", err)
+			}
+		}
+	}
+	if _, err := s.exec(ctx, "CREATE UNIQUE INDEX IF NOT EXISTS mcp_keys_public_prefix ON mcp_keys (public_prefix) WHERE public_prefix <> ''"); err != nil {
+		return fmt.Errorf("panel store: mcp key prefix index: %w", err)
+	}
+	return nil
+}
+
+// FindMCPKeyByPrefix looks up an MCP API key by its public prefix.
+func (s *Store) FindMCPKeyByPrefix(ctx context.Context, prefix string) (MCPKey, error) {
+	if prefix == "" {
+		return MCPKey{}, ErrNotFound
+	}
+	row := s.queryRow(ctx, `SELECT id, tenant_id, name, user_id, owner, role, digest, ending, scopes, expires_at, last_used_at, revoked_at, created_at, public_prefix FROM mcp_keys WHERE public_prefix = ?`, prefix)
+	k, err := scanMCPKey(row.Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return MCPKey{}, ErrNotFound
+	}
+	return k, err
 }
