@@ -16,19 +16,32 @@ type HistoryRow struct {
 
 const historyPIIScrub = "record_history_pii_scrub_v1"
 
-// HistoryPIIScrubbed reports whether the one-off PII scrub of record history already ran.
+// HistoryPIIScrubbed reports whether the default PII scrub of record history already ran.
 func (s *Store) HistoryPIIScrubbed(ctx context.Context) (bool, error) {
+	return s.HistoryPIIScrubbedKey(ctx, historyPIIScrub)
+}
+
+// MarkHistoryPIIScrubbed records that the default PII scrub of record history ran.
+func (s *Store) MarkHistoryPIIScrubbed(ctx context.Context) error {
+	return s.MarkHistoryPIIScrubbedKey(ctx, historyPIIScrub)
+}
+
+// HistoryPIIScrubbedKey reports whether a keyed history PII scrub migration already ran.
+func (s *Store) HistoryPIIScrubbedKey(ctx context.Context, key string) (bool, error) {
 	if _, err := s.exec(ctx, "CREATE TABLE IF NOT EXISTS meta_migrations (name TEXT PRIMARY KEY, applied_at BIGINT NOT NULL)"); err != nil {
 		return false, err
 	}
 	var n int
-	err := s.queryRow(ctx, "SELECT COUNT(*) FROM meta_migrations WHERE name = ?", historyPIIScrub).Scan(&n)
+	err := s.queryRow(ctx, "SELECT COUNT(*) FROM meta_migrations WHERE name = ?", key).Scan(&n)
 	return n > 0, err
 }
 
-// MarkHistoryPIIScrubbed records that the one-off PII scrub of record history ran.
-func (s *Store) MarkHistoryPIIScrubbed(ctx context.Context) error {
-	_, err := s.exec(ctx, "INSERT INTO meta_migrations (name, applied_at) VALUES (?, ?) ON CONFLICT (name) DO NOTHING", historyPIIScrub, time.Now().Unix())
+// MarkHistoryPIIScrubbedKey records that a keyed history PII scrub migration ran.
+func (s *Store) MarkHistoryPIIScrubbedKey(ctx context.Context, key string) error {
+	if _, err := s.exec(ctx, "CREATE TABLE IF NOT EXISTS meta_migrations (name TEXT PRIMARY KEY, applied_at BIGINT NOT NULL)"); err != nil {
+		return err
+	}
+	_, err := s.exec(ctx, "INSERT INTO meta_migrations (name, applied_at) VALUES (?, ?) ON CONFLICT (name) DO NOTHING", key, time.Now().Unix())
 	return err
 }
 

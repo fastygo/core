@@ -13,8 +13,9 @@ import (
 
 // Widget is one dashboard widget registered by a module or app.
 type Widget struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
+	ID     string            `json:"id"`
+	Title  string            `json:"title"`
+	Titles map[string]string `json:"titles,omitempty"`
 	// Type is stat, trend, table or chart.
 	Type string `json:"type"`
 	// Resource is "dataset/collection". The widget is hidden when the role cannot read it.
@@ -28,9 +29,10 @@ type Widget struct {
 
 // Dashboard is a named set of widgets.
 type Dashboard struct {
-	ID      string   `json:"id"`
-	Title   string   `json:"title"`
-	Widgets []Widget `json:"widgets"`
+	ID      string            `json:"id"`
+	Title   string            `json:"title"`
+	Titles  map[string]string `json:"titles,omitempty"`
+	Widgets []Widget          `json:"widgets"`
 }
 
 // AddDashboard registers a dashboard. Widgets are filtered by tenant and RBAC when served.
@@ -81,7 +83,11 @@ func (p *Panel) handleDashboards(w http.ResponseWriter, r *http.Request, s Sessi
 			}
 		}
 		if len(widgets) > 0 {
-			out = append(out, map[string]any{"id": d.ID, "title": d.Title, "widgets": widgets, "builtin": true})
+			item := map[string]any{"id": d.ID, "title": d.Title, "widgets": widgets, "builtin": true}
+			if len(d.Titles) > 0 {
+				item["titles"] = d.Titles
+			}
+			out = append(out, item)
 		}
 	}
 	byKey, catalog := p.widgetCatalog(ctx, s)

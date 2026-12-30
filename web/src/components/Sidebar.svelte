@@ -8,7 +8,7 @@
   let { onnavigate }: { onnavigate?: () => void } = $props();
   const datasets = $derived([...new Set(app.resources.map((r) => r.dataset))]);
   const active = (p: string) => router.path === p || router.path.startsWith(p + "/");
-  let dashboards = $state<{ id: string; title: string }[]>([]);
+  let dashboards = $state<{ id: string; title: string; titles?: Record<string, string> }[]>([]);
   let hasCatalog = $state(false);
   let pages = $state<{ slug: string; title: string; icon: string }[]>([]);
   $effect(() => {
@@ -26,7 +26,7 @@
 <nav class="nav" aria-label={t("menu")}>
   <a href={href("/")} class={{ active: router.path === "/" }} aria-current={router.path === "/" ? "page" : undefined} onclick={onnavigate}><Icon name="dashboard" />{t("dashboard")}</a>
     {#each dashboards as d}
-      <a href={href("/d/" + d.id)} class={{ active: active("/d/" + d.id) }} aria-current={active("/d/" + d.id) ? "page" : undefined} onclick={onnavigate}><Icon name="chart" />{d.title}</a>
+      <a href={href("/d/" + d.id)} class={{ active: active("/d/" + d.id) }} aria-current={active("/d/" + d.id) ? "page" : undefined} onclick={onnavigate}><Icon name="chart" />{d.titles?.[app.locale] ?? d.title}</a>
     {/each}
     {#if hasCatalog}
       <a href={href("/d/new")} class={{ active: active("/d/new") }} aria-current={active("/d/new") ? "page" : undefined} onclick={onnavigate}><Icon name="plus" />{t("newDashboard")}</a>

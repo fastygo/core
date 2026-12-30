@@ -426,16 +426,15 @@ dialog#nav-sheet { background: var(--sidebar); color: var(--sidebar-foreground);
 .money { font-variant-numeric: tabular-nums; }
 td.num .money { display: inline-block; text-align: right; }
 
-/* History changes wrap instead of overflowing on narrow screens. */
+/* History changes wrap below 1024px; min-height avoids clipping wrapped rows on mobile while keeping desktop table.data heights intact. */
 .history td.history-diff { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-@media (max-width: 480px) {
-  .history tr { display: flex; flex-wrap: wrap; }
-  .history td.history-diff { flex-basis: 100%; }
+@media (max-width: 1023px) {
+  table.data.history tbody tr { display: flex; flex-wrap: wrap; height: auto; min-height: 48px; }
+  table.data.history tbody td { height: auto; min-height: 40px; white-space: normal; }
+  table.data.history td.history-diff { flex-basis: 100%; }
+  :root[data-density="compact"] table.data.history tbody tr { height: auto; min-height: 40px; }
+  :root[data-density="compact"] table.data.history tbody td { height: auto; min-height: 36px; }
 }
-
-/* History changes wrap instead of overflowing on narrow screens. */
-.history td.history-diff { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-@media (max-width: 480px) {
-  .history tr { display: flex; flex-wrap: wrap; }
-  .history td.history-diff { flex-basis: 100%; }
+@media (pointer: coarse) {
+  .filters select, .filters input { min-height: 48px; }
 }

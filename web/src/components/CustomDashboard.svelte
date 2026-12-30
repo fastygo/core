@@ -144,7 +144,7 @@
 </script>
 
 <div class="page-head">
-  <h1>{id === "new" ? t("newDashboard") : (dash?.title ?? id)}</h1>
+  <h1>{id === "new" ? t("newDashboard") : (dash?.titles?.[app.locale] ?? dash?.title ?? id)}</h1>
   {#if dash && dash.canEdit && !editing}
     <div class="row">
       <button class="sm" type="button" onclick={() => (editing = true)}>{t("edit")}</button>
@@ -160,7 +160,7 @@
       <div class="stack" style="gap: 4px">
         <span class="muted">{t("widgets")}</span>
         {#each catalog as w}
-          <label class="row" style="gap: 8px"><input type="checkbox" bind:checked={formWidgets[w.key]} /><span>{w.title} <span class="muted">({w.type})</span></span></label>
+          <label class="row" style="gap: 8px"><input type="checkbox" bind:checked={formWidgets[w.key]} /><span>{w.titles?.[app.locale] ?? w.title} <span class="muted">({w.type})</span></span></label>
         {/each}
       </div>
     </div>
@@ -176,7 +176,7 @@
 <div class="stats">
   {#each (dash?.widgets ?? []).filter((w: any) => w.type === "stat") as w}
     <div class="card stat">
-      <span class="muted">{w.title}</span>
+      <span class="muted">{w.titles?.[app.locale] ?? w.title}</span>
       {#if status[w.id] === "error"}
         <span role="alert">{widgetError[w.id]}</span>
         <button class="btn" type="button" onclick={() => loadWidget(id, w.id)}>{t("retry")}</button>
@@ -193,7 +193,7 @@
 <div class="charts">
   {#each (dash?.widgets ?? []).filter((w: any) => w.type !== "stat") as w}
     <section class="card">
-      <div class="card-head"><h2>{w.title}</h2></div>
+      <div class="card-head"><h2>{w.titles?.[app.locale] ?? w.title}</h2></div>
       {#if status[w.id] === "error"}
         <div class="card-body" role="alert">{widgetError[w.id]} <button class="btn" type="button" onclick={() => loadWidget(id, w.id)}>{t("retry")}</button></div>
       {:else if status[w.id] !== "ready"}

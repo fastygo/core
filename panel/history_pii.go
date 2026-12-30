@@ -2,7 +2,11 @@ package panel
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"sort"
+	"strings"
 
 	"github.com/fastygo/core/schema"
 )
@@ -79,16 +83,40 @@ func (p *Panel) addHistory(ctx context.Context, res schema.Resource, actorName, 
 	_ = p.meta.AddHistory(ctx, activeTenantID(ctx), actorName, res.Dataset, res.Collection, id, action, before, after)
 }
 
-// ScrubHistoryPII removes PII values stored in history before this rule existed. It runs once.
+func piiScrubKey(rs []schema.Resource) string {
+	var fields []string
+	for _, res := range rs {
+		for _, f := range res.Fields {
+			if f.PII {
+				fields = append(fields, res.Dataset+"/"+res.Collection+":"+f.Name)
+			}
+		}
+	}
+	sort.Strings(fields)
+	sum := sha256.Sum256([]byte(strings.Join(fields, "\n")))
+	return "record_history_pii_scrub_" + hex.EncodeToString(sum[:8])
+}
+
+// ScrubHistoryPII removes PII values stored in history before this rule existed,
+// and re-runs automatically whenever the set of PII-marked fields changes.
 func (p *Panel) ScrubHistoryPII(ctx context.Context) error {
-	done, err := p.meta.HistoryPIIScrubbed(ctx)
+	rs, err := p.resources(ctx)
+	if err != nil {
+		return err
+	}
+	return p.scrubHistoryPIIFor(ctx, rs)
+}
+
+func (p *Panel) scrubHistoryPIIFor(ctx context.Context, rs []schema.Resource) error {
+	key := piiScrubKey(rs)
+	done, err := p.meta.HistoryPIIScrubbedKey(ctx, key)
 	if err != nil || done {
 		return err
 	}
-	if err := p.scrubHistoryPIINow(ctx); err != nil {
+	if err := p.scrubHistoryPIIWithResources(ctx, rs); err != nil {
 		return err
 	}
-	return nil
+	return p.meta.MarkHistoryPIIScrubbedKey(ctx, key)
 }
 
 func (p *Panel) scrubHistoryPIINow(ctx context.Context) error {
@@ -96,6 +124,10 @@ func (p *Panel) scrubHistoryPIINow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	return p.scrubHistoryPIIWithResources(ctx, rs)
+}
+
+func (p *Panel) scrubHistoryPIIWithResources(ctx context.Context, rs []schema.Resource) error {
 	byKey := map[string]schema.Resource{}
 	for _, res := range rs {
 		byKey[res.Dataset+"/"+res.Collection] = res

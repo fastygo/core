@@ -75,15 +75,25 @@
   }
 
   const title = $derived(record && resource ? (record.data[resource.titleField + "__label"] ?? record.data[resource.titleField] ?? record.id) : "");
+  function historyAction(a: string) {
+    const k = "historyAction_" + a.replace(/\s+/g, "_");
+    const tr = t(k as any);
+    return tr === k ? a : tr;
+  }
+  function fieldLabel(k: string) {
+    const f = resource?.fields.find((x) => x.name === k);
+    return f?.label || k;
+  }
   function historyDiff(h: { before?: Record<string, any>; after?: Record<string, any> }) {
     const keys = Array.from(new Set([...Object.keys(h.before ?? {}), ...Object.keys(h.after ?? {})]));
     return keys
       .filter((k) => JSON.stringify(h.before?.[k]) !== JSON.stringify(h.after?.[k]) || (h.after?.[k] && typeof h.after[k] === "object" && h.after[k].changed))
       .map((k) => {
+        const label = fieldLabel(k);
         const a = h.after?.[k];
         const b = h.before?.[k];
-        if ((a && typeof a === "object" && a.changed) || (b && typeof b === "object" && b.changed)) return k + ": " + t("changed");
-        return k + ": " + JSON.stringify(b ?? null) + " → " + JSON.stringify(a ?? null);
+        if ((a && typeof a === "object" && a.changed) || (b && typeof b === "object" && b.changed)) return label + ": " + t("changed");
+        return label + ": " + JSON.stringify(b ?? null) + " → " + JSON.stringify(a ?? null);
       })
       .join(", ");
   }
@@ -159,7 +169,7 @@
         <tbody>
           {#each history as h}
             <tr>
-              <td class="muted">{formatDateTime(h.at, app.locale)}</td><td>{h.actor}</td><td><span class="badge">{h.action}</span></td>
+              <td class="muted">{formatDateTime(h.at, app.locale)}</td><td>{h.actor}</td><td><span class="badge">{historyAction(h.action)}</span></td>
               <td class="muted history-diff">{historyDiff(h)}</td>
             </tr>
           {/each}

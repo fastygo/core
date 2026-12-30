@@ -23,3 +23,7 @@ Status: accepted
 History does not store PII values at all. For every field marked `pii` in the entity schema (the same field policy used when reading records), a history entry stores only `{field, changed: true}` together with who changed the record and when. Before and after values are kept only for fields that are not PII. A one-off migration (`record_history_pii_scrub_v1`) rewrites history rows written before this rule, on SQLite and PostgreSQL.
 
 Reading history still applies the same masking as reading a record: a viewer without the `pii` grant does not receive PII fields, including the change markers. MCP agent scopes do not reveal PII by default.
+
+The scrub migration key is derived from the sorted set of `pii`-marked fields across active resources (`record_history_pii_scrub_<hash>`), so adding `pii: true` to a new field (such as a contact's name) automatically triggers a one-time scrub for the updated field set.
+
+**Sole proprietors (ИП) limitation:** company name fields stay non-PII because they normally identify legal entities, not individuals. For sole proprietors (ИП), the company name contains a person's full name; deployments that store sole proprietors must treat company names accordingly.
