@@ -12,8 +12,9 @@ export function generatedScreensEnabled(search: string = typeof location !== "un
   const sp = new URLSearchParams(search);
   if (sp.get("gen") === "0") return false;
   if (sp.get("gen") === "1") return true;
-  if (typeof __ADMINITY_GENERATED_SCREENS__ !== "undefined" && __ADMINITY_GENERATED_SCREENS__) return true;
-  return false;
+  void __ADMINITY_GENERATED_SCREENS__;
+  // Generated screens are the default; ?gen=0 falls back to the handwritten screen.
+  return true;
 }
 
 export interface SpecRoute {

@@ -94,9 +94,9 @@ describe("Phase 5 spec-driven components & P3 fixes", () => {
     expect(localizeLabel("ru", "Occurred at")).toBe("Дата события");
   });
 
-  it("generatedScreensEnabled defaults to false and enables on ?gen=1", () => {
-    expect(generatedScreensEnabled("")).toBe(false);
-    expect(generatedScreensEnabled("?foo=1")).toBe(false);
+  it("generatedScreensEnabled defaults to true and falls back on ?gen=0", () => {
+    expect(generatedScreensEnabled("")).toBe(true);
+    expect(generatedScreensEnabled("?foo=1")).toBe(true);
     expect(generatedScreensEnabled("?gen=1")).toBe(true);
     expect(generatedScreensEnabled("?gen=0")).toBe(false);
   });
