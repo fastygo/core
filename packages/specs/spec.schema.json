@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Adminity UI specifications",
-  "description": "Runtime-independent Adminity specifications. The validator selects a sub-schema by file path using x-files.",
+  "description": "Runtime-independent Adminity specifications. The current specification version is 2; version 1 documents remain valid. The validator selects a sub-schema by file path using x-files.",
   "x-files": {
     "design/tokens.json": "schema/design-tokens.schema.json",
     "design/density.json": "schema/design-density.schema.json",
@@ -926,9 +926,27 @@
           "type": "object",
           "properties": {
             "name": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-              "x-icon": "registry-or-file"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                  "x-icon": "registry-or-file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "$"
+                  ],
+                  "description": "Icon name read from data."
+                }
+              ]
             },
             "position": {
               "enum": [
@@ -967,6 +985,10 @@
               "type": "integer",
               "minimum": 1,
               "description": "Maximum number of visible lines."
+            },
+            "tooltip": {
+              "type": "boolean",
+              "description": "Show the full text in a tooltip when the text is truncated."
             }
           },
           "additionalProperties": false,
@@ -974,6 +996,24 @@
             "ellipsis",
             "lines"
           ]
+        },
+        "overflowX": {
+          "$ref": "#/$defs/overflow"
+        },
+        "overflowY": {
+          "$ref": "#/$defs/overflow"
+        },
+        "scrollSnap": {
+          "$ref": "#/$defs/scrollSnap"
+        },
+        "scrollSnapAlign": {
+          "$ref": "#/$defs/scrollSnapAlign"
+        },
+        "fontVariantNumeric": {
+          "$ref": "#/$defs/fontVariantNumeric"
+        },
+        "visuallyHidden": {
+          "$ref": "#/$defs/visuallyHidden"
         }
       },
       "additionalProperties": false
@@ -1251,6 +1291,80 @@
         },
         "bind": {
           "$ref": "#/$defs/bind"
+        },
+        "format": {
+          "$ref": "#/$defs/valueFormat"
+        },
+        "currencyField": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
+          "description": "Path to the currency code used by format money."
+        },
+        "align": {
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "description": "Horizontal alignment of the node's content."
+        },
+        "truncate": {
+          "$ref": "#/$defs/truncate"
+        },
+        "focus": {
+          "$ref": "#/$defs/focus"
+        },
+        "overlayLayer": {
+          "$ref": "#/$defs/overlayLayer"
+        },
+        "behavior": {
+          "$ref": "#/$defs/behavior"
+        },
+        "overflowX": {
+          "$ref": "#/$defs/overflow"
+        },
+        "overflowY": {
+          "$ref": "#/$defs/overflow"
+        },
+        "scrollSnap": {
+          "$ref": "#/$defs/scrollSnap"
+        },
+        "scrollSnapAlign": {
+          "$ref": "#/$defs/scrollSnapAlign"
+        },
+        "fontVariantNumeric": {
+          "$ref": "#/$defs/fontVariantNumeric"
+        },
+        "visuallyHidden": {
+          "$ref": "#/$defs/visuallyHidden"
+        },
+        "hideLast": {
+          "$ref": "#/$defs/hideLast"
+        },
+        "flags": {
+          "type": "object",
+          "description": "Values for the independent boolean flags declared by the referenced component.",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype",
+                "__proto__"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/$defs/condition"
+              }
+            ]
+          }
         }
       },
       "additionalProperties": false,
@@ -1333,17 +1447,33 @@
               "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
             },
             "params": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/value"
-              },
-              "propertyNames": {
-                "type": "string",
-                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-              }
+              "$ref": "#/$defs/params"
             },
             "confirm": {
               "$ref": "#/$defs/translation"
+            },
+            "optimistic": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/$defs/binding"
+                },
+                "value": {
+                  "$ref": "#/$defs/paramValue"
+                },
+                "rollbackOnError": {
+                  "type": "boolean"
+                },
+                "errorMessage": {
+                  "$ref": "#/$defs/translation"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "target",
+                "value",
+                "rollbackOnError"
+              ]
             }
           },
           "additionalProperties": false,
@@ -1363,14 +1493,7 @@
               "pattern": "^/[A-Za-z0-9_./:-]*$"
             },
             "params": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/value"
-              },
-              "propertyNames": {
-                "type": "string",
-                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-              }
+              "$ref": "#/$defs/params"
             }
           },
           "additionalProperties": false,
@@ -1388,6 +1511,9 @@
             "event": {
               "type": "string",
               "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            },
+            "params": {
+              "$ref": "#/$defs/params"
             }
           },
           "additionalProperties": false,
@@ -1406,14 +1532,7 @@
           "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
         },
         "params": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/value"
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-          }
+          "$ref": "#/$defs/params"
         }
       },
       "additionalProperties": false,
@@ -1528,7 +1647,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9])$"
+        "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9/?!.,;:'\"\\-_=+*\\[\\]{}()<>\\\\|#$%&@\\^~`])$"
       },
       "additionalProperties": {
         "oneOf": [
@@ -1617,14 +1736,7 @@
                     "$ref": "#/$defs/condition"
                   },
                   "params": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-                    },
-                    "additionalProperties": {
-                      "$ref": "#/$defs/value"
-                    }
+                    "$ref": "#/$defs/params"
                   }
                 },
                 "additionalProperties": false,
@@ -1721,14 +1833,7 @@
                       "$ref": "#/$defs/condition"
                     },
                     "params": {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string",
-                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-                      },
-                      "additionalProperties": {
-                        "$ref": "#/$defs/value"
-                      }
+                      "$ref": "#/$defs/params"
                     }
                   },
                   "additionalProperties": false,
@@ -1748,7 +1853,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9])$"
+        "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9/?!.,;:'\"\\-_=+*\\[\\]{}()<>\\\\|#$%&@\\^~`])$"
       },
       "additionalProperties": {
         "oneOf": [
@@ -1779,14 +1884,7 @@
                     "$ref": "#/$defs/condition"
                   },
                   "params": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-                    },
-                    "additionalProperties": {
-                      "$ref": "#/$defs/value"
-                    }
+                    "$ref": "#/$defs/params"
                   }
                 },
                 "additionalProperties": false,
@@ -1869,14 +1967,7 @@
                       "$ref": "#/$defs/condition"
                     },
                     "params": {
-                      "type": "object",
-                      "propertyNames": {
-                        "type": "string",
-                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-                      },
-                      "additionalProperties": {
-                        "$ref": "#/$defs/value"
-                      }
+                      "$ref": "#/$defs/params"
                     }
                   },
                   "additionalProperties": false,
@@ -2604,14 +2695,7 @@
                 "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
               },
               "params": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string",
-                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-                },
-                "additionalProperties": {
-                  "$ref": "#/$defs/value"
-                }
+                "$ref": "#/$defs/params"
               }
             },
             "additionalProperties": false,
@@ -2690,14 +2774,7 @@
                 ]
               },
               "params": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string",
-                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
-                },
-                "additionalProperties": {
-                  "$ref": "#/$defs/value"
-                }
+                "$ref": "#/$defs/params"
               }
             },
             "additionalProperties": false,
@@ -2721,6 +2798,326 @@
         }
       },
       "minProperties": 1
+    },
+    "focus": {
+      "type": "object",
+      "properties": {
+        "trap": {
+          "type": "boolean",
+          "description": "Keep Tab and Shift+Tab focus inside an open dialog or sheet."
+        },
+        "initial": {
+          "oneOf": [
+            {
+              "enum": [
+                "first",
+                "dialog",
+                "content"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "part"
+              ]
+            }
+          ],
+          "description": "Where focus moves when the dialog or sheet opens."
+        },
+        "restore": {
+          "enum": [
+            "trigger",
+            "previous",
+            "none"
+          ],
+          "description": "Where focus returns when the dialog or sheet closes."
+        },
+        "restoreTo": {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "part"
+          ],
+          "description": "Specific part to receive focus when closing; overrides restore."
+        }
+      },
+      "additionalProperties": false
+    },
+    "overlayLayer": {
+      "enum": [
+        "base",
+        "sticky",
+        "dropdown",
+        "drawer",
+        "modal",
+        "popover",
+        "tooltip",
+        "toast"
+      ],
+      "description": "Overlay stacking layer, from lowest to highest: base, sticky, dropdown, drawer, modal, popover, tooltip, toast."
+    },
+    "behavior": {
+      "type": "object",
+      "properties": {
+        "rollbackOnError": {
+          "type": "boolean",
+          "description": "Restore the previous state when an optimistic update fails."
+        },
+        "errorMessage": {
+          "$ref": "#/$defs/translation"
+        },
+        "search": {
+          "type": "object",
+          "properties": {
+            "showWhenItemsAbove": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Show search only when the number of items is greater than this threshold."
+            },
+            "placeholder": {
+              "$ref": "#/$defs/translation"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "showWhenItemsAbove"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "truncate": {
+      "type": "object",
+      "properties": {
+        "ellipsis": {
+          "type": "boolean",
+          "description": "Show an ellipsis when text overflows; otherwise clip."
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum number of visible lines."
+        },
+        "tooltip": {
+          "type": "boolean",
+          "description": "Show the full text in a tooltip when the text is truncated."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ellipsis",
+        "lines"
+      ]
+    },
+    "paramValue": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/translation"
+        },
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paramValue"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype",
+                "__proto__"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/paramValue"
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "$"
+                ]
+              },
+              {
+                "required": [
+                  "t"
+                ]
+              },
+              {
+                "required": [
+                  "$token"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "params": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$",
+        "not": {
+          "enum": [
+            "constructor",
+            "prototype",
+            "__proto__"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/paramValue"
+      }
+    },
+    "fontVariantNumeric": {
+      "enum": [
+        "normal",
+        "tabular-nums"
+      ],
+      "description": "Numeric font appearance; tabular-nums uses equal-width digits. Same field on component specs, component parts and screen nodes."
+    },
+    "overflow": {
+      "enum": [
+        "visible",
+        "hidden",
+        "auto",
+        "scroll"
+      ]
+    },
+    "scrollSnap": {
+      "description": "Snapping of a scroll container, corresponding to CSS scroll-snap-type.",
+      "oneOf": [
+        {
+          "const": "none"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "both",
+                "block",
+                "inline"
+              ]
+            },
+            "strictness": {
+              "enum": [
+                "mandatory",
+                "proximity"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "axis"
+          ]
+        }
+      ]
+    },
+    "scrollSnapAlign": {
+      "enum": [
+        "none",
+        "start",
+        "center",
+        "end"
+      ],
+      "description": "Alignment of a child within a snapping scroll container."
+    },
+    "visuallyHidden": {
+      "type": "boolean",
+      "description": "Hide the element visually while keeping it available to assistive technology, for example a live region."
+    },
+    "hideLast": {
+      "type": "boolean",
+      "description": "Hide this node or part in the last item of the enclosing repetition, for example the last timeline connector."
+    },
+    "valueFormat": {
+      "enum": [
+        "date",
+        "datetime",
+        "money"
+      ],
+      "description": "Formats text or a value; same values as FieldPresentation format."
+    },
+    "flags": {
+      "type": "object",
+      "description": "Independent boolean flags that show, hide or restyle optional parts. Values combine freely, unlike variants.",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+        "not": {
+          "enum": [
+            "constructor",
+            "prototype",
+            "__proto__"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "show": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            },
+            "uniqueItems": true,
+            "description": "Parts shown only when this flag is true."
+          },
+          "hide": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            },
+            "uniqueItems": true,
+            "description": "Parts hidden when this flag is true."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "default"
+        ]
+      }
     }
   }
 }

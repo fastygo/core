@@ -1,0 +1,2953 @@
+{
+  "screen": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Adminity spec: screen",
+    "type": "object",
+    "properties": {
+      "$schema": {
+        "type": "string"
+      },
+      "specVersion": {
+        "enum": [
+          1,
+          2
+        ],
+        "description": "Specification version. Version 2 is current; version 1 remains valid."
+      },
+      "kind": {
+        "const": "screen"
+      },
+      "description": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      },
+      "route": {
+        "type": "string",
+        "pattern": "^/[A-Za-z0-9_./:-]*$"
+      },
+      "layout": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      },
+      "title": {
+        "$ref": "#/$defs/translation"
+      },
+      "data": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/dataSource"
+        },
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+        }
+      },
+      "actions": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/action"
+        },
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+        }
+      },
+      "view": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "specVersion",
+      "kind",
+      "id",
+      "view"
+    ],
+    "$defs": {
+      "action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "api"
+              },
+              "operation": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "params": {
+                "$ref": "#/$defs/params"
+              },
+              "confirm": {
+                "$ref": "#/$defs/translation"
+              },
+              "optimistic": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "$ref": "#/$defs/binding"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/paramValue"
+                  },
+                  "rollbackOnError": {
+                    "type": "boolean"
+                  },
+                  "errorMessage": {
+                    "$ref": "#/$defs/translation"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "value",
+                  "rollbackOnError"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "operation"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "navigate"
+              },
+              "route": {
+                "type": "string",
+                "pattern": "^/[A-Za-z0-9_./:-]*$"
+              },
+              "params": {
+                "$ref": "#/$defs/params"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "route"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "event"
+              },
+              "event": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "params": {
+                "$ref": "#/$defs/params"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "event"
+            ]
+          }
+        ]
+      },
+      "aria": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "alert",
+              "alertdialog",
+              "article",
+              "banner",
+              "button",
+              "cell",
+              "checkbox",
+              "columnheader",
+              "combobox",
+              "complementary",
+              "contentinfo",
+              "dialog",
+              "document",
+              "feed",
+              "figure",
+              "form",
+              "grid",
+              "gridcell",
+              "group",
+              "heading",
+              "img",
+              "list",
+              "listbox",
+              "listitem",
+              "log",
+              "main",
+              "menu",
+              "menubar",
+              "menuitem",
+              "menuitemcheckbox",
+              "menuitemradio",
+              "navigation",
+              "none",
+              "note",
+              "option",
+              "presentation",
+              "progressbar",
+              "radio",
+              "radiogroup",
+              "region",
+              "row",
+              "rowgroup",
+              "rowheader",
+              "search",
+              "searchbox",
+              "separator",
+              "slider",
+              "spinbutton",
+              "status",
+              "switch",
+              "tab",
+              "table",
+              "tablist",
+              "tabpanel",
+              "textbox",
+              "toolbar",
+              "tooltip",
+              "tree",
+              "treeitem"
+            ]
+          },
+          "attributes": {
+            "type": "object",
+            "properties": {
+              "aria-label": {
+                "$ref": "#/$defs/text"
+              },
+              "aria-description": {
+                "$ref": "#/$defs/text"
+              },
+              "aria-roledescription": {
+                "$ref": "#/$defs/text"
+              },
+              "aria-valuetext": {
+                "$ref": "#/$defs/text"
+              },
+              "aria-placeholder": {
+                "$ref": "#/$defs/text"
+              },
+              "aria-keyshortcuts": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9+ ]+$"
+              },
+              "aria-current": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "page",
+                      "step",
+                      "location",
+                      "date",
+                      "time",
+                      "true",
+                      "false"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-haspopup": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      false,
+                      "menu",
+                      "listbox",
+                      "tree",
+                      "grid",
+                      "dialog",
+                      "true"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-checked": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      true,
+                      false,
+                      "mixed"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-pressed": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      true,
+                      false,
+                      "mixed"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-invalid": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      true,
+                      false,
+                      "grammar",
+                      "spelling"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-sort": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "ascending",
+                      "descending",
+                      "none",
+                      "other"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-autocomplete": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "inline",
+                      "list",
+                      "both"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-orientation": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "horizontal",
+                      "vertical"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-expanded": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-selected": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-disabled": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-hidden": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-busy": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-required": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-readonly": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-modal": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-multiselectable": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-multiline": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-activedescendant": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-controls": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-describedby": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-details": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-errormessage": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-labelledby": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-owns": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-flowto": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "parts"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-valuenow": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-valuemin": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-valuemax": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-level": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-posinset": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-setsize": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-colindex": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-colcount": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-rowindex": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              },
+              "aria-rowcount": {
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/binding"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1
+          },
+          "live": {
+            "type": "object",
+            "properties": {
+              "politeness": {
+                "enum": [
+                  "off",
+                  "polite",
+                  "assertive"
+                ]
+              },
+              "atomic": {
+                "type": "boolean"
+              },
+              "relevant": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "additions",
+                    "removals",
+                    "text",
+                    "all"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "politeness"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "behavior": {
+        "type": "object",
+        "properties": {
+          "rollbackOnError": {
+            "type": "boolean",
+            "description": "Restore the previous state when an optimistic update fails."
+          },
+          "errorMessage": {
+            "$ref": "#/$defs/translation"
+          },
+          "search": {
+            "type": "object",
+            "properties": {
+              "showWhenItemsAbove": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Show search only when the number of items is greater than this threshold."
+              },
+              "placeholder": {
+                "$ref": "#/$defs/translation"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "showWhenItemsAbove"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "bind": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                "params": {
+                  "$ref": "#/$defs/params"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "action"
+              ]
+            },
+            "minProperties": 1
+          }
+        },
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "$": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                },
+                "mode": {
+                  "enum": [
+                    "read",
+                    "write",
+                    "two-way"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "$",
+                "mode"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                "field": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                },
+                "mode": {
+                  "enum": [
+                    "read",
+                    "write",
+                    "two-way"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "field",
+                "mode"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                "field": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                },
+                "mode": {
+                  "enum": [
+                    "read",
+                    "write",
+                    "two-way"
+                  ]
+                },
+                "params": {
+                  "$ref": "#/$defs/params"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "operation",
+                "field",
+                "mode"
+              ]
+            }
+          ]
+        },
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+          "not": {
+            "enum": [
+              "constructor",
+              "prototype",
+              "__proto__"
+            ]
+          }
+        },
+        "minProperties": 1
+      },
+      "binding": {
+        "type": "object",
+        "properties": {
+          "$": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "$"
+        ]
+      },
+      "condition": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/binding"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "exists": {
+                "$ref": "#/$defs/binding"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "exists"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "equals": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/binding"
+                    },
+                    {
+                      "$ref": "#/$defs/literalValue"
+                    }
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "equals"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "not": {
+                "$ref": "#/$defs/condition"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "not"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "all": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/condition"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "all"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "any": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/condition"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "any"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "permission": {
+                "type": "string",
+                "pattern": "^(?:[a-zA-Z0-9_-]+/)?[a-zA-Z0-9_.*-]+(?:\\.[a-zA-Z]+)?$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "permission"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "media": {
+                "type": "object",
+                "properties": {
+                  "pointer": {
+                    "enum": [
+                      "coarse",
+                      "fine"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "pointer"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "media"
+            ]
+          }
+        ]
+      },
+      "conditional": {
+        "type": "object",
+        "properties": {
+          "when": {
+            "$ref": "#/$defs/condition"
+          },
+          "then": {
+            "$ref": "#/$defs/node"
+          },
+          "else": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "when",
+          "then"
+        ]
+      },
+      "dataSource": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "params": {
+            "$ref": "#/$defs/params"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "operation"
+        ]
+      },
+      "element": {
+        "type": "object",
+        "properties": {
+          "use": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*$"
+          },
+          "design": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "variant": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "size": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "as": {
+            "enum": [
+              "div",
+              "section",
+              "header",
+              "main",
+              "aside",
+              "nav",
+              "footer",
+              "article",
+              "ul",
+              "ol",
+              "li",
+              "table",
+              "thead",
+              "tbody",
+              "tfoot",
+              "tr",
+              "th",
+              "td",
+              "dl",
+              "dt",
+              "dd",
+              "h1",
+              "h2",
+              "h3",
+              "h4",
+              "p",
+              "span",
+              "fieldset"
+            ]
+          },
+          "text": {
+            "$ref": "#/$defs/text"
+          },
+          "label": {
+            "$ref": "#/$defs/text"
+          },
+          "icon": {
+            "$ref": "#/$defs/icon"
+          },
+          "value": {
+            "$ref": "#/$defs/value"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+          },
+          "props": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/value"
+            },
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            }
+          },
+          "on": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "click",
+                "change",
+                "input",
+                "submit",
+                "close",
+                "open",
+                "select"
+              ]
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            }
+          },
+          "visible": {
+            "$ref": "#/$defs/condition"
+          },
+          "disabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/$defs/condition"
+              }
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          },
+          "slots": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            },
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            }
+          },
+          "keyboard": {
+            "$ref": "#/$defs/viewKeyboard"
+          },
+          "aria": {
+            "$ref": "#/$defs/aria"
+          },
+          "bind": {
+            "$ref": "#/$defs/bind"
+          },
+          "format": {
+            "$ref": "#/$defs/valueFormat"
+          },
+          "currencyField": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
+            "description": "Path to the currency code used by format money."
+          },
+          "align": {
+            "enum": [
+              "start",
+              "center",
+              "end"
+            ],
+            "description": "Horizontal alignment of the node's content."
+          },
+          "truncate": {
+            "$ref": "#/$defs/truncate"
+          },
+          "focus": {
+            "$ref": "#/$defs/focus"
+          },
+          "overlayLayer": {
+            "$ref": "#/$defs/overlayLayer"
+          },
+          "behavior": {
+            "$ref": "#/$defs/behavior"
+          },
+          "overflowX": {
+            "$ref": "#/$defs/overflow"
+          },
+          "overflowY": {
+            "$ref": "#/$defs/overflow"
+          },
+          "scrollSnap": {
+            "$ref": "#/$defs/scrollSnap"
+          },
+          "scrollSnapAlign": {
+            "$ref": "#/$defs/scrollSnapAlign"
+          },
+          "fontVariantNumeric": {
+            "$ref": "#/$defs/fontVariantNumeric"
+          },
+          "visuallyHidden": {
+            "$ref": "#/$defs/visuallyHidden"
+          },
+          "hideLast": {
+            "$ref": "#/$defs/hideLast"
+          },
+          "flags": {
+            "type": "object",
+            "description": "Values for the independent boolean flags declared by the referenced component.",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+              "not": {
+                "enum": [
+                  "constructor",
+                  "prototype",
+                  "__proto__"
+                ]
+              }
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/condition"
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "use"
+        ]
+      },
+      "focus": {
+        "type": "object",
+        "properties": {
+          "trap": {
+            "type": "boolean",
+            "description": "Keep Tab and Shift+Tab focus inside an open dialog or sheet."
+          },
+          "initial": {
+            "oneOf": [
+              {
+                "enum": [
+                  "first",
+                  "dialog",
+                  "content"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "part": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "part"
+                ]
+              }
+            ],
+            "description": "Where focus moves when the dialog or sheet opens."
+          },
+          "restore": {
+            "enum": [
+              "trigger",
+              "previous",
+              "none"
+            ],
+            "description": "Where focus returns when the dialog or sheet closes."
+          },
+          "restoreTo": {
+            "type": "object",
+            "properties": {
+              "part": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "part"
+            ],
+            "description": "Specific part to receive focus when closing; overrides restore."
+          }
+        },
+        "additionalProperties": false
+      },
+      "fontVariantNumeric": {
+        "enum": [
+          "normal",
+          "tabular-nums"
+        ],
+        "description": "Numeric font appearance; tabular-nums uses equal-width digits. Same field on component specs, component parts and screen nodes."
+      },
+      "hideLast": {
+        "type": "boolean",
+        "description": "Hide this node or part in the last item of the enclosing repetition, for example the last timeline connector."
+      },
+      "icon": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "x-icon": true
+          },
+          {
+            "$ref": "#/$defs/binding"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "start": {
+                "$ref": "#/$defs/iconRef"
+              },
+              "end": {
+                "$ref": "#/$defs/iconRef"
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1
+          }
+        ]
+      },
+      "iconRef": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "x-icon": true
+          },
+          {
+            "$ref": "#/$defs/binding"
+          }
+        ]
+      },
+      "literalValue": {
+        "oneOf": [
+          {
+            "type": [
+              "boolean",
+              "integer",
+              "null"
+            ]
+          },
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:/#-]*$",
+            "description": "Non-visible identifier or route value. Visible text uses translation keys."
+          }
+        ]
+      },
+      "node": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/element"
+          },
+          {
+            "$ref": "#/$defs/conditional"
+          },
+          {
+            "$ref": "#/$defs/repeat"
+          },
+          {
+            "$ref": "#/$defs/slot"
+          }
+        ]
+      },
+      "overflow": {
+        "enum": [
+          "visible",
+          "hidden",
+          "auto",
+          "scroll"
+        ]
+      },
+      "overlayLayer": {
+        "enum": [
+          "base",
+          "sticky",
+          "dropdown",
+          "drawer",
+          "modal",
+          "popover",
+          "tooltip",
+          "toast"
+        ],
+        "description": "Overlay stacking layer, from lowest to highest: base, sticky, dropdown, drawer, modal, popover, tooltip, toast."
+      },
+      "paramValue": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/binding"
+          },
+          {
+            "$ref": "#/$defs/translation"
+          },
+          {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/paramValue"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$",
+              "not": {
+                "enum": [
+                  "constructor",
+                  "prototype",
+                  "__proto__"
+                ]
+              }
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/paramValue"
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "$"
+                  ]
+                },
+                {
+                  "required": [
+                    "t"
+                  ]
+                },
+                {
+                  "required": [
+                    "$token"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$",
+          "not": {
+            "enum": [
+              "constructor",
+              "prototype",
+              "__proto__"
+            ]
+          }
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/paramValue"
+        }
+      },
+      "repeat": {
+        "type": "object",
+        "properties": {
+          "each": {
+            "$ref": "#/$defs/binding"
+          },
+          "as": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+          },
+          "key": {
+            "$ref": "#/$defs/binding"
+          },
+          "do": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "each",
+          "as",
+          "do"
+        ]
+      },
+      "scrollSnap": {
+        "description": "Snapping of a scroll container, corresponding to CSS scroll-snap-type.",
+        "oneOf": [
+          {
+            "const": "none"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "axis": {
+                "enum": [
+                  "x",
+                  "y",
+                  "both",
+                  "block",
+                  "inline"
+                ]
+              },
+              "strictness": {
+                "enum": [
+                  "mandatory",
+                  "proximity"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "axis"
+            ]
+          }
+        ]
+      },
+      "scrollSnapAlign": {
+        "enum": [
+          "none",
+          "start",
+          "center",
+          "end"
+        ],
+        "description": "Alignment of a child within a snapping scroll container."
+      },
+      "slot": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "fallback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slot"
+        ]
+      },
+      "text": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/translation"
+          },
+          {
+            "$ref": "#/$defs/binding"
+          }
+        ]
+      },
+      "translation": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/binding"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "t"
+        ]
+      },
+      "truncate": {
+        "type": "object",
+        "properties": {
+          "ellipsis": {
+            "type": "boolean",
+            "description": "Show an ellipsis when text overflows; otherwise clip."
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of visible lines."
+          },
+          "tooltip": {
+            "type": "boolean",
+            "description": "Show the full text in a tooltip when the text is truncated."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ellipsis",
+          "lines"
+        ]
+      },
+      "value": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/binding"
+          },
+          {
+            "$ref": "#/$defs/translation"
+          },
+          {
+            "type": [
+              "boolean",
+              "integer",
+              "null"
+            ]
+          }
+        ]
+      },
+      "valueFormat": {
+        "enum": [
+          "date",
+          "datetime",
+          "money"
+        ],
+        "description": "Formats text or a value; same values as FieldPresentation format."
+      },
+      "viewKeyboard": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9/?!.,;:'\"\\-_=+*\\[\\]{}()<>\\\\|#$%&@\\^~`])$"
+        },
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "preventDefault": {
+                      "type": "boolean"
+                    },
+                    "stopPropagation": {
+                      "type": "boolean"
+                    },
+                    "when": {
+                      "$ref": "#/$defs/condition"
+                    },
+                    "params": {
+                      "$ref": "#/$defs/params"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "action"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "enum": [
+                        "open",
+                        "close",
+                        "toggle",
+                        "activate",
+                        "select",
+                        "clear",
+                        "focus-next",
+                        "focus-previous",
+                        "focus-first",
+                        "focus-last",
+                        "focus",
+                        "increment",
+                        "decrement",
+                        "submit"
+                      ]
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "preventDefault": {
+                      "type": "boolean"
+                    },
+                    "stopPropagation": {
+                      "type": "boolean"
+                    },
+                    "when": {
+                      "$ref": "#/$defs/condition"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "component"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "focus": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "preventDefault": {
+                        "type": "boolean"
+                      },
+                      "stopPropagation": {
+                        "type": "boolean"
+                      },
+                      "when": {
+                        "$ref": "#/$defs/condition"
+                      },
+                      "params": {
+                        "$ref": "#/$defs/params"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "action"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "component": {
+                        "enum": [
+                          "open",
+                          "close",
+                          "toggle",
+                          "activate",
+                          "select",
+                          "clear",
+                          "focus-next",
+                          "focus-previous",
+                          "focus-first",
+                          "focus-last",
+                          "focus",
+                          "increment",
+                          "decrement",
+                          "submit"
+                        ]
+                      },
+                      "target": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "focus": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "preventDefault": {
+                        "type": "boolean"
+                      },
+                      "stopPropagation": {
+                        "type": "boolean"
+                      },
+                      "when": {
+                        "$ref": "#/$defs/condition"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "component"
+                    ]
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "minProperties": 1
+      },
+      "visuallyHidden": {
+        "type": "boolean",
+        "description": "Hide the element visually while keeping it available to assistive technology, for example a live region."
+      }
+    }
+  },
+  "i18nSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Adminity spec: i18n",
+    "type": "object",
+    "propertyNames": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+    },
+    "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": "Flat dictionary of translation keys to translated text."
+  },
+  "iconsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Adminity spec: module icons",
+    "type": "object",
+    "properties": {
+      "$schema": {
+        "type": "string"
+      },
+      "specVersion": {
+        "enum": [
+          1,
+          2
+        ]
+      },
+      "kind": {
+        "const": "icons"
+      },
+      "description": {
+        "type": "string"
+      },
+      "icons": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.svg$",
+                  "description": "SVG file relative to the module directory."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "file"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "pattern": "^(solid|regular)/[a-z0-9]+(?:-[a-z0-9]+)*\\.svg$",
+                  "description": "Existing core icon relative to packages/icons."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "source"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "specVersion",
+      "kind",
+      "icons"
+    ]
+  },
+  "en": {
+    "topbar.menu": "Menu",
+    "topbar.search": "Search",
+    "topbar.notifications": "Notifications"
+  },
+  "ru": {
+    "topbar.menu": "Меню",
+    "topbar.search": "Поиск",
+    "topbar.notifications": "Уведомления"
+  },
+  "icons": [
+    "database",
+    "list",
+    "search",
+    "bell",
+    "drag-handle"
+  ],
+  "iconFiles": [
+    "regular/account.svg",
+    "regular/activity.svg",
+    "regular/bed-double.svg",
+    "regular/bookmark-plus.svg",
+    "regular/box.svg",
+    "regular/briefcase.svg",
+    "regular/building.svg",
+    "regular/car.svg",
+    "regular/chart-pie.svg",
+    "regular/circle.svg",
+    "regular/clipboard-list.svg",
+    "regular/code.svg",
+    "regular/coffee.svg",
+    "regular/columns.svg",
+    "regular/copy.svg",
+    "regular/corner-down-left.svg",
+    "regular/dashboard.svg",
+    "regular/door-open.svg",
+    "regular/dot.svg",
+    "regular/dumbbell.svg",
+    "regular/file-text.svg",
+    "regular/folder.svg",
+    "regular/gauge.svg",
+    "regular/gift.svg",
+    "regular/hammer.svg",
+    "regular/heading.svg",
+    "regular/hide.svg",
+    "regular/history.svg",
+    "regular/home.svg",
+    "regular/hotel.svg",
+    "regular/image-plus.svg",
+    "regular/image-thumbnail.svg",
+    "regular/image-up.svg",
+    "regular/image.svg",
+    "regular/inbox.svg",
+    "regular/key-round.svg",
+    "regular/key.svg",
+    "regular/keyboard.svg",
+    "regular/landmark.svg",
+    "regular/layers.svg",
+    "regular/leaf.svg",
+    "regular/link.svg",
+    "regular/list-ordered.svg",
+    "regular/list.svg",
+    "regular/lock.svg",
+    "regular/logout.svg",
+    "regular/mail-check.svg",
+    "regular/mark-all-read.svg",
+    "regular/megaphone.svg",
+    "regular/moon.svg",
+    "regular/more.svg",
+    "regular/package.svg",
+    "regular/plane.svg",
+    "regular/puzzle.svg",
+    "regular/receipt.svg",
+    "regular/search.svg",
+    "regular/settings.svg",
+    "regular/shield-check.svg",
+    "regular/shield-off.svg",
+    "regular/shield.svg",
+    "regular/ship.svg",
+    "regular/shopping-bag.svg",
+    "regular/shopping-cart.svg",
+    "regular/sort.svg",
+    "regular/store.svg",
+    "regular/sun.svg",
+    "regular/terminal.svg",
+    "regular/ticket.svg",
+    "regular/truck.svg",
+    "regular/user.svg",
+    "regular/users.svg",
+    "regular/utensils.svg",
+    "regular/warehouse.svg",
+    "regular/wrench.svg",
+    "solid/add.svg",
+    "solid/arrow-down-right.svg",
+    "solid/arrow-right.svg",
+    "solid/arrow-up-right.svg",
+    "solid/award.svg",
+    "solid/banknote.svg",
+    "solid/bell.svg",
+    "solid/bold.svg",
+    "solid/book-open.svg",
+    "solid/bookmark.svg",
+    "solid/bug.svg",
+    "solid/calendar-check.svg",
+    "solid/calendar-days.svg",
+    "solid/calendar.svg",
+    "solid/camera.svg",
+    "solid/chart-column.svg",
+    "solid/check.svg",
+    "solid/chevron-down.svg",
+    "solid/chevron-left.svg",
+    "solid/chevron-right.svg",
+    "solid/clock.svg",
+    "solid/close.svg",
+    "solid/cloud.svg",
+    "solid/credit-card.svg",
+    "solid/database.svg",
+    "solid/delete.svg",
+    "solid/download.svg",
+    "solid/drag-handle.svg",
+    "solid/edit.svg",
+    "solid/error.svg",
+    "solid/external-link.svg",
+    "solid/file-up.svg",
+    "solid/flag.svg",
+    "solid/globe.svg",
+    "solid/graduation-cap.svg",
+    "solid/headphones.svg",
+    "solid/heart.svg",
+    "solid/help.svg",
+    "solid/info.svg",
+    "solid/italic.svg",
+    "solid/languages.svg",
+    "solid/layout-grid.svg",
+    "solid/life-buoy.svg",
+    "solid/list-checks.svg",
+    "solid/loading.svg",
+    "solid/mail.svg",
+    "solid/map-pin.svg",
+    "solid/map.svg",
+    "solid/message-circle.svg",
+    "solid/message-square.svg",
+    "solid/monitor.svg",
+    "solid/newspaper.svg",
+    "solid/palette.svg",
+    "solid/percent.svg",
+    "solid/phone.svg",
+    "solid/quote.svg",
+    "solid/remove-formatting.svg",
+    "solid/remove.svg",
+    "solid/server.svg",
+    "solid/share2.svg",
+    "solid/sort-ascending.svg",
+    "solid/sort-descending.svg",
+    "solid/sparkles.svg",
+    "solid/star.svg",
+    "solid/stethoscope.svg",
+    "solid/success.svg",
+    "solid/tag.svg",
+    "solid/tags.svg",
+    "solid/trending-up.svg",
+    "solid/upload.svg",
+    "solid/video.svg",
+    "solid/view.svg",
+    "solid/wallet.svg",
+    "solid/warning.svg"
+  ],
+  "primitives": [
+    "Box",
+    "Button",
+    "Checkbox",
+    "Dialog",
+    "Disclosure",
+    "Form",
+    "Icon",
+    "Image",
+    "Input",
+    "Label",
+    "Link",
+    "Meter",
+    "Picture",
+    "Progress",
+    "Radio",
+    "Select",
+    "SelectOptGroup",
+    "SelectOption",
+    "Separator",
+    "Source",
+    "Summary",
+    "Switch",
+    "Text",
+    "Textarea"
+  ],
+  "components": {},
+  "designs": {
+    "avatar": {
+      "name": "Avatar",
+      "primitive": "Box",
+      "parts": [
+        "root"
+      ],
+      "variants": [],
+      "sizes": [
+        "sm",
+        "default",
+        "lg"
+      ],
+      "role": "img",
+      "flags": []
+    },
+    "badge": {
+      "name": "Badge",
+      "primitive": "Text",
+      "parts": [
+        "root"
+      ],
+      "variants": [
+        "neutral",
+        "primary",
+        "success",
+        "warning",
+        "danger",
+        "outline"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "button": {
+      "name": "Button",
+      "primitive": "Button",
+      "parts": [
+        "root",
+        "icon"
+      ],
+      "variants": [
+        "outline",
+        "primary",
+        "secondary",
+        "ghost",
+        "destructive"
+      ],
+      "sizes": [
+        "default",
+        "sm",
+        "lg"
+      ],
+      "role": "button",
+      "flags": []
+    },
+    "card": {
+      "name": "Card",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "header",
+        "title",
+        "description",
+        "body",
+        "footer"
+      ],
+      "variants": [
+        "default",
+        "stat"
+      ],
+      "sizes": [],
+      "role": "region",
+      "flags": []
+    },
+    "chart": {
+      "name": "Chart",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "plot",
+        "legend",
+        "legend-item",
+        "swatch",
+        "axis-label"
+      ],
+      "variants": [
+        "series-1",
+        "series-2",
+        "series-3",
+        "series-4",
+        "series-5"
+      ],
+      "sizes": [],
+      "role": "figure",
+      "flags": []
+    },
+    "checkbox": {
+      "name": "Checkbox",
+      "primitive": "Checkbox",
+      "parts": [
+        "root",
+        "control",
+        "label"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "combobox": {
+      "name": "Combobox",
+      "primitive": "Input",
+      "parts": [
+        "root",
+        "chip",
+        "list",
+        "option",
+        "empty"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "combobox",
+      "flags": []
+    },
+    "command-palette": {
+      "name": "CommandPalette",
+      "primitive": "Dialog",
+      "parts": [
+        "root",
+        "input",
+        "list",
+        "group",
+        "item",
+        "empty"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "dialog",
+      "flags": []
+    },
+    "dashboard-widget": {
+      "name": "DashboardWidget",
+      "primitive": "Box",
+      "parts": [
+        "root"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "date-input": {
+      "name": "DateInput",
+      "primitive": "Input",
+      "parts": [
+        "root",
+        "placeholder"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "dialog": {
+      "name": "Dialog",
+      "primitive": "Dialog",
+      "parts": [
+        "root",
+        "backdrop",
+        "header",
+        "title",
+        "body",
+        "footer"
+      ],
+      "variants": [
+        "default",
+        "destructive"
+      ],
+      "sizes": [],
+      "role": "dialog",
+      "flags": []
+    },
+    "dropdown-menu": {
+      "name": "DropdownMenu",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "content",
+        "item",
+        "label",
+        "separator",
+        "trigger"
+      ],
+      "variants": [
+        "default",
+        "destructive"
+      ],
+      "sizes": [],
+      "role": "group",
+      "flags": []
+    },
+    "empty-state": {
+      "name": "EmptyState",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "icon",
+        "title",
+        "description",
+        "actions"
+      ],
+      "variants": [
+        "default",
+        "filtered",
+        "forbidden"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "form-field": {
+      "name": "FormField",
+      "primitive": "Form",
+      "parts": [
+        "root",
+        "label",
+        "control",
+        "hint",
+        "error",
+        "required-marker"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "group",
+      "flags": []
+    },
+    "icon-button": {
+      "name": "IconButton",
+      "primitive": "Button",
+      "parts": [
+        "root",
+        "icon"
+      ],
+      "variants": [
+        "outline",
+        "ghost",
+        "primary",
+        "destructive"
+      ],
+      "sizes": [
+        "default",
+        "sm"
+      ],
+      "role": "",
+      "flags": []
+    },
+    "input": {
+      "name": "Input",
+      "primitive": "Input",
+      "parts": [
+        "root",
+        "placeholder"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "kanban-card": {
+      "name": "KanbanCard",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "header",
+        "title",
+        "drag-handle",
+        "badge",
+        "meta",
+        "money",
+        "contact",
+        "last-activity",
+        "announcement"
+      ],
+      "variants": [
+        "default",
+        "with-badge",
+        "dragging",
+        "dragging-with-badge"
+      ],
+      "sizes": [],
+      "role": "group",
+      "flags": []
+    },
+    "kanban-column": {
+      "name": "KanbanColumn",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "header",
+        "heading",
+        "title",
+        "count",
+        "sum",
+        "list",
+        "empty"
+      ],
+      "variants": [
+        "default",
+        "empty",
+        "drop-target"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "kpi-tile": {
+      "name": "KpiTile",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "header",
+        "label",
+        "currency",
+        "value-row",
+        "value",
+        "delta",
+        "delta-icon",
+        "sparkline",
+        "skeleton-label",
+        "skeleton-value",
+        "skeleton-delta"
+      ],
+      "variants": [
+        "up",
+        "up-extended",
+        "down",
+        "down-extended",
+        "neutral",
+        "neutral-extended",
+        "sparkline",
+        "currency"
+      ],
+      "sizes": [],
+      "role": "group",
+      "flags": []
+    },
+    "media-library": {
+      "name": "MediaLibrary",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "toolbar",
+        "dropzone",
+        "grid",
+        "media-tile",
+        "thumbnail",
+        "tile-name",
+        "tile-meta",
+        "tile-actions",
+        "selection-check",
+        "picker-dialog",
+        "picker-footer"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "region",
+      "flags": []
+    },
+    "notification-badge": {
+      "name": "NotificationBadge",
+      "primitive": "Text",
+      "parts": [
+        "root",
+        "trigger"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "pagination": {
+      "name": "Pagination",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "button",
+        "summary",
+        "limit"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "navigation",
+      "flags": []
+    },
+    "preview": {
+      "name": "Preview",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "toolbar",
+        "device-switch",
+        "device-option",
+        "frame"
+      ],
+      "variants": [
+        "desktop",
+        "mobile"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "radio": {
+      "name": "Radio",
+      "primitive": "Radio",
+      "parts": [
+        "root",
+        "control",
+        "label"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "rich-text-editor": {
+      "name": "RichTextEditor",
+      "primitive": "Textarea",
+      "parts": [
+        "root",
+        "toolbar",
+        "toolbar-group",
+        "add-block-button",
+        "block-type-select",
+        "toolbar-button",
+        "toolbar-icon",
+        "bubble-toolbar",
+        "command-menu",
+        "command-search",
+        "command-list",
+        "command-item",
+        "command-empty",
+        "command-hint",
+        "block-tools",
+        "block-tool-button",
+        "block-delete-button",
+        "drop-indicator",
+        "outline",
+        "outline-item",
+        "outline-level",
+        "outline-empty",
+        "unsupported-banner",
+        "content",
+        "block",
+        "placeholder",
+        "figure",
+        "figure-image",
+        "figure-caption",
+        "figure-credit",
+        "blockquote",
+        "code-block",
+        "divider",
+        "link",
+        "source",
+        "mode-switch",
+        "dialog",
+        "dialog-header",
+        "dialog-title",
+        "dialog-field",
+        "dialog-help",
+        "dialog-error",
+        "dialog-actions",
+        "link-preview"
+      ],
+      "variants": [
+        "visual",
+        "markdown",
+        "reading"
+      ],
+      "sizes": [
+        "field",
+        "document"
+      ],
+      "role": "group",
+      "flags": []
+    },
+    "select": {
+      "name": "Select",
+      "primitive": "Select",
+      "parts": [
+        "root",
+        "icon"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "sheet": {
+      "name": "Sheet",
+      "primitive": "Dialog",
+      "parts": [
+        "root",
+        "backdrop",
+        "header",
+        "body"
+      ],
+      "variants": [
+        "navigation",
+        "bottom"
+      ],
+      "sizes": [],
+      "role": "dialog",
+      "flags": []
+    },
+    "sidebar-nav-item": {
+      "name": "SidebarNavItem",
+      "primitive": "Link",
+      "parts": [
+        "root",
+        "icon",
+        "label",
+        "count",
+        "group"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "skeleton": {
+      "name": "Skeleton",
+      "primitive": "Box",
+      "parts": [
+        "root"
+      ],
+      "variants": [
+        "line",
+        "block",
+        "circle",
+        "table"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "switch": {
+      "name": "Switch",
+      "primitive": "Switch",
+      "parts": [
+        "root",
+        "track",
+        "thumb",
+        "label"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "table": {
+      "name": "Table",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "header",
+        "row",
+        "cell",
+        "sort-button",
+        "selection-cell",
+        "footer",
+        "select-row",
+        "select-all"
+      ],
+      "variants": [
+        "default",
+        "numeric"
+      ],
+      "sizes": [],
+      "role": "table",
+      "flags": []
+    },
+    "tabs": {
+      "name": "Tabs",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "list",
+        "tab",
+        "count",
+        "panel"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "taxonomy-tree": {
+      "name": "TaxonomyTree",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "tree-item",
+        "expand-toggle",
+        "drag-handle",
+        "label",
+        "count",
+        "children",
+        "drop-indicator",
+        "move-actions"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "tree",
+      "flags": []
+    },
+    "tenant-switcher": {
+      "name": "TenantSwitcher",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "label",
+        "trigger",
+        "avatar",
+        "name",
+        "chevron",
+        "spinner",
+        "menu",
+        "search",
+        "item",
+        "check",
+        "empty",
+        "submit"
+      ],
+      "variants": [
+        "default",
+        "single",
+        "none"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "textarea": {
+      "name": "Textarea",
+      "primitive": "Textarea",
+      "parts": [
+        "root"
+      ],
+      "variants": [
+        "default",
+        "mono"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "theme-toggle": {
+      "name": "ThemeToggle",
+      "primitive": "Button",
+      "parts": [
+        "root",
+        "icon"
+      ],
+      "variants": [
+        "system",
+        "light",
+        "dark"
+      ],
+      "sizes": [],
+      "role": "button",
+      "flags": []
+    },
+    "timeline": {
+      "name": "Timeline",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "day-group",
+        "day-header",
+        "events",
+        "event",
+        "rail",
+        "marker-area",
+        "dot",
+        "icon",
+        "connector",
+        "content",
+        "title",
+        "datetime",
+        "body"
+      ],
+      "variants": [
+        "dot",
+        "icon"
+      ],
+      "sizes": [],
+      "role": "",
+      "flags": []
+    },
+    "toast": {
+      "name": "Toast",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "icon",
+        "title",
+        "description",
+        "viewport",
+        "dismiss"
+      ],
+      "variants": [
+        "neutral",
+        "success",
+        "warning",
+        "danger"
+      ],
+      "sizes": [],
+      "role": "status",
+      "flags": []
+    },
+    "tooltip": {
+      "name": "Tooltip",
+      "primitive": "Text",
+      "parts": [
+        "root",
+        "trigger"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "tooltip",
+      "flags": []
+    },
+    "topbar": {
+      "name": "TopBar",
+      "primitive": "Box",
+      "parts": [
+        "root",
+        "menu-button",
+        "title",
+        "actions"
+      ],
+      "variants": [],
+      "sizes": [],
+      "role": "banner",
+      "flags": []
+    }
+  },
+  "layouts": []
+}

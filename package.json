@@ -10,7 +10,7 @@
     "generate:check": "bun scripts/generate.ts --check",
     "verify:runtimes": "bun scripts/generate.ts --verify-runtimes",
     "specs:check": "bun packages/specs/validator/specs-check.ts",
-    "specs:test": "bun test packages/specs/validator/specs-check.test.ts",
+    "specs:test": "bun test packages/specs/validator/specs-check.test.ts packages/specs/validator/specs-v2.test.ts",
     "build:ui": "bun run --cwd web build",
     "check:ui": "bun run --cwd web check",
     "test:ui": "bun run --cwd web test"

@@ -22,7 +22,7 @@ func TestValidate(t *testing.T) {
 		t.Fatalf("valid manifest rejected: %v", errs)
 	}
 	for name, doc := range map[string]string{
-		"version": `{"manifestVersion":2,"name":"billing","version":"0.1.0"}`,
+		"version": `{"manifestVersion":3,"name":"billing","version":"0.1.0"}`,
 		"unknown": `{"manifestVersion":1,"name":"billing","version":"0.1.0","extra":1}`,
 		"screen":  `{"manifestVersion":1,"name":"billing","version":"0.1.0","screens":["design/modules/other/list.json"]}`,
 		"entity":  `{"manifestVersion":1,"name":"billing","version":"0.1.0","entities":[{"dataset":"b","schema":"a.json","model":{"version":3}}]}`,

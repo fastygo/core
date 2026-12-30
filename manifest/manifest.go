@@ -12,13 +12,13 @@ import (
 	"strings"
 )
 
-// Schema is the module manifest JSON Schema (manifestVersion 1).
+// Schema is the module manifest JSON Schema. Version 2 is current; version 1 remains valid.
 //
 //go:embed module-manifest.schema.json
 var Schema []byte
 
-// CurrentVersion is the manifest version this validator accepts.
-const CurrentVersion = 1
+// CurrentVersion is the current manifest version. The validator also accepts version 1.
+const CurrentVersion = 2
 
 var (
 	nameRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -36,14 +36,14 @@ func Validate(doc []byte) []error {
 	var errs []error
 	fail := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	allowed := map[string]bool{"$schema": true, "manifestVersion": true, "name": true, "version": true, "entities": true,
-		"workflows": true, "screens": true, "fieldPolicies": true, "fieldPresentations": true, "mcpTools": true}
+		"workflows": true, "screens": true, "i18n": true, "icons": true, "fieldPolicies": true, "fieldPresentations": true, "mcpTools": true}
 	for k := range m {
 		if !allowed[k] {
 			fail("unknown property %q", k)
 		}
 	}
-	if v, ok := m["manifestVersion"].(float64); !ok || v != CurrentVersion {
-		fail("manifestVersion must be %d", CurrentVersion)
+	if v, ok := m["manifestVersion"].(float64); !ok || (v != 1 && v != CurrentVersion) {
+		fail("manifestVersion must be 1 or %d", CurrentVersion)
 	}
 	name, _ := m["name"].(string)
 	if !nameRe.MatchString(name) {
@@ -170,10 +170,11 @@ func Validate(doc []byte) []error {
 			fail("mcpTools[%d]: name must be dotted and action is required", i)
 		}
 	}
+	errs = append(errs, manifestExtensions(m)...)
 	return errs
 }
 
-// ValidateFile validates a manifest file and checks that referenced schema and screen files exist
+// ValidateFile validates a manifest file, its module translations and icons, and all referenced screens.
 // relative to the repository root (the parent of the design directory).
 func ValidateFile(file, root string) []error {
 	doc, err := os.ReadFile(file)
@@ -191,9 +192,13 @@ func ValidateFile(file, root string) []error {
 	if json.Unmarshal(doc, &m) != nil {
 		return errs
 	}
-	for _, s := range m.Screens {
-		if _, err := os.Stat(path.Join(root, s)); err != nil {
-			errs = append(errs, fmt.Errorf("screen %s does not exist", s))
+	if len(errs) == 0 {
+		errs = append(errs, validateModule(doc, root)...)
+	} else {
+		for _, s := range m.Screens {
+			if _, err := os.Stat(path.Join(root, s)); err != nil {
+				errs = append(errs, fmt.Errorf("screen %s does not exist", s))
+			}
 		}
 	}
 	for _, e := range m.Entities {

@@ -7,7 +7,7 @@ Iconoir 7.12.2 icons for Adminity, following [ADR-0001](../../docs/adr/ADR-0001-
 - `mapping.json`: Adminity semantic name to `iconoir`, `variant` (`solid` or `regular`), Tungsten `lucide` name, relative `path`, and optional Tungsten menu `aliases`.
 - `LICENSE-iconoir`: Iconoir's MIT license, Copyright (c) 2021 Luca Burgio. Retain it when redistributing these icons.
 
-There are 147 semantic icons and 147 SVG files: 73 in `solid/` and 74 in `regular/`. The full Iconoir set is not bundled. `web/src/lib/Icon.svelte` resolves a name or Tungsten menu alias through `mapping.json`, then looks in `solid/` and `regular/`, and falls back to `database`.
+There are 148 semantic icons and 148 SVG files: 74 in `solid/` and 74 in `regular/`. The full Iconoir set is not bundled. `web/src/lib/Icon.svelte` resolves a name or Tungsten menu alias through `mapping.json`, then looks in `solid/` and `regular/`, and falls back to `database`.
 
 Every mapped SVG has a 24x24 viewBox and uses `currentColor`. White and black occur only as mask or clipping geometry and do not paint a visible color.
 

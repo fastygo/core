@@ -39,7 +39,7 @@ bun run specs:test
 
 ## Documents
 
-Every document except the flat i18n dictionaries has `specVersion: 1` and a `kind`. The validator chooses the schema by
+Every document except the flat i18n dictionaries has a `specVersion` and a `kind`. New documents use `specVersion: 2`; existing `specVersion: 1` documents remain valid. The validator chooses the schema by
 file path from `x-files` in `spec.schema.json`. Objects are closed: unknown properties fail validation.
 
 ## Values and grid
@@ -71,7 +71,7 @@ declare the same properties. `design/typography.json` exposes `typography.<style
 Each component names a UI8Kit `primitive` and required `parts.root`; additional named parts are optional. A part has
 `base`, responsive overrides (`sm`, `md`, `lg`, `xl`, `2xl`), `density.comfortable`, `density.compact` and `states`.
 The root must declare both densities. States are `default`, `hover`, `focus-visible`, `active`, `disabled`, `error`,
-`loading` and `selected`. `variants` and `sizes` override these same part structures by part name.
+`loading`, `selected`, `dragging` and `drop-target`. `variants` and `sizes` override these same part structures by part name.
 
 ```json
 {
@@ -119,7 +119,7 @@ Every runtime must apply the same precedence.
 
 - `keyboard` maps keys to one action or an ordered list of actions. Keys use DOM key names such as `Enter`, `Escape`,
   `ArrowDown`, `Home`, `Space`, `A`, with optional modifiers `Ctrl`, `Shift`, `Alt`, `Meta` and `Mod` (Command on Apple platforms,
-  Control elsewhere), joined by `+`.
+  Control elsewhere), joined by `+`. ASCII punctuation keys are also supported, including `/`, `?`, `.`, `,`, `-` and `+`.
   - A string in a design component is a built-in component command; a string in a view refers to a screen action or a
     composed component's event.
   - `{ "component": "focus-next", "target": "content", "focus": "root" }` runs a built-in component command. Commands are
@@ -194,8 +194,133 @@ different file from `design/components/` by file name. `label` is the accessible
 `{"t": "key"}` or a data binding `{"$": "path"}`. Screen events refer to the screen's `actions`. A layout or component
 fills named slots through the `slots` property of the element that uses it.
 
+## Module screens, translations and icons
+
+An application or domain module keeps its screens in `design/modules/<module>/` of its own repository.
+Its `manifest.json` uses `manifestVersion: 2` (version 1 remains valid) and may reference module assets.
+All manifest paths are relative to that repository's root and must stay inside the module directory:
+
+```json
+{
+  "manifestVersion": 2,
+  "name": "billing",
+  "version": "0.1.0",
+  "screens": ["design/modules/billing/list.json"],
+  "i18n": {
+    "en": "design/modules/billing/i18n/en.json",
+    "ru": "design/modules/billing/i18n/ru.json"
+  },
+  "icons": "design/modules/billing/icons.json"
+}
+```
+
+The dictionaries are flat, like core's `i18n/en.json` and `i18n/ru.json`, with matching keys and placeholders.
+The icon set is a document with `specVersion: 2`, `kind: "icons"` and an `icons` object. Each icon is either
+`{"file": "icons/invoice.svg"}`, relative to the module directory, or `{"source": "solid/bell.svg"}`, an existing
+core icon relative to `packages/icons/`. See `schema/module-icons.schema.json`.
+
+Validation merges core dictionaries and icons with those of the module being checked. A module cannot redefine a core
+translation key or icon, and modules cannot use one another's private entries. Every listed screen must satisfy
+`schema/screen.schema.json`, and every screen found in the module directory must be listed in its manifest.
+
+```sh
+bun run specs:check --module ../application/design/modules/billing
+go run github.com/fastygo/core/manifest/cmd/manifestcheck -root . design/modules/*/manifest.json
+```
+
+Run the first command in core (`--module` is repeatable) and the second in the application repository.
+`manifestcheck` embeds the screen contracts and core catalogs in `manifest/screens.bundle.json`.
+After changing schemas, core catalogs, components, layouts or icon files, regenerate it from the core root with
+`bun scripts/sync-manifest-specs.ts`. CI runs the same script with `--check`.
+
+## Formatting and presentation in version 2
+
+Screen element nodes accept:
+
+| Field | Values |
+| --- | --- |
+| `format` | `date`, `datetime` or `money`, as in FieldPresentation. Formats the node's text or value for the current locale. |
+| `currencyField` | Path to an ISO 4217 currency code; only with `format: "money"`. |
+| `align` | `start`, `center` or `end`; horizontal alignment of the node's content. |
+| `fontVariantNumeric` | `normal` or `tabular-nums`. |
+| `truncate` | `{"ellipsis": true, "lines": 1, "tooltip": true}`. The same `tooltip` option is available on component part styles. |
+
+Design component parts also accept `format` and `currencyField`.
+`fontVariantNumeric` is the single numeric-font field: set it on a screen node, at the top level of a design or composed
+component, on a design component part, or in a style (including responsive, density and state styles).
+
+Style objects of design components, and screen element nodes directly, accept:
+
+- `overflowX` and `overflowY`: `visible`, `hidden`, `auto` or `scroll`. They override `overflow` for the corresponding axis.
+- `scrollSnap`: `"none"` or `{"axis": "x", "strictness": "mandatory"}`. Axis is `x`, `y`, `both`, `block` or `inline`;
+  strictness is optional and is `mandatory` or `proximity` (the renderer defaults to `proximity`).
+- `scrollSnapAlign`: `none`, `start`, `center` or `end`, on the children of a snapping container.
+- `visuallyHidden: true` hides the element visually but keeps it in the accessibility tree. Use it with `aria.role: "status"`
+  or `aria.live` for a live region. Do not use `display: none` for this purpose.
+
+`hideLast: true` on a design component part or a screen element hides that part or element in the last item of its
+enclosing repetition. For example, set it on the connector part of a timeline event.
+
+## Independent component flags
+
+A design component or composed component declares independent boolean `flags`:
+
+```json
+{
+  "flags": {
+    "showIcon": {
+      "default": false,
+      "show": ["icon"],
+      "hide": ["dot"],
+      "parts": { "icon": { "icon": { "name": { "$": "event.icon" }, "position": "start" } } }
+    },
+    "showDate": { "default": true, "show": ["datetime"] }
+  }
+}
+```
+
+Each flag requires `default`. Parts listed in `show` are visible only when the flag is true; parts in `hide` are hidden
+when it is true. A design component flag may also define `parts`, overrides applied when the flag is true.
+Flags combine with each other and with variants. Overrides apply in the order the flags are declared.
+A screen node sets them with `"flags": { "showIcon": true, "showDate": { "$": "event.hasDate" } }`;
+values are booleans or view conditions. Undeclared flags fail validation.
+
+## Dynamic icons
+
+A design component part or style can read its icon from data:
+`"icon": { "name": { "$": "event.icon" }, "position": "start" }`.
+A screen node uses `"icon": { "$": "event.icon" }`, or the same binding in `icon.start` or `icon.end`.
+The runtime resolves the resulting name against core and current module icons and uses the fallback icon for an unknown name.
+
+## Interactions
+
+Design components, composed components and screen element nodes accept:
+
+- `focus`, only for a dialog or sheet (including elements with the `dialog` or `alertdialog` role):
+  - `trap: true` keeps Tab and Shift+Tab inside the open dialog.
+  - `initial`: `first`, `dialog`, `content`, or `{"part": "<name>"}`; the element focused when opening.
+  - `restore`: `trigger`, `previous` or `none`; where focus returns when closing.
+  - `restoreTo`: `{"part": "<name>"}`; a specific part that receives focus on closing, overriding `restore`.
+- `overlayLayer`: from lowest to highest, `base`, `sticky`, `dropdown`, `drawer`, `modal`, `popover`, `tooltip`, `toast`.
+- `behavior`:
+  - `rollbackOnError: true` restores the previous state if an optimistic update fails; optional `errorMessage` is a translation.
+  - `search: {"showWhenItemsAbove": 10, "placeholder": {"t": "topbar.search"}}` shows search when the item count exceeds N.
+    `placeholder` is optional.
+
+An API action may define `optimistic: {"target": {"$": "records.items"}, "value": [], "rollbackOnError": true}`,
+with an optional translated `errorMessage`. The target changes before the request completes and is restored if the request
+fails and `rollbackOnError` is true.
+
+## Parameters
+
+`params` of data sources, actions, keyboard bindings and data bindings accept bindings, translations, literal strings,
+numbers, booleans, null, arrays and nested objects:
+`"params": { "filter.group": "open", "sort": { "field": "created", "descending": true }, "page": { "$": "page" } }`.
+Dotted keys address nested parameters. Objects with `$` or `t` are interpreted as bindings or translations.
+Literal strings in parameters are data values; visible text still uses translations or bindings.
+
 ## Validation
 
-`scripts/specs-check.ts` checks schemas and references without additional dependencies. It also verifies the grid, skin
+`packages/specs/validator/specs-check.ts` checks schemas and references without additional dependencies. It also verifies the grid, skin
 tokens, English/Russian key and placeholder parity, icons, component names, layouts, slots and actions.
 Changing the format means changing the schemas, this guide and the validator tests together.

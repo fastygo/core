@@ -7,7 +7,11 @@
       "type": "string"
     },
     "specVersion": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ],
+      "description": "Specification version. Version 2 is current; version 1 remains valid."
     },
     "kind": {
       "const": "typography"

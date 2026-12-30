@@ -14,6 +14,9 @@
     },
     "bell": {
       "source": "solid/bell.svg"
+    },
+    "drag-handle": {
+      "source": "solid/drag-handle.svg"
     }
   }
 }

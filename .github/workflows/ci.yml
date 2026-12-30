@@ -24,6 +24,8 @@ jobs:
         run: bun run generate:check
       - name: Other runtimes generate
         run: bun run verify:runtimes
+      - name: Embedded screen specifications are current
+        run: bun scripts/sync-manifest-specs.ts --check
       - name: Specs are valid
         run: bun run specs:check && bun run specs:test
       - name: Skin contrast

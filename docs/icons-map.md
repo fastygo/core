@@ -6,7 +6,7 @@ Adminity uses [Iconoir](https://github.com/iconoir-icons/iconoir) **7.12.2** (co
 
 Use Iconoir solid by default. Where Iconoir has no good solid equivalent, use the corresponding **Iconoir regular** icon from the same family. The shared UI8Kit contract's Lucide convention does not apply to Adminity.
 
-The 147 Tungsten icons map to 73 solid icons and 74 regular icons. Source: Tungsten commit `bffb5eb`, which uses Lucide. Tungsten brand logos and chart artwork are not part of this mapping.
+The 147 Tungsten icons map to 73 solid icons and 74 regular icons. One additional core icon, `drag-handle`, uses the solid Iconoir `drag` icon. Source: Tungsten commit `bffb5eb`, which uses Lucide. Tungsten brand logos and chart artwork are not part of this mapping.
 
 Files and their lookup data are in [packages/icons/mapping.json](../packages/icons/mapping.json). Each SVG is 24x24 with `viewBox="0 0 24 24"` and draws with `currentColor`.
 
@@ -60,6 +60,7 @@ Files and their lookup data are in [packages/icons/mapping.json](../packages/ico
 | `door-open` | `DoorOpen` | `home-simple-door` | regular |
 | `dot` | `Dot` | `circle` | regular |
 | `download` | `Download` | `download-circle` | solid |
+| `drag-handle` | — | `drag` | solid |
 | `dumbbell` | `Dumbbell` | `gym` | regular |
 | `edit` | `Pencil` | `design-nib` | solid |
 | `error` | `CircleAlert` | `warning-circle` | solid |

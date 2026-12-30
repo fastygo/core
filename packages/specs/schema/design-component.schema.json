@@ -9,7 +9,11 @@
           "type": "string"
         },
         "specVersion": {
-          "const": 1
+          "enum": [
+            1,
+            2
+          ],
+          "description": "Specification version. Version 2 is current; version 1 remains valid."
         },
         "kind": {
           "const": "design-component"
@@ -115,6 +119,77 @@
         },
         "bind": {
           "$ref": "../spec.schema.json#/$defs/bind"
+        },
+        "focus": {
+          "$ref": "../spec.schema.json#/$defs/focus"
+        },
+        "overlayLayer": {
+          "$ref": "../spec.schema.json#/$defs/overlayLayer"
+        },
+        "behavior": {
+          "$ref": "../spec.schema.json#/$defs/behavior"
+        },
+        "fontVariantNumeric": {
+          "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+        },
+        "flags": {
+          "type": "object",
+          "description": "Independent boolean flags that show, hide or restyle optional parts. Values combine freely, unlike variants.",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype",
+                "__proto__"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "show": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "uniqueItems": true,
+                "description": "Parts shown only when this flag is true."
+              },
+              "hide": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "uniqueItems": true,
+                "description": "Parts hidden when this flag is true."
+              },
+              "parts": {
+                "type": "object",
+                "description": "Part overrides applied when the flag is true.",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/controlPart"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "default"
+            ]
+          }
         }
       },
       "additionalProperties": false,
@@ -153,7 +228,11 @@
           "type": "string"
         },
         "specVersion": {
-          "const": 1
+          "enum": [
+            1,
+            2
+          ],
+          "description": "Specification version. Version 2 is current; version 1 remains valid."
         },
         "kind": {
           "const": "design-component"
@@ -259,6 +338,77 @@
         },
         "bind": {
           "$ref": "../spec.schema.json#/$defs/bind"
+        },
+        "focus": {
+          "$ref": "../spec.schema.json#/$defs/focus"
+        },
+        "overlayLayer": {
+          "$ref": "../spec.schema.json#/$defs/overlayLayer"
+        },
+        "behavior": {
+          "$ref": "../spec.schema.json#/$defs/behavior"
+        },
+        "fontVariantNumeric": {
+          "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+        },
+        "flags": {
+          "type": "object",
+          "description": "Independent boolean flags that show, hide or restyle optional parts. Values combine freely, unlike variants.",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype",
+                "__proto__"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "show": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "uniqueItems": true,
+                "description": "Parts shown only when this flag is true."
+              },
+              "hide": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "uniqueItems": true,
+                "description": "Parts hidden when this flag is true."
+              },
+              "parts": {
+                "type": "object",
+                "description": "Part overrides applied when the flag is true.",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/layoutPart"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "default"
+            ]
+          }
         }
       },
       "additionalProperties": false,
@@ -819,9 +969,27 @@
           "type": "object",
           "properties": {
             "name": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-              "x-icon": "registry-or-file"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                  "x-icon": "registry-or-file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "$"
+                  ],
+                  "description": "Icon name read from data."
+                }
+              ]
             },
             "position": {
               "enum": [
@@ -860,6 +1028,10 @@
               "type": "integer",
               "minimum": 1,
               "description": "Maximum number of visible lines."
+            },
+            "tooltip": {
+              "type": "boolean",
+              "description": "Show the full text in a tooltip when the text is truncated."
             }
           },
           "additionalProperties": false,
@@ -867,6 +1039,24 @@
             "ellipsis",
             "lines"
           ]
+        },
+        "overflowX": {
+          "$ref": "../spec.schema.json#/$defs/overflow"
+        },
+        "overflowY": {
+          "$ref": "../spec.schema.json#/$defs/overflow"
+        },
+        "scrollSnap": {
+          "$ref": "../spec.schema.json#/$defs/scrollSnap"
+        },
+        "scrollSnapAlign": {
+          "$ref": "../spec.schema.json#/$defs/scrollSnapAlign"
+        },
+        "fontVariantNumeric": {
+          "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+        },
+        "visuallyHidden": {
+          "$ref": "../spec.schema.json#/$defs/visuallyHidden"
         }
       },
       "additionalProperties": false
@@ -936,6 +1126,12 @@
             },
             "selected": {
               "$ref": "#/$defs/controlStyle"
+            },
+            "dragging": {
+              "$ref": "#/$defs/controlStyle"
+            },
+            "drop-target": {
+              "$ref": "#/$defs/controlStyle"
             }
           },
           "additionalProperties": false
@@ -944,9 +1140,27 @@
           "type": "object",
           "properties": {
             "name": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-              "x-icon": "registry-or-file"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                  "x-icon": "registry-or-file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "$"
+                  ],
+                  "description": "Icon name read from data."
+                }
+              ]
             },
             "position": {
               "enum": [
@@ -985,6 +1199,20 @@
         },
         "bind": {
           "$ref": "../spec.schema.json#/$defs/bind"
+        },
+        "fontVariantNumeric": {
+          "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+        },
+        "hideLast": {
+          "$ref": "../spec.schema.json#/$defs/hideLast"
+        },
+        "format": {
+          "$ref": "../spec.schema.json#/$defs/valueFormat"
+        },
+        "currencyField": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
+          "description": "Path to the currency code used by format money."
         }
       },
       "additionalProperties": false
@@ -1516,9 +1744,27 @@
           "type": "object",
           "properties": {
             "name": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-              "x-icon": "registry-or-file"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                  "x-icon": "registry-or-file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "$"
+                  ],
+                  "description": "Icon name read from data."
+                }
+              ]
             },
             "position": {
               "enum": [
@@ -1557,6 +1803,10 @@
               "type": "integer",
               "minimum": 1,
               "description": "Maximum number of visible lines."
+            },
+            "tooltip": {
+              "type": "boolean",
+              "description": "Show the full text in a tooltip when the text is truncated."
             }
           },
           "additionalProperties": false,
@@ -1564,6 +1814,24 @@
             "ellipsis",
             "lines"
           ]
+        },
+        "overflowX": {
+          "$ref": "../spec.schema.json#/$defs/overflow"
+        },
+        "overflowY": {
+          "$ref": "../spec.schema.json#/$defs/overflow"
+        },
+        "scrollSnap": {
+          "$ref": "../spec.schema.json#/$defs/scrollSnap"
+        },
+        "scrollSnapAlign": {
+          "$ref": "../spec.schema.json#/$defs/scrollSnapAlign"
+        },
+        "fontVariantNumeric": {
+          "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+        },
+        "visuallyHidden": {
+          "$ref": "../spec.schema.json#/$defs/visuallyHidden"
         }
       },
       "additionalProperties": false
@@ -1633,6 +1901,12 @@
             },
             "selected": {
               "$ref": "#/$defs/layoutStyle"
+            },
+            "dragging": {
+              "$ref": "#/$defs/layoutStyle"
+            },
+            "drop-target": {
+              "$ref": "#/$defs/layoutStyle"
             }
           },
           "additionalProperties": false
@@ -1641,9 +1915,27 @@
           "type": "object",
           "properties": {
             "name": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
-              "x-icon": "registry-or-file"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                  "x-icon": "registry-or-file"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "$"
+                  ],
+                  "description": "Icon name read from data."
+                }
+              ]
             },
             "position": {
               "enum": [
@@ -1682,6 +1974,20 @@
         },
         "bind": {
           "$ref": "../spec.schema.json#/$defs/bind"
+        },
+        "fontVariantNumeric": {
+          "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+        },
+        "hideLast": {
+          "$ref": "../spec.schema.json#/$defs/hideLast"
+        },
+        "format": {
+          "$ref": "../spec.schema.json#/$defs/valueFormat"
+        },
+        "currencyField": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
+          "description": "Path to the currency code used by format money."
         }
       },
       "additionalProperties": false
@@ -1906,6 +2212,24 @@
         },
         "truncate": {
           "$ref": "#/$defs/controlStyle/properties/truncate"
+        },
+        "overflowX": {
+          "$ref": "#/$defs/controlStyle/properties/overflowX"
+        },
+        "overflowY": {
+          "$ref": "#/$defs/controlStyle/properties/overflowY"
+        },
+        "scrollSnap": {
+          "$ref": "#/$defs/controlStyle/properties/scrollSnap"
+        },
+        "scrollSnapAlign": {
+          "$ref": "#/$defs/controlStyle/properties/scrollSnapAlign"
+        },
+        "fontVariantNumeric": {
+          "$ref": "#/$defs/controlStyle/properties/fontVariantNumeric"
+        },
+        "visuallyHidden": {
+          "$ref": "#/$defs/controlStyle/properties/visuallyHidden"
         }
       },
       "additionalProperties": {
@@ -2049,6 +2373,24 @@
         },
         "truncate": {
           "$ref": "#/$defs/layoutStyle/properties/truncate"
+        },
+        "overflowX": {
+          "$ref": "#/$defs/layoutStyle/properties/overflowX"
+        },
+        "overflowY": {
+          "$ref": "#/$defs/layoutStyle/properties/overflowY"
+        },
+        "scrollSnap": {
+          "$ref": "#/$defs/layoutStyle/properties/scrollSnap"
+        },
+        "scrollSnapAlign": {
+          "$ref": "#/$defs/layoutStyle/properties/scrollSnapAlign"
+        },
+        "fontVariantNumeric": {
+          "$ref": "#/$defs/layoutStyle/properties/fontVariantNumeric"
+        },
+        "visuallyHidden": {
+          "$ref": "#/$defs/layoutStyle/properties/visuallyHidden"
         }
       },
       "additionalProperties": {

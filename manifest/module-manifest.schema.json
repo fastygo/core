@@ -8,7 +8,7 @@
   "required": ["manifestVersion", "name", "version"],
   "properties": {
     "$schema": {"type": "string"},
-    "manifestVersion": {"const": 1},
+    "manifestVersion": {"enum": [1, 2]},
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
     "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "entities": {
@@ -105,6 +105,30 @@
           "description": {"type": "string"}
         }
       }
+    },
+    "i18n": {
+      "type": "object",
+      "description": "Module translation dictionaries; paths are relative to the repository root.",
+      "properties": {
+        "en": {
+          "type": "string",
+          "pattern": "^design/modules/[a-z][a-z0-9-]*/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json$"
+        },
+        "ru": {
+          "type": "string",
+          "pattern": "^design/modules/[a-z][a-z0-9-]*/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json$"
+        }
+      },
+      "required": [
+        "en",
+        "ru"
+      ],
+      "additionalProperties": false
+    },
+    "icons": {
+      "type": "string",
+      "description": "Module icon set; path relative to the repository root.",
+      "pattern": "^design/modules/[a-z][a-z0-9-]*/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json$"
     }
   }
 }

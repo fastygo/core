@@ -7,7 +7,11 @@
       "type": "string"
     },
     "specVersion": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ],
+      "description": "Specification version. Version 2 is current; version 1 remains valid."
     },
     "kind": {
       "const": "component"
@@ -65,6 +69,21 @@
     },
     "view": {
       "$ref": "../spec.schema.json#/$defs/node"
+    },
+    "focus": {
+      "$ref": "../spec.schema.json#/$defs/focus"
+    },
+    "overlayLayer": {
+      "$ref": "../spec.schema.json#/$defs/overlayLayer"
+    },
+    "behavior": {
+      "$ref": "../spec.schema.json#/$defs/behavior"
+    },
+    "fontVariantNumeric": {
+      "$ref": "../spec.schema.json#/$defs/fontVariantNumeric"
+    },
+    "flags": {
+      "$ref": "../spec.schema.json#/$defs/flags"
     }
   },
   "additionalProperties": false,

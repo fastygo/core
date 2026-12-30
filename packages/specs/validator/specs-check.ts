@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 // Validates runtime-independent Adminity specs. No external dependencies.
-//   bun run specs:check [--root <repository>]
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+//   bun run specs:check [--root <repository>] [--module <repository>/design/modules/<name> ...]
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute as pathIsAbsolute, join, relative, resolve, sep as sepPath } from "node:path";
 
 type J = any;
 type Issue = { file: string; path: string; message: string };
@@ -300,10 +300,158 @@ function isDesignComponent(f: string): boolean {
 type Token = { type: string; values: J[] };
 const paddingSides = ["block", "inline", "blockStart", "blockEnd", "inlineStart", "inlineEnd"];
 
-export function validateSpecs(root: string): { errors: Issue[]; files: number } {
+
+type ModuleAssets = {
+  name: string;
+  dir: string;
+  en: Record<string, string> | null;
+  ru: Record<string, string> | null;
+  icons: Set<string>;
+  mergedEn?: Record<string, string>;
+  mergedRu?: Record<string, string>;
+  documents: [string, J, Use[]][];
+};
+
+function safeFile(base: string, relative: string): string | null {
+  if (!relative || pathIsAbsolute(relative)) return null;
+  const p = resolve(base, relative);
+  const b = resolve(base);
+  if (p !== b && !p.startsWith(b + sepPath)) return null;
+  if (!existsSync(p)) return null;
+  const realBase = realpathSync(b), real = realpathSync(p);
+  if (real !== realBase && !real.startsWith(realBase + sepPath)) return null;
+  return statSync(real).isFile() ? p : null;
+}
+
+// The repository root is found from the conventional location design/modules/<name>.
+function repositoryRoot(moduleDir: string): string {
+  const parent = dirname(moduleDir);
+  if (basename(parent) === "modules" && basename(dirname(parent)) === "design") return dirname(dirname(parent));
+  throw new Error(moduleDir + ": module directory must be <repository>/design/modules/<name>");
+}
+
+function loadModule(
+  coreRoot: string, moduleDir: string, index: number,
+  add: (file: string, path: string, message: string) => void,
+  schemas: Schemas, manifestSchema: string,
+): ModuleAssets | null {
+  const repo = repositoryRoot(moduleDir);
+  const manifestPath = join(moduleDir, "manifest.json");
+  const shown = (p: string) => relative(process.cwd(), p).startsWith("..") ? p : relative(process.cwd(), p);
+  const readJSON = (p: string): J => {
+    try { return JSON.parse(readFileSync(p, "utf8")); }
+    catch (e) { add(shown(p), "", existsSync(p) ? "invalid JSON: " + (e as Error).message : "file is missing"); return undefined; }
+  };
+  const manifest = readJSON(manifestPath);
+  if (manifest === undefined) return null;
+  const mr = schemas.validate(schemas.load(manifestSchema), manifest, manifestSchema);
+  for (const e of mr.errors) add(shown(manifestPath), e.path, e.message);
+  if (mr.errors.length) return null;
+  const name: string = manifest.name;
+  const prefix = "design/modules/" + name + "/";
+  if (basename(moduleDir) !== name) add(shown(manifestPath), "/name", 'module name "' + name + '" does not match its directory');
+
+  const mod: ModuleAssets = { name, dir: moduleDir, en: null, ru: null, icons: new Set(), documents: [] };
+  const resolveAsset = (p: string, location: string, schemaFile: string | null): { file: string; data: J } | null => {
+    if (!p.startsWith(prefix)) {
+      add(shown(manifestPath), location, '"' + p + '" is outside ' + prefix);
+      return null;
+    }
+    const full = safeFile(repo, p);
+    if (!full) { add(shown(manifestPath), location, '"' + p + '" does not exist or is outside the repository'); return null; }
+    const data = readJSON(full);
+    if (data === undefined) return null;
+    return { file: full, data };
+  };
+
+  if (manifest.i18n) {
+    for (const loc of ["en", "ru"] as const) {
+      const a = resolveAsset(manifest.i18n[loc], "/i18n/" + loc, null);
+      if (!a) continue;
+      const f = resolve(coreRoot, "packages/specs/schema/i18n.schema.json");
+      const r = schemas.validate(schemas.load(f), a.data, f);
+      for (const e of r.errors) add(shown(a.file), e.path, e.message);
+      if (!r.errors.length) mod[loc] = a.data;
+    }
+  }
+  for (const loc of ["en", "ru"] as const) {
+    const dict = mod[loc], other = mod[loc === "en" ? "ru" : "en"];
+    if (dict && other) for (const k of Object.keys(dict)) {
+      const file = join(repo, manifest.i18n[loc === "en" ? "ru" : "en"]);
+      if (!has(other, k)) add(shown(file), ptr(k), 'missing translation for "' + k + '"');
+      else if (loc === "en" && translationPlaceholders(dict[k]) !== translationPlaceholders(other[k]))
+        add(shown(file), ptr(k), 'placeholders differ between en and ru for "' + k + '"');
+    }
+  }
+
+  const readCore = (p: string): J => {
+    try { return JSON.parse(readFileSync(join(coreRoot, "packages/specs", p), "utf8")); }
+    catch { return null; }
+  };
+  for (const loc of ["en", "ru"] as const) {
+    const core = readCore("i18n/" + loc + ".json") ?? {};
+    const own = mod[loc] ?? {};
+    for (const k of Object.keys(own)) if (has(core, k))
+      add(shown(join(repo, manifest.i18n[loc])), ptr(k), 'translation key "' + k + '" is already defined by core');
+    if (loc === "en") mod.mergedEn = Object.assign(Object.create(null), core, own);
+    else mod.mergedRu = Object.assign(Object.create(null), core, own);
+  }
+
+  if (manifest.icons) {
+    const a = resolveAsset(manifest.icons, "/icons", null);
+    if (a) {
+      const f = resolve(coreRoot, "packages/specs/schema/module-icons.schema.json");
+      const r = schemas.validate(schemas.load(f), a.data, f);
+      for (const e of r.errors) add(shown(a.file), e.path, e.message);
+      if (!r.errors.length) {
+        const coreIcons = readCore("icons.json")?.icons ?? {};
+        for (const [icon, def] of Object.entries<J>(a.data.icons)) {
+          if (has(coreIcons, icon)) add(shown(a.file), "/icons" + ptr(icon), 'icon "' + icon + '" is already defined by core');
+          const p = def.file ? safeFile(moduleDir, def.file) : safeFile(join(coreRoot, "packages/icons"), def.source);
+          if (!p) add(shown(a.file), "/icons" + ptr(icon), "icon file " + (def.file ?? def.source) + " does not exist");
+          else mod.icons.add(icon);
+        }
+      }
+    }
+  }
+
+  const ids = new Set<string>();
+  const listed: string[] = manifest.screens ?? [];
+  listed.forEach((p, i) => {
+    const a = resolveAsset(p, "/screens/" + i, null);
+    if (!a) return;
+    const f = resolve(coreRoot, "packages/specs/schema/screen.schema.json");
+    const r = schemas.validate(schemas.load(f), a.data, f);
+    for (const e of r.errors) add(shown(a.file), e.path, e.message);
+    if (r.errors.length) return;
+    if (ids.has(a.data.id)) add(shown(a.file), "/id", 'duplicate id "' + a.data.id + '"');
+    ids.add(a.data.id);
+    moduleDisplay.set(moduleKey(index, p), shown(a.file));
+    mod.documents.push([moduleKey(index, p), a.data, r.uses]);
+  });
+
+  // Catch screens that exist in the module but were omitted from its manifest.
+  for (const f of walkFiles(moduleDir)) {
+    if (!f.endsWith(".json") || f === "manifest.json") continue;
+    const repoPath = prefix + f;
+    if (listed.includes(repoPath)) continue;
+    let d: J;
+    try { d = JSON.parse(readFileSync(join(moduleDir, f), "utf8")); } catch { continue; }
+    if (isObj(d) && d.kind === "screen")
+      add(shown(join(moduleDir, f)), "", "screen is not listed in the module manifest");
+  }
+  return mod;
+}
+
+const moduleDisplay = new Map<string, string>();
+const moduleKey = (index: number, p: string) => "@module-" + index + "/" + p;
+const translationPlaceholders = (s: string) => [...new Set([...s.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]))].sort().join(",");
+
+export function validateSpecs(root: string, moduleDirs: string[] = []): { errors: Issue[]; files: number } {
   const dir = join(root, "packages/specs");
   const errors: Issue[] = [];
-  const add = (file: string, path: string, message: string) => errors.push({ file: "packages/specs/" + file, path, message });
+  const add = (file: string, path: string, message: string) =>
+    errors.push({ file: moduleDisplay.get(file) ?? "packages/specs/" + file, path, message });
   const schemas = new Schemas(dir);
   const rootSchema = schemas.load("spec.schema.json");
   const mapping: [RegExp, string][] = Object.entries(rootSchema["x-files"] as Record<string, string>)
@@ -331,6 +479,28 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
     const r = schemas.validate(schemas.load(m[1]), data, m[1]);
     for (const e of r.errors) add(f, e.path, e.message);
     if (!r.errors.length) { docs.set(f, data); uses.set(f, r.uses); }
+  }
+
+
+  // Module directories may live in another repository. Each module is validated against core plus its own assets.
+  const moduleOf = new Map<string, ModuleAssets>();
+  const modules: ModuleAssets[] = [];
+  const checkedManifest = resolve(dir, "schema/module-manifest.schema.json");
+  for (const [index, moduleDir] of moduleDirs.entries()) {
+    const mod = loadModule(root, resolve(moduleDir), index, (rel: string, path: string, message: string) => {
+      errors.push({ file: rel, path, message });
+    }, schemas, checkedManifest);
+    if (!mod) continue;
+    modules.push(mod);
+  }
+
+  for (const mod of modules) {
+    for (const [f, d, u] of mod.documents) {
+      docs.set(f, d);
+      uses.set(f, u);
+      moduleOf.set(f, mod);
+      count++;
+    }
   }
 
   const skinData = readSkins(root);
@@ -491,9 +661,11 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
     visit(d.parts, "/parts");
     visit(d.variants, "/variants");
     visit(d.sizes, "/sizes");
+    for (const [flag, def] of Object.entries<J>(d.flags ?? {})) visit(def.parts, "/flags" + ptr(flag) + "/parts");
   }
 
   for (const [f, d] of docs) {
+    const mod = moduleOf.get(f);
     for (const u of uses.get(f) ?? []) {
       if (u.kind === "touch") {
         for (const leaf of leaves(u.value).values) if (typeof leaf === "number" && leaf < 48)
@@ -503,7 +675,7 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
           const p = join(root, "packages/icons", folder, u.name + ".svg");
           return existsSync(p) && statSync(p).isFile();
         });
-        if (iconsFile && !iconNames.has(u.name) && !fileIcon)
+        if (iconsFile && !iconNames.has(u.name) && !mod?.icons.has(u.name) && !fileIcon)
           add(f, u.path, 'unknown icon "' + u.name + '"; declare it in packages/specs/icons.json');
       } else if (u.kind === "type") {
         const t = tokens.get(u.name);
@@ -545,11 +717,45 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
     if (d.kind === "screen" && d.layout && !groups.layouts.has(d.layout))
       add(f, "/layout", 'unknown layout "' + d.layout + '"');
 
+    const designFor = (v: J): J => v.design ? designs.get(v.design) : designByName.get(v.use);
+    const checkInteraction = (v: J, design: J, path: string) => {
+      if (isObj(v.focus)) {
+        const componentName = isDesignComponent(f) ? d.name : (v.design ? design?.name : v.use);
+        const role = v.aria?.role ?? design?.aria?.role;
+        const primitives = [componentName, design?.primitive].map((x) => String(x ?? "").toLowerCase());
+        if (!primitives.some((x) => x === "dialog" || x === "sheet") && role !== "dialog" && role !== "alertdialog")
+          add(f, path + "/focus", "focus is only allowed on a dialog or sheet");
+        for (const [field, target] of [["initial", v.focus.initial], ["restoreTo", v.focus.restoreTo]] as const) {
+          if (isObj(target) && design && !has(design.parts, target.part))
+            add(f, path + "/focus/" + field + "/part", 'unknown part "' + target.part + '"');
+        }
+      }
+      if (v.currencyField !== undefined && v.format !== "money")
+        add(f, path + "/currencyField", 'currencyField requires format "money"');
+    };
+    if (isDesignComponent(f)) for (const [flag, def] of Object.entries<J>(d.flags ?? {})) {
+      for (const group of ["show", "hide", "parts"]) {
+        const entries: [string, string][] = group === "parts"
+          ? Object.keys(def.parts ?? {}).map((n) => [n, n])
+          : (def[group] ?? []).map((n: string, i: number) => [n, String(i)]);
+        for (const [part, key] of entries) if (!has(d.parts, part))
+          add(f, "/flags" + ptr(flag) + ptr(group) + ptr(key), 'unknown part "' + part + '"');
+      }
+    }
+    const scanParams = (v: J, path: string) => {
+      // Parameter objects are arbitrary data; only their translations refer to shared catalogs.
+      if (Array.isArray(v)) { v.forEach((x, i) => scanParams(x, path + ptr(i))); return; }
+      if (!isObj(v)) return;
+      if (typeof v.t === "string") for (const [loc, dict] of [["en", en && mod ? mod.mergedEn : en], ["ru", ru && mod ? mod.mergedRu : ru]] as const)
+        if (dict && !has(dict, v.t)) add(f, path, 'unknown translation key "' + v.t + '" (' + loc + ")");
+      for (const [k, x] of Object.entries(v)) scanParams(x, path + ptr(k));
+    };
     const scan = (v: J, path: string) => {
       if (isObj(v)) {
         const designDoc = isDesignComponent(f);
         const key = path.split("/").filter(Boolean);
-        const designLocation = designDoc && (key.length === 0
+        const designLocation = designDoc && ((key.length === 3 && key[0] === "flags" && key[2] === "parts")
+          || key.length === 0
           || (key.length === 2 && key[0] === "parts")
           || (key.length === 3 && (key[0] === "variants" || key[0] === "sizes")));
         const viewLocation = !designDoc && typeof v.use === "string" && (d.kind === "screen" || d.kind === "component" || d.kind === "layout");
@@ -567,12 +773,19 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
             for (const x of Object.values<J>(d.parts ?? {})) collect(x);
             for (const group of ["variants", "sizes"]) for (const variant of Object.values<J>(d[group] ?? {}))
               for (const x of Object.values<J>(variant)) collect(x);
+            for (const def of Object.values<J>(d.flags ?? {})) for (const x of Object.values<J>(def.parts ?? {})) collect(x);
           }
           const checkAction = (name: string, p: string) => {
             if (d.kind === "screen" && !has(d.actions, name)) add(f, p, 'unknown action "' + name + '"');
             else if (d.kind === "component" && !(d.events ?? []).includes(name)) add(f, p, 'unknown action "' + name + '"');
             else if (designDoc && !declaredDesignActions.has(name)) add(f, p, 'unknown action "' + name + '"; declare it in bind.actions');
           };
+          checkInteraction(v, design, path);
+          if (viewLocation && isObj(v.flags)) {
+            const declared = (design ?? components.get(v.use))?.flags ?? {};
+            for (const flag of Object.keys(v.flags)) if (!has(declared, flag))
+              add(f, path + "/flags" + ptr(flag), 'unknown flag "' + flag + '" for ' + (design?.name ?? v.use));
+          }
           if (isObj(v.keyboard)) for (const [k, entry] of Object.entries<J>(v.keyboard)) {
             const list = Array.isArray(entry) ? entry : [entry];
             list.forEach((a: J, i: number) => {
@@ -612,7 +825,7 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
         else if (leaves(v).cycle) add(f, path, 'cyclic token reference "' + v.$token + '"');
       }
       if (typeof v.t === "string") {
-        for (const [loc, dict] of [["en", en], ["ru", ru]] as const)
+        for (const [loc, dict] of [["en", en && mod ? mod.mergedEn : en], ["ru", ru && mod ? mod.mergedRu : ru]] as const)
           if (dict && !has(dict, v.t)) add(f, path, 'unknown translation key "' + v.t + '" (' + loc + ")");
       }
       if (typeof v.use === "string") {
@@ -637,7 +850,15 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
       }
       if (typeof v.slot === "string" && (d.kind === "layout" || d.kind === "component"))
         if (!(d.slots ?? []).includes(v.slot)) add(f, path + "/slot", 'undeclared slot "' + v.slot + '"');
-      for (const [k, x] of Object.entries(v)) scan(x, path + ptr(k));
+      for (const [k, x] of Object.entries(v)) {
+        if (k === "params" && isObj(x)) scanParams(x, path + ptr(k));
+        else if (k === "optimistic" && isObj(x)) {
+          for (const [ok, ox] of Object.entries<J>(x)) {
+            if (ok === "value") scanParams(ox, path + ptr(k) + ptr(ok));
+            else scan(ox, path + ptr(k) + ptr(ok));
+          }
+        } else scan(x, path + ptr(k));
+      }
     };
     scan(d, "");
   }
@@ -674,10 +895,20 @@ export function validateSpecs(root: string): { errors: Issue[]; files: number } 
 }
 
 if (import.meta.main) {
-  const i = process.argv.indexOf("--root");
-  const root = i >= 0 && process.argv[i + 1] ? resolve(process.argv[i + 1]) : resolve(import.meta.dir, "..", "..", "..");
   try {
-    const { errors, files } = validateSpecs(root);
+    let root = resolve(import.meta.dir, "..", "..", "..");
+    const moduleDirs: string[] = [];
+    const args = process.argv.slice(2);
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (a === "--root" || a === "--module") {
+        const value = args[++i];
+        if (!value || value.startsWith("--")) throw new Error(a + " requires a directory");
+        if (a === "--root") root = resolve(value);
+        else moduleDirs.push(resolve(value));
+      } else throw new Error("unknown argument " + a);
+    }
+    const { errors, files } = validateSpecs(root, moduleDirs);
     if (errors.length) {
       for (const e of errors) console.error(e.file + (e.path ? "#" + e.path : "") + ": " + e.message);
       console.error("FAIL: " + errors.length + " spec error(s).");

@@ -362,6 +362,12 @@
     "lucide": "Download",
     "path": "solid/download.svg"
   },
+  "drag-handle": {
+    "iconoir": "drag",
+    "variant": "solid",
+    "lucide": "GripVertical",
+    "path": "solid/drag-handle.svg"
+  },
   "dumbbell": {
     "iconoir": "gym",
     "variant": "regular",

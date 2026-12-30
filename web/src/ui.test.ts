@@ -54,9 +54,9 @@ describe("i18n", () => {
 });
 
 describe("Icon", () => {
-  it("resolves all 147 semantic icons from mapping.json", () => {
-    expect(iconNames.length).toBe(147);
-    for (const name of ["dashboard", "database", "search", "edit", "delete", "add", "sun", "moon", "monitor", "shield", "palette", "sparkles"]) {
+  it("resolves all 148 semantic icons from mapping.json", () => {
+    expect(iconNames.length).toBe(148);
+    for (const name of ["dashboard", "database", "search", "edit", "delete", "add", "sun", "moon", "monitor", "shield", "palette", "sparkles", "drag-handle"]) {
       const svg = resolveIcon(name);
       expect(svg).toContain("<svg ");
       expect(svg).toContain('aria-hidden="true"');
