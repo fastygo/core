@@ -426,7 +426,7 @@ func (p *Panel) AddSetting(def SettingDef) {
 func (p *Panel) settingDefs() []SettingDef {
 	defs := []SettingDef{
 		{Key: "site_name", Label: "Site name", Type: "text", Default: p.cfg.Brand},
-		{Key: "default_locale", Label: "Default language", Type: "select", Default: "en", Options: []string{"en", "ru", "ar"}},
+		{Key: "default_locale", Label: "Default language", Type: "select", Default: "en", Options: []string{"en", "ru"}},
 		{Key: "default_timezone", Label: "Default timezone", Type: "text", Default: "UTC"},
 		{Key: "items_per_page", Label: "Default page size", Type: "select", Default: "25", Options: []string{"10", "25", "50", "100"}},
 		{Key: "maintenance_mode", Label: "Maintenance mode", Type: "boolean", Default: "false"},

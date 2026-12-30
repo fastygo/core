@@ -110,15 +110,12 @@ func manifestExtensions(m map[string]any) []error {
 			errs = append(errs, fmt.Errorf("i18n must be an object with en and ru paths"))
 		} else {
 			for _, k := range sortedKeys(o) {
-				if k != "en" && k != "ru" && k != "ar" {
+				if k != "en" && k != "ru" {
 					errs = append(errs, fmt.Errorf("i18n: unknown locale %q", k))
 				}
 			}
 			check("i18n.en", o["en"])
 			check("i18n.ru", o["ru"])
-			if ar, ok := o["ar"]; ok {
-				check("i18n.ar", ar)
-			}
 		}
 	}
 	if v, ok := m["icons"]; ok {
@@ -164,17 +161,12 @@ func validateModule(doc []byte, root string) []error {
 	}
 
 	locales := []string{"en", "ru"}
-	if m.I18n["ar"] != "" {
-		locales = append(locales, "ar")
-	}
-	dict := map[string]map[string]string{"en": {}, "ru": {}, "ar": {}}
+	dict := map[string]map[string]string{"en": {}, "ru": {}}
 	own := map[string]map[string]string{}
 	for _, loc := range locales {
 		core := b.EN
 		if loc == "ru" {
 			core = b.RU
-		} else if loc == "ar" {
-			core = map[string]string{}
 		}
 		for k, v := range core {
 			dict[loc][k] = v

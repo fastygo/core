@@ -60,5 +60,5 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Custom row and header actions | admin/docs/actions.md | done (Panel.AddAction supports RBAC-checked row and header actions with optional input modal forms and confirmation) | Phase 4 |
 | Markdown fields and columns | admin/field/, admin/column/ | done (Markdown control with write/preview tabs and toolbar, safe HTML-escaped renderer in list and detail) | Phase 4 |
 | Media galleries and private files | admin/docs/media.md | done (tenant-validated multi-upload gallery field and column with thumbnail grid and lightbox dialog) | Phase 4 |
-| Translated content, RTL and additional languages | admin/docs/languages.md, admin/docs/tags-and-translations.md | done (en, ru, and ar locales with automatic dir="rtl" layout support and translatable record fields) | Phase 4 |
+| Translated content, RTL and additional languages | admin/docs/languages.md, admin/docs/tags-and-translations.md | done (en and ru locales with automatic dir="rtl" layout support and translatable record fields) | Phase 4 |
 | Application settings | admin/settings.go | done (tenant-scoped app_settings table, Panel.AddSetting, admin GET/PATCH /api/settings, and /settings UI screen) | Phase 4 |

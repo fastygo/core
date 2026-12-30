@@ -7,7 +7,7 @@
 
   let displayName = $state("");
   let email = $state("");
-  let locale = $state<"en" | "ru" | "ar">("en");
+  let locale = $state<"en" | "ru">("en");
   let timezone = $state("UTC");
   let role = $state("");
   let provider = $state("");
@@ -33,7 +33,7 @@
           const out = await api("/profile");
           displayName = out.profile?.displayName ?? "";
           email = out.profile?.email ?? "";
-          locale = out.profile?.locale === "ru" ? "ru" : out.profile?.locale === "ar" ? "ar" : "en";
+          locale = out.profile?.locale === "ru" ? "ru" : "en";
           timezone = out.profile?.timezone ?? "UTC";
           role = out.role ?? "";
           provider = out.provider ?? "";
@@ -136,7 +136,6 @@
           <select id="prof-locale" bind:value={locale}>
             <option value="en">English</option>
             <option value="ru">Русский</option>
-            <option value="ar">العربية (RTL)</option>
           </select>
         </div>
         <div class="field">

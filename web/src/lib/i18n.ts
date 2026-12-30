@@ -1,6 +1,6 @@
 // Minimal i18n: English and Russian dictionaries, locale kept in localStorage.
-export type Locale = "en" | "ru" | "ar";
-export function isRTL(l: string): boolean { return l === "ar" || l === "he" || l === "fa" || l === "ur"; }
+export type Locale = "en" | "ru";
+export function isRTL(l: string): boolean { return l === "he" || l === "fa" || l === "ur"; }
 
 const en: Record<string, string> = {
   dashboard: "Dashboard", resources: "Resources", plugins: "Plugins", roles: "Roles", appearance: "Appearance",
@@ -58,41 +58,14 @@ const ru: Record<string, string> = {
 
 
 
-const ar: Partial<typeof en> = {
-  dashboard: "لوحة التحكم", resources: "الموارد", plugins: "الإضافات", roles: "الأدوار", appearance: "المظهر",
-  signIn: "تسجيل الدخول", signOut: "تسجيل الخروج", username: "اسم المستخدم", password: "كلمة المرور",
-  devHint: "وضع التطوير: سجّل الدخول باسم admin / admin@123.", prodHint: "تسجيل الدخول في وضع الإنتاج غير متاح حتى يتم ربط Authfly. يتوفر فقط تسجيل الدخول الخاص بالتطوير.",
-  search: "بحث", searchAll: "بحث… (Ctrl+K)", filters: "عوامل التصفية", clear: "مسح", columns: "الأعمدة", export: "تصدير",
-  new: "جديد", create: "إنشاء", save: "حفظ", cancel: "إلغاء", edit: "تعديل", delete: "حذف", restore: "استعادة",
-  deleteForever: "حذف نهائي", trash: "سلة المهملات", back: "رجوع", actions: "الإجراءات", selected: "محدد",
-  all: "الكل", empty: "لا توجد بيانات", emptyTrash: "سلة المهملات فارغة", loading: "جارٍ التحميل…",
-  page: "صفحة", of: "من", perPage: "لكل صفحة", first: "الأولى", previous: "السابق", next: "التالي", total: "الإجمالي",
-  confirmDelete: "هل تريد نقل السجلات المحددة إلى سلة المهملات؟", confirmForce: "هل تريد الحذف نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.",
-  saved: "تم الحفظ", deleted: "تم الحذف", restored: "تمت الاستعادة", conflict: "تم تغيير هذا السجل بواسطة مستخدم آخر.",
-  required: "مطلوب", details: "التفاصيل", related: "مرتبط", createdAt: "تاريخ الإنشاء", updatedAt: "تاريخ التحديث", deletedAt: "تاريخ الحذف",
-  theme: "السمة", light: "فاتح", dark: "داكن", system: "النظام", skin: "النمط", density: "الكثافة", comfortable: "مريح", compact: "مضغوط", language: "اللغة",
-  menu: "القائمة", close: "إغلاق", records: "سجلات", recentActivity: "النشاط الأخير", noActivity: "لا يوجد نشاط بعد", byDay: "السجلات المنشأة يوميًا",
-  yes: "نعم", no: "لا", none: "—", apply: "تطبيق", from: "من", to: "إلى", retry: "إعادة المحاولة", history: "السجل", historyEmpty: "لا توجد تغييرات بعد", historyField: "الحقل", historyBefore: "قبل", historyAfter: "بعد", historyWho: "بواسطة", historyWhen: "الوقت", historyRedacted: "بيانات شخصية مخفية", historyError: "تعذر تحميل السجل.", changed: "تم التغيير", historyAction_created: "تم الإنشاء", historyAction_updated: "تم التحديث", historyAction_deleted: "تم الحذف", historyAction_restored: "تمت الاستعادة", historyAction_deleted_forever: "تم الحذف نهائيًا", step: "خطوة", addItem: "إضافة عنصر", remove: "إزالة", write: "كتابة", preview: "معاينة", addImages: "إضافة صور", items: "عناصر", download: "تنزيل", restoreConfirm: "هل تريد استعادة هذه النسخة الاحتياطية؟ ستتم إزالة السجلات التي أُنشئت بعدها.", apiKeys: "مفاتيح MCP API", keyName: "اسم المفتاح", keyEnding: "النهاية", keyPrefix: "المفتاح", scopes: "الصلاحيات", expires: "ينتهي", expiresInDays: "الأيام", createKey: "إنشاء مفتاح", revoke: "إبطال", revoked: "مُبطَل", keyCreatedOnce: "انسخ هذا المفتاح الآن. لن يظهر مرة أخرى.", copyKey: "نسخ", copiedKey: "تم النسخ", newDashboard: "لوحة جديدة", dashboardTitle: "العنوان", sharedDashboard: "مشاركة مع مساحة العمل", widgets: "الأدوات", deleteConfirm: "هل تريد حذف لوحة المعلومات هذه؟", settings: "الإعدادات", runAction: "تنفيذ",
-  impersonating: "أنت مسجّل الدخول باسم", leaveImpersonation: "العودة إلى حسابي", signInAs: "تسجيل الدخول باسم",
-  users: "المستخدمون", role: "الدور", addRole: "إضافة دور", noAccess: "ليس لديك إذن لعرض هذه الصفحة.",
-  shortcuts: "اختصارات لوحة المفاتيح", unsaved: "لديك تغييرات غير محفوظة. هل تريد مغادرة هذه الصفحة؟",
-  exportExcel: "تصدير Excel", importCsv: "استيراد CSV", savedViews: "طرق العرض المحفوظة", saveView: "حفظ طريقة العرض", viewName: "اسم طريقة العرض",
-  media: "الوسائط", uploadFile: "رفع ملف", copyLink: "نسخ الرابط", copied: "تم النسخ",
-  profile: "الملف الشخصي", displayName: "الاسم", email: "البريد الإلكتروني", timezone: "المنطقة الزمنية", invalidTimezone: "أدخل منطقة زمنية صالحة بتنسيق IANA، مثل Europe/Moscow.",
-  twoFactorStub: "تسجيل الدخول بخطوتين غير مفعّل بعد وسيتم تمكينه مع Authfly OIDC.",
-  notifications: "الإشعارات", unread: "غير مقروءة", moreThan99Unread: "أكثر من 99 غير مقروءة", markAllRead: "تعليم الكل كمقروء", noNotifications: "لا توجد إشعارات",
-  workspace: "مساحة العمل", workspaceSwitchFailed: "تعذر تبديل مساحة العمل.",
-  moveUp: "نقل لأعلى", moveDown: "نقل لأسفل", restoring: "جارٍ الاستعادة…",
-};
-const dicts: Record<Locale, Record<string, string>> = { en, ru, ar: { ...en, ...ar } as Record<string, string> };
+const dicts: Record<Locale, Record<string, string>> = { en, ru };
 export function detectLocale(): Locale {
   try {
     const saved = localStorage.getItem("adminity.locale");
-    if (saved === "ru" || saved === "en" || saved === "ar") return saved;
+    if (saved === "ru" || saved === "en") return saved;
   } catch {}
   const nav = navigator.language?.toLowerCase() ?? "";
   if (nav.startsWith("ru")) return "ru";
-  if (nav.startsWith("ar")) return "ar";
   return "en";
 }
 
@@ -111,16 +84,8 @@ const ruValues: Record<string, string> = {
   new: "Новая", open: "Открыта", default: "По умолчанию", won: "Выиграна", lost: "Проиграна", qualified: "Квалифицирована", proposal: "Предложение",
   done: "Выполнено", pending: "Ожидает", active: "Активна", closed: "Закрыта",
 };
-// Arabic labels for the same generated schema field labels.
-const arFields: Record<string, string> = {
-  Name: "الاسم", Title: "العنوان", Email: "البريد الإلكتروني", Phone: "الهاتف", Company: "الشركة", Status: "الحالة", Stage: "المرحلة", Pipeline: "مسار العمل",
-  Amount: "المبلغ", Currency: "العملة", Subject: "الموضوع", Message: "الرسالة", Body: "النص", Kind: "النوع", Due: "الاستحقاق", "Due at": "موعد الاستحقاق", "Contact id": "جهة الاتصال", "Deal id": "الصفقة",
-  "Contact name": "اسم جهة الاتصال", "Last activity at": "آخر نشاط", "Source dataset id": "مجموعة البيانات المصدر", "Promoted deal id": "الصفقة المُنشأة",
-  "Created at": "تاريخ الإنشاء", "Updated at": "تاريخ التحديث", "Deleted at": "تاريخ الحذف", Owner: "المالك", Notes: "ملاحظات", Description: "الوصف", Done: "مكتمل", "Occurred at": "وقت الحدوث",
-};
 export function localizeLabel(locale: Locale, label: string): string {
   if (locale === "ru") return ruFields[label] ?? label;
-  if (locale === "ar") return arFields[label] ?? label;
   return label;
 }
 export function localizeValue(locale: Locale, value: string): string {

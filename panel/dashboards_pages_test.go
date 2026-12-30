@@ -174,12 +174,12 @@ func TestApplicationSettings(t *testing.T) {
 	}
 
 	// Valid update persists.
-	rec, out = c.do("PATCH", "/admin/api/settings", map[string]any{"values": map[string]string{"site_name": "Acme Ops", "default_locale": "ar", "support_email": "ops@acme.test"}})
+	rec, out = c.do("PATCH", "/admin/api/settings", map[string]any{"values": map[string]string{"site_name": "Acme Ops", "default_locale": "ru", "support_email": "ops@acme.test"}})
 	if rec.Code != 200 {
 		t.Fatalf("patch settings: %d %s", rec.Code, rec.Body)
 	}
 	vals = out["values"].(map[string]any)
-	if vals["site_name"] != "Acme Ops" || vals["default_locale"] != "ar" {
+	if vals["site_name"] != "Acme Ops" || vals["default_locale"] != "ru" {
 		t.Fatalf("unexpected saved settings: %v", vals)
 	}
 

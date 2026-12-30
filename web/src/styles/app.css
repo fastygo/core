@@ -480,8 +480,6 @@ dialog.modal .modal-title { margin: 0; font-size: 20px; line-height: 28px; font-
 /* LTR isolates for phones, emails, codes and IDs inside RTL pages. */
 .ltr, bdi[dir="ltr"] { direction: ltr; unicode-bidi: isolate; }
 
-/* Arabic locale: IBM Plex Sans Arabic for Arabic glyphs; the font itself is loaded only for ar. */
-:root[lang="ar"] { --font-sans: 'IBM Plex Sans Arabic', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif; }
 
 /* Logical properties for RTL. */
 .nav .count { margin-left: 0; margin-inline-start: auto; }

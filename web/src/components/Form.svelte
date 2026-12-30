@@ -40,7 +40,7 @@
   let editLocale = $state<Record<string, string>>({});
   let lightbox = $state<string | null>(null);
   let lightboxField = $state("");
-  const locales = ["en", "ru", "ar"];
+  const locales = ["en", "ru"];
 
   function initial(f: Field, v: any) {
     if (f.translatable) {

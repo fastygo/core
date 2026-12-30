@@ -676,6 +676,7 @@ export function compileManifestScreens(manifestPath: string, outDir: string, che
   const manifest = JSON.parse(readFileSync(absManifest, "utf8"));
   const i18n: Record<string, Record<string, string>> = {};
   for (const [locale, rel] of Object.entries<string>(manifest.i18n ?? {})) {
+    if (locale !== "en" && locale !== "ru") throw new Error("Unsupported manifest locale: " + locale);
     const p = resolve(repoRoot, rel);
     if (existsSync(p)) i18n[locale] = JSON.parse(readFileSync(p, "utf8"));
   }

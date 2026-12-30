@@ -364,7 +364,7 @@ function loadModule(
     return { file: full, data };
   };
 
-  const modLocales = manifest.i18n ? Object.keys(manifest.i18n).filter((l) => ["en", "ru", "ar"].includes(l)) : ["en", "ru"];
+  const modLocales = manifest.i18n ? Object.keys(manifest.i18n).filter((l) => ["en", "ru"].includes(l)) : ["en", "ru"];
   if (manifest.i18n) {
     for (const loc of modLocales) {
       const a = resolveAsset(manifest.i18n[loc], "/i18n/" + loc, null);

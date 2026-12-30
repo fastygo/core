@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
@@ -204,35 +204,35 @@ describe("tools/compose svelte-emitter", () => {
     expect(out.code).toContain('{#if (getPath(ctx(), "stageNew.total") === 0) && !(Boolean(getPath(ctx(), "stageNew.loading")))}');
   });
 
-  test("P2: compileManifestScreens includes every locale declared in manifest.i18n (including ar)", () => {
-    const tmp = mkdtempSync(join(tmpdir(), "compose-ar-"));
+  test("P2: compileManifestScreens includes en and ru and rejects unsupported locales", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "compose-locales-"));
     try {
       const modDir = join(tmp, "design/modules/demo");
       mkdirSync(join(modDir, "i18n"), { recursive: true });
       writeFileSync(join(modDir, "i18n/en.json"), JSON.stringify({ "demo.title": "Demo" }));
       writeFileSync(join(modDir, "i18n/ru.json"), JSON.stringify({ "demo.title": "Демо" }));
-      writeFileSync(join(modDir, "i18n/ar.json"), JSON.stringify({ "demo.title": "تجريبي" }));
       writeFileSync(
         join(modDir, "screen.json"),
         JSON.stringify({ id: "demo-home", route: "/d/demo", view: { use: "Text", text: { t: "demo.title" } } }),
       );
-      writeFileSync(
-        join(modDir, "manifest.json"),
-        JSON.stringify({
-          name: "demo",
-          screens: ["design/modules/demo/screen.json"],
-          i18n: {
-            en: "design/modules/demo/i18n/en.json",
-            ru: "design/modules/demo/i18n/ru.json",
-            ar: "design/modules/demo/i18n/ar.json",
-          },
-        }),
-      );
+      const manifest = {
+        name: "demo",
+        screens: ["design/modules/demo/screen.json"],
+        i18n: {
+          en: "design/modules/demo/i18n/en.json",
+          ru: "design/modules/demo/i18n/ru.json",
+        } as Record<string, string>,
+      };
+      const mp = join(modDir, "manifest.json");
+      writeFileSync(mp, JSON.stringify(manifest));
       const outDir = join(tmp, "out");
-      compileManifestScreens(join(modDir, "manifest.json"), outDir);
-      const generated = Bun.file(join(outDir, "DemoHomeScreen.svelte")).text();
-      expect(generated).resolves.toContain('"ar"');
-      expect(generated).resolves.toContain("تجريبي");
+      compileManifestScreens(mp, outDir);
+      const generated = readFileSync(join(outDir, "DemoHomeScreen.svelte"), "utf8");
+      expect(generated).toContain('"en"');
+      expect(generated).toContain('"ru"');
+      expect(generated).toContain("Демо");
+      writeFileSync(mp, JSON.stringify({ ...manifest, i18n: { ...manifest.i18n, de: "design/modules/demo/i18n/en.json" } }));
+      expect(() => compileManifestScreens(mp, outDir)).toThrow("Unsupported manifest locale");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

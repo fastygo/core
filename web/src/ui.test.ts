@@ -125,7 +125,7 @@ describe("markdown and translatable helpers", async () => {
   });
   it("picks active locale with fallback", () => {
     expect(localizedValue({ en: "Hello", ru: "Привет" }, "ru")).toBe("Привет");
-    expect(localizedValue({ en: "Hello" }, "ar")).toBe("Hello");
+    expect(localizedValue({ en: "Hello" }, "ru")).toBe("Hello");
     expect(localizedValue("Plain", "ru")).toBe("Plain");
   });
 });

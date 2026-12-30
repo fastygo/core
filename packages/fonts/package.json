@@ -11,12 +11,10 @@
   "files": [
     "ibm-plex-sans.css",
     "files",
-    "LICENSE-OFL.txt",
-    "LICENSE-OFL-arabic.txt"
+    "LICENSE-OFL.txt"
   ],
   "exports": {
     "./ibm-plex-sans.css": "./ibm-plex-sans.css",
-    "./files/*": "./files/*",
-    "./ibm-plex-sans-arabic.css": "./ibm-plex-sans-arabic.css"
+    "./files/*": "./files/*"
   }
 }

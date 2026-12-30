@@ -75,17 +75,21 @@ describe("Phase 5 spec-driven components & P3 fixes", () => {
     expect(closeBtn?.classList.contains("sm")).toBe(false);
   });
 
-  it("formatMoney isolates mixed-script currency tokens in ar and keeps en/ru consistent", () => {
+  it("formatMoney formats currency for en and ru", () => {
     expect(formatMoney(43200, "USD", "en-US")).toBe("$43,200.00");
-    const arUsd = formatMoney(43200, "USD", "ar");
-    expect(arUsd).toContain("43,200.00");
-    expect(arUsd).not.toContain("$US");
-    expect(arUsd).toContain("\u2066US$\u2069");
+    for (const currency of ["USD", "EUR", "RUB"]) {
+      for (const locale of ["en", "ru"]) {
+        expect(formatMoney(43200, currency, locale)).toBe(
+          new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(43200),
+        );
+      }
+    }
+    expect(formatMoney(43200, "RUB", "ru")).toContain("₽");
   });
 
-  it("localizeLabel translates Done and Occurred at in ar and ru", () => {
-    expect(localizeLabel("ar", "Done")).toBe("مكتمل");
-    expect(localizeLabel("ar", "Occurred at")).toBe("وقت الحدوث");
+  it("localizeLabel translates Done and Occurred at in ru", () => {
+    expect(localizeLabel("en", "Done")).toBe("Done");
+    expect(localizeLabel("en", "Occurred at")).toBe("Occurred at");
     expect(localizeLabel("ru", "Done")).toBe("Выполнено");
     expect(localizeLabel("ru", "Occurred at")).toBe("Дата события");
   });
