@@ -93,14 +93,63 @@ export async function download(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+export type FieldCondition = { field: string; equals?: unknown; notEquals?: unknown };
+export type RepeaterField = { name: string; label: string; type?: string; options?: string[] };
+export type FormSection = { id: string; title: string; description?: string; fields?: string[] };
 export type Field = {
   name: string; label: string; type: string; control: string; column: string;
   required: boolean; pii: boolean; options?: string[]; target?: string; sortable: boolean; readonly?: boolean; filterable?: boolean; filterOrder?: number; filterChoices?: string[]; format?: "date" | "datetime" | "money"; currencyField?: string;
+  section?: string; step?: number; visibleWhen?: FieldCondition; repeaterFields?: RepeaterField[]; translatable?: boolean;
 };
 export type Resource = {
   dataset: string; collection: string; label: string; singular: string; icon: string;
   titleField: string; tabField?: string; fields: Field[]; readonly?: boolean;
+  formLayout?: "sections" | "tabs" | "wizard"; formSections?: FormSection[];
 };
+
+export function localizedValue(v: unknown, locale: string): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "object" && !Array.isArray(v)) {
+    const m = v as Record<string, unknown>;
+    const pick = m[locale] ?? m.en ?? Object.values(m).find((x) => typeof x === "string" && x);
+    return pick === undefined || pick === null ? "" : String(pick);
+  }
+  return String(v);
+}
+
+// Safe pure-TS Markdown renderer: escapes all HTML first, allows only basic formatting and safe links.
+export function renderMarkdown(md: string): string {
+  if (!md || !md.trim()) return "";
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const inline = (s: string) => {
+    let out = esc(s);
+    out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+    out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+      const u = String(url).trim();
+      if (/^(https?:\/\/|\/)/i.test(u)) return `<a href="${u}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      return label;
+    });
+    return out;
+  };
+  const parts: string[] = [];
+  let inList = false;
+  const closeList = () => { if (inList) { parts.push("</ul>"); inList = false; } };
+  for (const raw of md.replace(/\r\n/g, "\n").split("\n")) {
+    const line = raw.trim();
+    if (!line) { closeList(); continue; }
+    if (line.startsWith("### ")) { closeList(); parts.push("<h3>" + inline(line.slice(4)) + "</h3>"); }
+    else if (line.startsWith("## ")) { closeList(); parts.push("<h2>" + inline(line.slice(3)) + "</h2>"); }
+    else if (line.startsWith("# ")) { closeList(); parts.push("<h1>" + inline(line.slice(2)) + "</h1>"); }
+    else if (line.startsWith("- ") || line.startsWith("* ")) {
+      if (!inList) { parts.push("<ul>"); inList = true; }
+      parts.push("<li>" + inline(line.slice(2)) + "</li>");
+    } else { closeList(); parts.push("<p>" + inline(line) + "</p>"); }
+  }
+  closeList();
+  return parts.join("");
+}
 export type Row = {
   id: string; version: number; data: Record<string, any>; createdAt: string; updatedAt: string;
   deletedAt?: string; deletedBy?: string;

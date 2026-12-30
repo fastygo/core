@@ -2,7 +2,7 @@
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
-  import { api, ApiError, type Resource, type Row } from "../lib/api";
+  import { api, base, renderMarkdown, localizedValue, ApiError, type Resource, type Row } from "../lib/api";
   import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
 
@@ -25,6 +25,7 @@
       .catch(() => { history = []; historyState = "error"; });
   });
   let editing = $state<string | null>(null);
+  let lightbox = $state<string | null>(null);
   let draft = $state<any>("");
 
   async function load() {
@@ -121,8 +122,26 @@
                 <button class="sm primary" onclick={() => saveInline(f.name)}>{t("save")}</button>
                 <button class="sm" onclick={() => (editing = null)}>{t("cancel")}</button>
               {:else}
-                <Cell row={record} field={f} {dataset} editable={can(rk, "update") && !f.readonly} ontoggle={async (v) => { draft = v; editing = f.name; await saveInline(f.name); }} />
-                {#if can(rk, "update") && !f.readonly && !["toggle", "belongsTo", "manyToMany"].includes(f.control)}
+                {#if f.column === "markdown" && record.data[f.name]}
+                  <div class="markdown">{@html renderMarkdown(f.translatable ? localizedValue(record.data[f.name], app.locale) : String(record.data[f.name]))}</div>
+                {:else if f.column === "gallery" && Array.isArray(record.data[f.name]) && record.data[f.name].length}
+                  <div class="row" style="flex-wrap: wrap; gap: 8px">
+                    {#each record.data[f.name] as d}
+                      <button type="button" class="ghost" style="padding: 0; border-radius: 6px; overflow: hidden" onclick={() => (lightbox = d)}>
+                        <img src={base + "/api/uploads/" + d} alt="" style="width: 64px; height: 64px; object-fit: cover; display: block" />
+                      </button>
+                    {/each}
+                  </div>
+                {:else if f.column === "repeater" && Array.isArray(record.data[f.name]) && record.data[f.name].length}
+                  <ul style="margin: 0; padding-left: 18px">
+                    {#each record.data[f.name] as item}
+                      <li>{typeof item === "object" && item ? Object.entries(item).map(([k, val]) => k + ": " + String(val ?? "")).join(", ") : String(item)}</li>
+                    {/each}
+                  </ul>
+                {:else}
+                  <Cell row={record} field={f} {dataset} editable={can(rk, "update") && !f.readonly} ontoggle={async (v) => { draft = v; editing = f.name; await saveInline(f.name); }} />
+                {/if}
+                {#if can(rk, "update") && !f.readonly && !["toggle", "belongsTo", "manyToMany", "markdown", "gallery", "repeater"].includes(f.control) && !f.translatable}
                   <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? toLocalInput(original, app.timezone) : f.type === "money" && typeof original === "number" ? original / 100 : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
                 {/if}
               {/if}
@@ -178,3 +197,10 @@
     </div>
     {/if}
   </section>
+
+{#if lightbox}
+  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 90vw; max-height: 90vh; padding: 12px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
+    <div class="row" style="justify-content: flex-end; margin-bottom: 8px"><button type="button" class="sm" onclick={() => (lightbox = null)}>{t("close")}</button></div>
+    <img src={base + "/api/uploads/" + lightbox} alt="" style="max-width: 82vw; max-height: 76vh; display: block; border-radius: 6px" />
+  </dialog>
+{/if}

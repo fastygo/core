@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/fastygo/core/panel"
+	"github.com/fastygo/core/schema"
 )
 
 func TestMediaAttachmentFieldRequiresTenantUpload(t *testing.T) {
@@ -54,4 +55,51 @@ func containsStr(s, sub string) bool {
 		}
 		return false
 	})()
+}
+
+func TestGalleryRepeaterMarkdownAndFormLayoutMetadata(t *testing.T) {
+	c, p, _ := setupMeta(t)
+	p.AddFieldPresentation(panel.FieldPresentation{
+		Collection: "contacts",
+		FormLayout: "wizard",
+		FormSections: []schema.FormSection{
+			{ID: "basics", Title: "Basics", Fields: []string{"name", "email"}},
+			{ID: "extra", Title: "Extra", Fields: []string{"phone", "company"}},
+		},
+		Fields: map[string]panel.FieldDisplayHint{
+			"name":    {Section: "basics", Step: 1, Translatable: true},
+			"email":   {Section: "basics", Step: 1, Display: "markdown"},
+			"phone":   {Section: "extra", Step: 2, Display: "gallery", VisibleWhen: &schema.FieldCondition{Field: "name", NotEquals: ""}},
+			"company": {Section: "extra", Step: 2, Display: "repeater", RepeaterFields: []schema.RepeaterField{{Name: "label", Label: "Label"}}},
+		},
+	})
+	c.login("admin", "admin@123")
+
+	rec, body := c.do("GET", "/admin/api/resources/sales/contacts/records?perPage=1", nil)
+	if rec.Code != 200 {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+	resMap := body["resource"].(map[string]any)
+	if resMap["formLayout"] != "wizard" {
+		t.Fatalf("expected formLayout=wizard, got %v", resMap["formLayout"])
+	}
+	if secs, ok := resMap["formSections"].([]any); !ok || len(secs) != 2 {
+		t.Fatalf("expected 2 formSections, got %v", resMap["formSections"])
+	}
+
+	// Gallery rejects unknown digest with 422.
+	rec, _ = c.do("POST", "/admin/api/resources/sales/contacts/records", map[string]any{
+		"data": map[string]any{"name": "Ada", "phone": []string{"nonexistent-digest"}},
+	})
+	if rec.Code != 422 {
+		t.Fatalf("expected 422 for unknown gallery digest, got %d %s", rec.Code, rec.Body)
+	}
+
+	// Repeater rejects non-array value with 422.
+	rec, _ = c.do("POST", "/admin/api/resources/sales/contacts/records", map[string]any{
+		"data": map[string]any{"name": "Ada", "company": "not-an-array"},
+	})
+	if rec.Code != 422 {
+		t.Fatalf("expected 422 for invalid repeater, got %d %s", rec.Code, rec.Body)
+	}
 }

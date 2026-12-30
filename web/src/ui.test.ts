@@ -112,3 +112,20 @@ describe("visual acceptance fixes", () => {
     expect((getByRole("combobox") as HTMLInputElement).value).toBe("Anna Petrova");
   });
 });
+
+describe("markdown and translatable helpers", async () => {
+  const { renderMarkdown, localizedValue } = await import("./lib/api");
+  it("escapes raw HTML and blocks javascript: links", () => {
+    const html = renderMarkdown("# Hello <script>alert(1)</script>\n\n**bold** [bad](javascript:alert(1)) [ok](https://example.test)");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("<strong>bold</strong>");
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain('href="https://example.test"');
+  });
+  it("picks active locale with fallback", () => {
+    expect(localizedValue({ en: "Hello", ru: "Привет" }, "ru")).toBe("Привет");
+    expect(localizedValue({ en: "Hello" }, "ar")).toBe("Hello");
+    expect(localizedValue("Plain", "ru")).toBe("Plain");
+  });
+});

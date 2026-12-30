@@ -12,6 +12,29 @@ import (
 	"github.com/fastygo/server/pkg/entity"
 )
 
+// FieldCondition hides a field unless another field matches.
+type FieldCondition struct {
+	Field     string `json:"field"`
+	Equals    any    `json:"equals,omitempty"`
+	NotEquals any    `json:"notEquals,omitempty"`
+}
+
+// RepeaterField describes one sub-field inside a repeater item.
+type RepeaterField struct {
+	Name    string   `json:"name"`
+	Label   string   `json:"label"`
+	Type    string   `json:"type,omitempty"`
+	Options []string `json:"options,omitempty"`
+}
+
+// FormSection groups fields into a section, tab or wizard step.
+type FormSection struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description,omitempty"`
+	Fields      []string `json:"fields,omitempty"`
+}
+
 // Field is one field as the panel shows it.
 type Field struct {
 	Name     string   `json:"name"`
@@ -34,21 +57,33 @@ type Field struct {
 	Format string `json:"format,omitempty"`
 	// CurrencyField names the sibling field holding the ISO 4217 currency for money fields.
 	CurrencyField string `json:"currencyField,omitempty"`
+	// Section groups the field into a named form section or tab.
+	Section string `json:"section,omitempty"`
+	// Step places the field on a 1-based wizard step.
+	Step int `json:"step,omitempty"`
+	// VisibleWhen shows the field only when another field matches.
+	VisibleWhen *FieldCondition `json:"visibleWhen,omitempty"`
+	// RepeaterFields lists the sub-fields for a repeater control.
+	RepeaterFields []RepeaterField `json:"repeaterFields,omitempty"`
+	// Translatable marks a field whose value is a map of locale code to translated text.
+	Translatable bool `json:"translatable,omitempty"`
 	// temporalFixed is set when the schema declares the date or datetime presentation explicitly.
 	temporalFixed bool
 }
 
 // Resource is one collection as a panel resource.
 type Resource struct {
-	Dataset    string  `json:"dataset"`
-	Collection string  `json:"collection"`
-	Label      string  `json:"label"`
-	Singular   string  `json:"singular"`
-	Icon       string  `json:"icon"`
-	TitleField string  `json:"titleField"`
-	TabField   string  `json:"tabField,omitempty"`
-	Fields     []Field `json:"fields"`
-	Readonly   bool    `json:"readonly,omitempty"`
+	Dataset      string        `json:"dataset"`
+	Collection   string        `json:"collection"`
+	Label        string        `json:"label"`
+	Singular     string        `json:"singular"`
+	Icon         string        `json:"icon"`
+	TitleField   string        `json:"titleField"`
+	TabField     string        `json:"tabField,omitempty"`
+	Fields       []Field       `json:"fields"`
+	Readonly     bool          `json:"readonly,omitempty"`
+	FormLayout   string        `json:"formLayout,omitempty"`
+	FormSections []FormSection `json:"formSections,omitempty"`
 	// TenantField is set by the panel when Tenancy.Column splits this resource.
 	TenantField string `json:"-"`
 }

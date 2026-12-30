@@ -17,7 +17,12 @@ type FieldDisplayHint struct {
 	FilterChoices []string
 	// Format overrides the formatting hint ("date", "datetime" or "money").
 	// When empty, the hint is inferred from the field type and control.
-	Format string
+	Format         string
+	Section        string
+	Step           int
+	VisibleWhen    *schema.FieldCondition
+	RepeaterFields []schema.RepeaterField
+	Translatable   bool
 }
 
 // FieldPresentation registers display hints for a collection, alongside FieldPolicy.
@@ -31,7 +36,9 @@ type FieldPresentation struct {
 	Fields map[string]FieldDisplayHint
 	// FilterOrder lists filter fields that appear first, in the given order.
 	// Filters not listed follow in schema order. When empty, every filter keeps schema order.
-	FilterOrder []string
+	FilterOrder  []string
+	FormLayout   string
+	FormSections []schema.FormSection
 }
 
 // AddFieldPresentation registers display hints. Call it before serving requests.
@@ -63,9 +70,30 @@ func (p *Panel) applyFieldPresentations(res schema.Resource) schema.Resource {
 			if h.Display == "badge" {
 				fields[i].Column = "badge"
 			}
-			if h.Display == "media" {
-				// Media attachment field: the value is the digest of an upload.
+			switch h.Display {
+			case "media":
 				fields[i].Control, fields[i].Column = "media", "media"
+			case "gallery":
+				fields[i].Control, fields[i].Column = "gallery", "gallery"
+			case "markdown":
+				fields[i].Control, fields[i].Column = "markdown", "markdown"
+			case "repeater":
+				fields[i].Control, fields[i].Column = "repeater", "repeater"
+			}
+			if h.Section != "" {
+				fields[i].Section = h.Section
+			}
+			if h.Step > 0 {
+				fields[i].Step = h.Step
+			}
+			if h.VisibleWhen != nil {
+				fields[i].VisibleWhen = h.VisibleWhen
+			}
+			if len(h.RepeaterFields) > 0 {
+				fields[i].RepeaterFields = append([]schema.RepeaterField(nil), h.RepeaterFields...)
+			}
+			if h.Translatable {
+				fields[i].Translatable = true
 			}
 			if h.Filterable {
 				fields[i].Filterable = true
@@ -74,6 +102,12 @@ func (p *Panel) applyFieldPresentations(res schema.Resource) schema.Resource {
 				n := order
 				fields[i].FilterOrder = &n
 			}
+		}
+		if fp.FormLayout != "" {
+			res.FormLayout = fp.FormLayout
+		}
+		if len(fp.FormSections) > 0 {
+			res.FormSections = append([]schema.FormSection(nil), fp.FormSections...)
 		}
 	}
 	if fields != nil {

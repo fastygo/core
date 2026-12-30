@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { base, type Field, type Row } from "../lib/api";
+  import { base, localizedValue, type Field, type Row } from "../lib/api";
   import { app, t } from "../lib/state.svelte";
   import { href } from "../lib/router.svelte";
   import { formatMoney } from "../lib/money";
   import { isDateOnly } from "../lib/temporal";
 
   let { row, field, dataset, ontoggle, editable = false }: { row: Row; field: Field; dataset: string; ontoggle?: (v: boolean) => void; editable?: boolean } = $props();
-  const v = $derived(row.data[field.name]);
+  const rawV = $derived(row.data[field.name]);
+  const v = $derived(field.translatable ? localizedValue(rawV, app.locale) : rawV);
   const label = $derived(row.data[field.name + "__label"]);
 
   function fmt(x: unknown): string {
@@ -51,6 +52,17 @@
   {fmt(label ?? v)}
 {:else if field.column === "media"}
   {#if v}<a href={base + "/api/uploads/" + v}>{String(v).slice(0, 12)}</a>{:else}<span class="muted">{t("none")}</span>{/if}
+{:else if field.column === "gallery"}
+  {#if Array.isArray(rawV) && rawV.length}
+    <span class="row" style="gap: 4px">
+      {#each rawV.slice(0, 3) as d}<img src={base + "/api/uploads/" + d} alt="" style="width: 24px; height: 24px; object-fit: cover; border-radius: 4px" />{/each}
+      {#if rawV.length > 3}<span class="badge">+{rawV.length - 3}</span>{/if}
+    </span>
+  {:else}<span class="muted">{t("none")}</span>{/if}
+{:else if field.column === "repeater"}
+  {#if Array.isArray(rawV) && rawV.length}<span class="badge">{rawV.length} {t("items")}</span>{:else}<span class="muted">{t("none")}</span>{/if}
+{:else if field.column === "markdown"}
+  {#if v}<span class="muted">{String(v).replace(/[#*`]/g, "").slice(0, 80)}</span>{:else}<span class="muted">{t("none")}</span>{/if}
 {:else if kind === "money" && !["toggle", "badge", "belongsTo", "manyToMany", "media"].includes(field.column)}
   <span class="money">{typeof v === "number" ? money(v) : fmt(v)}</span>
 {:else if field.column === "number"}

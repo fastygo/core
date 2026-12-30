@@ -1237,23 +1237,62 @@ func (p *Panel) handleActivity(w http.ResponseWriter, r *http.Request, s meta.Se
 func (p *Panel) checkMediaFields(ctx context.Context, res schema.Resource, data map[string]any) map[string]string {
 	errs := map[string]string{}
 	for _, f := range res.Fields {
-		if f.Control != "media" {
-			continue
-		}
 		v, ok := data[f.Name]
 		if !ok || v == nil || v == "" {
 			continue
 		}
-		digest, ok := v.(string)
-		if !ok {
-			errs[f.Name] = "media"
-			continue
-		}
-		if !p.tenantHasMedia(ctx, digest) {
-			errs[f.Name] = "media"
+		switch f.Control {
+		case "media":
+			digest, ok := v.(string)
+			if !ok || !p.tenantHasMedia(ctx, digest) {
+				errs[f.Name] = "media"
+			}
+		case "gallery":
+			items, ok := toStringSlice(v)
+			if !ok {
+				errs[f.Name] = "media"
+				continue
+			}
+			for _, digest := range items {
+				if digest == "" || !p.tenantHasMedia(ctx, digest) {
+					errs[f.Name] = "media"
+					break
+				}
+			}
+		case "repeater":
+			arr, ok := v.([]any)
+			if !ok {
+				errs[f.Name] = "repeater"
+				continue
+			}
+			for _, item := range arr {
+				if _, isMap := item.(map[string]any); !isMap {
+					errs[f.Name] = "repeater"
+					break
+				}
+			}
 		}
 	}
 	return errs
+}
+
+func toStringSlice(v any) ([]string, bool) {
+	switch x := v.(type) {
+	case []string:
+		return x, true
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, item := range x {
+			s, ok := item.(string)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, s)
+		}
+		return out, true
+	default:
+		return nil, false
+	}
 }
 
 // tenantHasMedia reports whether the active tenant has an upload with this digest.
