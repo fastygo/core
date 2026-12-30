@@ -5,7 +5,7 @@
   import History from "./History.svelte";
   import Dialog from "./Dialog.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
-  import { api, base, localizedValue, ApiError, type Resource, type ResourceAction, type Row } from "../lib/api";
+  import { api, base, localizedValue, ApiError, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { localizeLabel } from "../lib/i18n";
   import { navigate, href } from "../lib/router.svelte";
@@ -97,6 +97,12 @@
     return Array.isArray(v) ? v.join(", ") : String(v);
   }
 
+  function relatedLabel(f: Field): string {
+    if (f.name === "contactId") return app.locale === "ru" ? "Контакт" : "Contact";
+    if (f.name === "dealId") return app.locale === "ru" ? "ID сделки" : localizeLabel(app.locale, f.label);
+    if (f.name === "occurredAt" && app.locale === "ru") return "Время";
+    return localizeLabel(app.locale, f.label);
+  }
   const title = $derived(record && resource ? (record.data[resource.titleField + "__label"] ?? record.data[resource.titleField] ?? record.id) : "");
   function historyAction(a: string) {
     const k = "historyAction_" + a.replace(/\s+/g, "_");
@@ -125,7 +131,7 @@
 {#if error}
   <div class="card empty" role="alert">{error}</div>
 {:else if resource && record}
-  <div class="crumbs"><a href={href("/r/" + rk)}>{resource.label}</a><span>/</span><span>{title}</span></div>
+  <div class="crumbs"><a href={href("/r/" + rk)}>{localizeLabel(app.locale, resource.label)}</a><span>/</span><span>{title}</span></div>
   <div class="page-head">
     <h1>{title}</h1>
     {#each (resource.actions ?? []).filter((a) => a.scope === "row") as a}
@@ -135,12 +141,12 @@
     {#if can(rk, "update")}<button class="primary" onclick={() => navigate("/r/" + rk + "/" + id + "/edit")}><Icon name="edit" />{t("edit")}</button>{/if}
   </div>
   <section class="card">
-    <div class="card-head"><h2>{t("details")}</h2></div>
+    <div class="card-head"><h2>{t("detailFields")}</h2></div>
     <div class="card-body">
       <dl class="detail-grid" style="margin: 0">
         {#each resource.fields as f}
           <div class="detail-item">
-            <dt>{f.label}</dt>
+            <dt>{localizeLabel(app.locale, f.label)}</dt>
             <dd>
               {#if editing === f.name}
                 <input type={temporalControl(f, record.data[f.name]) === "datetime" ? "datetime-local" : temporalControl(f, record.data[f.name]) === "date" ? "date" : "text"} bind:value={draft} aria-label={f.label} onkeydown={(e) => { if (e.key === "Enter") saveInline(f.name); if (e.key === "Escape") editing = null; }} />
@@ -180,10 +186,10 @@
   </section>
   {#each related as rel}
     <section class="card">
-      <div class="card-head"><h2>{rel.resource.label}</h2><span class="badge">{rel.total}</span></div>
+      <div class="card-head"><h2>{localizeLabel(app.locale, rel.resource.label)}</h2><span class="badge">{rel.total}</span></div>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr>{#each rel.resource.fields.slice(0, 5) as f}<th>{localizeLabel(app.locale, f.label)}</th>{/each}</tr></thead>
+          <thead><tr>{#each rel.resource.fields.slice(0, 5) as f}<th>{relatedLabel(f)}</th>{/each}</tr></thead>
           <tbody>
             {#each rel.records as row}
               <tr>

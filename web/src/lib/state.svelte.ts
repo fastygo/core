@@ -127,9 +127,11 @@ export function findResource(dataset: string, collection: string): Resource | un
 export function formatDateTime(v: unknown, locale: string, opts: Intl.DateTimeFormatOptions = {}): string {
   const d = v instanceof Date ? v : new Date(String(v));
   if (Number.isNaN(d.getTime())) return String(v ?? "");
+  // One short form everywhere (no seconds), unless the caller asks for specific parts.
+  const styled = Object.keys(opts).length ? opts : { dateStyle: "short" as const, timeStyle: "short" as const };
   try {
-    return d.toLocaleString(locale, { ...opts, timeZone: app.timezone });
+    return d.toLocaleString(locale, { ...styled, timeZone: app.timezone });
   } catch {
-    return d.toLocaleString(locale, opts);
+    return d.toLocaleString(locale, styled);
   }
 }

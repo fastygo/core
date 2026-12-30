@@ -1,6 +1,7 @@
 // Domain-neutral runtime for screens compiled by tools/compose.
 import type { Component } from "svelte";
 import { api, download } from "./api";
+import { href } from "./router.svelte";
 import { app, t, toast, formatDateTime } from "./state.svelte";
 import { formatMoney } from "./money";
 import { isDateOnly } from "./temporal";
@@ -45,6 +46,20 @@ export function matchSpecRoute(
     if (ok) return { route: r, params };
   }
   return null;
+}
+
+
+/** Resolves a navigate route and its params to a panel href, like runAction does for navigate actions. */
+export function specHref(route: string, params: Record<string, any> = {}): string {
+  let target = route;
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (v === undefined || v === null || v === "") continue;
+    if (target.includes(":" + k)) target = target.replace(":" + k, encodeURIComponent(String(v)));
+    else query.set(k, String(v));
+  }
+  const qs = query.toString();
+  return href(qs ? `${target}?${qs}` : target);
 }
 
 export function getPath(obj: any, path: string): any {
@@ -443,7 +458,23 @@ export function createScreenRuntime(cfg: ScreenRuntimeConfig) {
           cfg.setUiState({ ...cur, trash: false });
           return;
         }
+        case "openFilePicker": {
+          const target = String(params.target ?? "");
+          if (typeof document !== "undefined" && target) {
+            const el = document.getElementById("f-" + target) ?? document.querySelector<HTMLInputElement>(`input[type="file"][name="${CSS.escape(target)}"]`);
+            (el as HTMLInputElement | null)?.click();
+          }
+          return;
+        }
         case "importCsv": {
+          const target = String(params.target ?? "");
+          if (target && typeof document !== "undefined") {
+            const el = document.getElementById("f-" + target) ?? document.querySelector<HTMLInputElement>(`input[type="file"][name="${CSS.escape(target)}"]`);
+            if (el) {
+              (el as HTMLInputElement).click();
+              return;
+            }
+          }
           const cur = cfg.getUiState();
           cfg.setUiState({ ...cur, importCsv: true, importError: "" });
           return;

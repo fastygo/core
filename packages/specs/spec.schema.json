@@ -1379,6 +1379,14 @@
         "columns": {
           "$ref": "#/$defs/responsiveColumns",
           "description": "Grid column count, fixed or per breakpoint (e.g. {base: 1, lg: 2})."
+        },
+        "inlineEdit": {
+          "type": "boolean",
+          "description": "Shows the runtime inline-edit control next to this field value on detail screens. Saving uses the record PATCH endpoint and the same update permission and readonly policy as the handwritten detail."
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "Alias of inlineEdit."
         }
       },
       "additionalProperties": false,

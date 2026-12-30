@@ -546,3 +546,34 @@ form button.wizard-nav,
     width: 48px; min-width: 48px;
   }
 }
+
+/* Kanban drag states (packages/specs/design/components/kanban-card.json dragging, kanban-column.json drop-target) */
+.spec-kanban-card[tabindex] { cursor: grab; }
+.spec-kanban-card.dragging {
+  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1));
+  border-color: var(--ring);
+}
+.spec-kanban-column.drop-target {
+  background: var(--accent);
+  border-color: var(--ring);
+}
+
+/* Coarse pointers: toolbar controls are 48px touch targets. */
+@media (pointer: coarse) {
+  .toolbar button:not([role="switch"]),
+  .toolbar input,
+  .toolbar select,
+  .page-head button:not([role="switch"]),
+  .spec-screen header button:not([role="switch"]),
+  .spec-screen [role="search"] input,
+  .spec-screen [role="search"] button,
+  .spec-screen form input,
+  .spec-screen form select,
+  .spec-screen form button,
+  :root[data-density="compact"] .toolbar button:not([role="switch"]),
+  :root[data-density="compact"] .toolbar input,
+  :root[data-density="compact"] .toolbar select {
+    height: 48px;
+    min-height: 48px;
+  }
+}

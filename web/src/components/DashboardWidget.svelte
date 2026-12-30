@@ -38,12 +38,12 @@
   <div class="card-head">
     <h2 id={titleId} class="spec-widget-title">{title}</h2>
     {#if viewAllHref}
-      <a href={viewAllHref} style="margin-inline-start: auto">{t("all")}</a>
+      <a href={viewAllHref} style="margin-inline-start: auto">{t("viewAll")}</a>
     {/if}
   </div>
   {#if status === "error"}
     <div class="card-body" role="alert">
-      {error}
+      {t("widgetError")}
       {#if onretry}<button type="button" onclick={onretry}>{t("retry")}</button>{/if}
     </div>
   {:else if status !== "ready"}
@@ -58,7 +58,7 @@
       {/if}
     </div>
   {:else if empty}
-    <div class="card-body muted">{t("empty")}</div>
+    <div class="card-body muted">{t("widgetEmpty")}</div>
   {:else if children}
     {@render children()}
   {:else if buckets.length}

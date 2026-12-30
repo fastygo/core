@@ -1,7 +1,8 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { app, t, toast } from "../lib/state.svelte";
-  import { navigate } from "../lib/router.svelte";
+  import { localizeLabel, localizeValue } from "../lib/i18n";
+  import { navigate, href } from "../lib/router.svelte";
   import { formatMoney } from "../lib/money";
   import DashboardWidget from "./DashboardWidget.svelte";
 
@@ -91,6 +92,14 @@
     if (isMoney(f)) return moneyText(w.id, b.value, undefined);
     return b.value.toLocaleString(app.locale);
   }
+  function bucketLabel(w: any, b: any): string {
+    const key = String(b.key ?? "");
+    if (w.type === "trend" && /^\d{4}-\d{2}-\d{2}/.test(key)) {
+      const d = new Date(key.length === 10 ? key + "T00:00:00" : key);
+      if (!Number.isNaN(d.getTime())) return d.toLocaleDateString(app.locale);
+    }
+    return key;
+  }
   function cellText(wid: string, row: any, c: string) {
     const f = fieldOf(wid, c);
     const v = row.data?.[c];
@@ -173,22 +182,21 @@
   </form>
 {/if}
 {#if error}<div class="card empty" role="alert">{error} <button class="btn" type="button" onclick={() => tick++}>{t("retry")}</button></div>{/if}
-{#if !loading && !error && dash && !(dash.widgets ?? []).length}<div class="card empty">{t("empty")}</div>{/if}
+{#if !loading && !error && dash && !(dash.widgets ?? []).length}<div class="card empty">{t("widgetEmpty")}</div>{/if}
 <div class="stats">
   {#each (dash?.widgets ?? []).filter((w: any) => w.type === "stat") as w}
-    <section class="card stat" role="region" aria-labelledby={"stat-title-" + w.id}>
+    <div class="card stat spec-kpi-tile" role="group" data-variant="neutral" aria-labelledby={"stat-title-" + w.id}>
       <span id={"stat-title-" + w.id} class="muted">{w.titles?.[app.locale] ?? w.title}</span>
       {#if status[w.id] === "error"}
-        <span role="alert">{widgetError[w.id]}</span>
-        <button class="btn" type="button" onclick={() => loadWidget(id, w.id)}>{t("retry")}</button>
+        <span class="value">{t("none")}</span>
       {:else if status[w.id] !== "ready"}
         <span class="skeleton skeleton-line" style="width: 60%; height: 24px" aria-busy="true"></span>
       {:else if isEmpty(w)}
-        <span class="muted">{t("empty")}</span>
+        <span class="muted">{t("widgetEmpty")}</span>
       {:else}
         <span class="value" class:money={isMoney(fieldOf(w.id, w.query?.field))} style={isMoney(fieldOf(w.id, w.query?.field)) ? "text-align: right" : ""}>{statText(w)}</span>
       {/if}
-    </section>
+    </div>
   {/each}
 </div>
 <div class="charts">
@@ -198,6 +206,7 @@
         id={w.id}
         title={w.titles?.[app.locale] ?? w.title}
         variant="table"
+        viewAllHref={w.resource ? href("/r/" + w.resource) : ""}
         status={status[w.id] ?? "loading"}
         error={widgetError[w.id] ?? ""}
         empty={isEmpty(w)}
@@ -205,9 +214,10 @@
       >
         <div class="table-wrap">
           <table class="data">
+            <thead><tr>{#each w.columns ?? [] as c}<th class:num={cellMoney(w.id, c)}>{localizeLabel(app.locale, fieldOf(w.id, c)?.label ?? c)}</th>{/each}</tr></thead>
             <tbody>
               {#each data[w.id]?.rows ?? [] as row}
-                <tr>{#each w.columns ?? [] as c}<td class:num={cellMoney(w.id, c)}>{#if cellMoney(w.id, c)}<span class="money">{cellText(w.id, row, c)}</span>{:else}{cellText(w.id, row, c)}{/if}</td>{/each}</tr>
+                <tr>{#each w.columns ?? [] as c}<td class:num={cellMoney(w.id, c)}>{#if cellMoney(w.id, c)}<span class="money">{cellText(w.id, row, c)}</span>{:else}{localizeValue(app.locale, cellText(w.id, row, c))}{/if}</td>{/each}</tr>
               {/each}
             </tbody>
           </table>
@@ -221,7 +231,7 @@
         status={status[w.id] ?? "loading"}
         error={widgetError[w.id] ?? ""}
         empty={isEmpty(w)}
-        buckets={(data[w.id]?.result?.buckets ?? []).map((b: any) => ({ key: b.key, value: b.value, text: bucketText(w, b) }))}
+        buckets={(data[w.id]?.result?.buckets ?? []).map((b: any) => ({ key: b.key, label: bucketLabel(w, b), value: b.value, text: bucketText(w, b) }))}
         onretry={() => loadWidget(id, w.id)}
       />
     {/if}

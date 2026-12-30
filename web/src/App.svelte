@@ -5,6 +5,7 @@
   import CustomDashboard from "./components/CustomDashboard.svelte";
   import CustomPage from "./components/CustomPage.svelte";
   import List from "./components/List.svelte";
+  import Board from "./components/Board.svelte";
   import Form from "./components/Form.svelte";
   import Detail from "./components/Detail.svelte";
   import Plugin from "./components/Plugin.svelte";
@@ -57,6 +58,8 @@
         <Form dataset={parts[1]} collection={parts[2]} id={parts[3]} />
       {:else if parts[3]}
         <Detail dataset={parts[1]} collection={parts[2]} id={parts[3]} />
+      {:else if parts.length === 3 && parts[2].endsWith("-board") && parts[2].length > 6}
+        <Board dataset={parts[1]} collection={parts[2].slice(0, -6)} />
       {:else}
         <List dataset={parts[1]} collection={parts[2]} />
       {/if}

@@ -26,6 +26,7 @@ const en: Record<string, string> = {
   twoFactorStub: "Two-factor sign-in is stubbed behind the auth port and will be enabled with Authfly OIDC.",
   notifications: "Notifications", unread: "unread", moreThan99Unread: "more than 99 unread", markAllRead: "Mark all read", noNotifications: "No notifications",
   workspace: "Workspace", workspaceSwitchFailed: "Could not switch workspace.",
+  boardClear: "Clear", viewAll: "View all", detailFields: "Details", pipelineBoard: "Pipeline board", emptyStage: "No deals in this stage", widgetError: "Could not load this widget", widgetEmpty: "No data yet",
   moveUp: "Move up", moveDown: "Move down", restoring: "Restoring…",
 };
 
@@ -53,6 +54,7 @@ const ru: Record<string, string> = {
   twoFactorStub: "Двухфакторный вход заглушён за портом аутентификации и будет включён с Authfly OIDC.",
   notifications: "Уведомления", unread: "непрочитанных", moreThan99Unread: "более 99 непрочитанных", markAllRead: "Прочитать все", noNotifications: "Нет уведомлений",
   workspace: "Пространство", workspaceSwitchFailed: "Не удалось переключить пространство.",
+  boardClear: "Очистить", viewAll: "Смотреть все", detailFields: "Подробности", pipelineBoard: "Доска воронки", emptyStage: "На этом этапе нет сделок", widgetError: "Не удалось загрузить виджет", widgetEmpty: "Пока нет данных",
   moveUp: "Переместить вверх", moveDown: "Переместить вниз", restoring: "Восстановление…",
 };
 
@@ -76,9 +78,9 @@ export function translate(locale: Locale, k: string): string {
 // Russian labels for generated schema field labels (schema.Label) and common status values.
 const ruFields: Record<string, string> = {
   Name: "Имя", Title: "Название", Email: "Эл. почта", Phone: "Телефон", Company: "Компания", Status: "Статус", Stage: "Этап", Pipeline: "Воронка",
-  Amount: "Сумма", Currency: "Валюта", Subject: "Тема", Message: "Сообщение", Body: "Текст", Kind: "Тип", Due: "Срок", "Due at": "Срок", "Contact id": "Контакт", "Deal id": "Сделка",
+  Amount: "Сумма", Currency: "Валюта", Subject: "Тема", Message: "Сообщение", Body: "Текст", Kind: "Тип", Due: "Срок", "Due at": "Срок", "Contact id": "Контакт", "Contact ID": "ID контакта", "Deal id": "Сделка",
   "Contact name": "Имя контакта", "Last activity at": "Последняя активность", "Source dataset id": "Исходный набор данных", "Promoted deal id": "Созданная сделка",
-  "Created at": "Создано", "Updated at": "Изменено", "Deleted at": "Удалено", Owner: "Владелец", Notes: "Заметки", Description: "Описание", Done: "Выполнено", "Occurred at": "Дата события",
+  "Created at": "Создано", "Updated at": "Изменено", "Deleted at": "Удалено", Owner: "Владелец", Notes: "Заметки", Description: "Описание", Done: "Выполнено", "Occurred at": "Дата события", Deals: "Сделки", Contacts: "Контакты", Activities: "Активности", Tasks: "Задачи",
 };
 const ruValues: Record<string, string> = {
   new: "Новая", open: "Открыта", default: "По умолчанию", won: "Выиграна", lost: "Проиграна", qualified: "Квалифицирована", proposal: "Предложение",

@@ -237,4 +237,97 @@ describe("tools/compose svelte-emitter", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  test("Switch renders a disabled switch bound to its checked value", () => {
+    const out = compileScreen({
+      specPath: "detail.json",
+      inlineList: true,
+      spec: {
+        id: "demo-detail",
+        route: "/d/demo-detail",
+        view: { use: "Switch", bind: { checked: { $: "task.data.done" } }, disabled: true },
+      },
+    });
+    expect(out.code).toContain('role="switch"');
+    expect(out.code).toContain('aria-checked={Boolean(getPath(ctx(), "task.data.done")) ? "true" : "false"}');
+    expect(out.code).toContain(" disabled");
+    expect(out.code).not.toContain('type="checkbox"');
+  });
+
+  test("Link resolves its href from the navigate action, including detail params", () => {
+    const out = compileScreen({
+      specPath: "detail.json",
+      inlineList: true,
+      spec: {
+        id: "demo-detail",
+        route: "/d/demo-detail",
+        actions: { openContact: { type: "navigate", route: "/r/sales/contacts/:id", params: { id: { $: "deal.record.data.contactId" } } } },
+        view: { use: "Link", text: { $: "deal.record.data.contactId__label" }, on: { click: "openContact" } },
+      },
+    });
+    expect(out.code).toContain('href={specHref("/r/sales/contacts/:id", { "id": getPath(ctx(), "deal.record.data.contactId") })}');
+    expect(out.code).not.toContain('href="#/"');
+  });
+
+  test("Breadcrumb emits the handwritten crumbs markup", () => {
+    const out = compileScreen({
+      specPath: "detail.json",
+      inlineList: true,
+      spec: {
+        id: "demo-detail",
+        route: "/d/demo-detail",
+        actions: { back: { type: "navigate", route: "/r/sales/deals" } },
+        view: {
+          use: "Breadcrumb",
+          children: [
+            { use: "Button", text: "Deals", on: { click: "back" } },
+            { use: "Text", text: "/" },
+            { use: "Text", text: { $: "deal.record.data.title" } },
+          ],
+        },
+      },
+    });
+    expect(out.code).toContain('<div class="crumbs">');
+    expect(out.code).toContain('href={specHref("/r/sales/deals", {  })}');
+    expect(out.code).toContain('<span>{fmtSpecValue("/")}</span>');
+    expect(out.code).not.toContain('role="navigation"');
+  });
+
+  test("inlineEdit wraps a field with the runtime InlineEdit control", () => {
+    const out = compileScreen({
+      specPath: "detail.json",
+      inlineList: true,
+      spec: {
+        id: "demo-detail",
+        route: "/d/demo-detail",
+        view: { use: "Text", inlineEdit: true, text: { $: "deal.record.data.title" } },
+      },
+    });
+    expect(out.code).toContain("<InlineEdit");
+    expect(out.code).toContain('field="title"');
+    expect(out.code).toContain("InlineEdit.svelte");
+  });
+
+  test("file inputs honour visuallyHidden and keep their change action", () => {
+    const out = compileScreen({
+      specPath: "list.json",
+      inlineList: true,
+      spec: {
+        id: "demo-list",
+        route: "/d/demo-files",
+        actions: { pick: { type: "event", event: "openFilePicker", params: { target: "csvFile" } } },
+        view: {
+          use: "Box",
+          children: [
+            { use: "Input", name: "csvFile", type: "file", visuallyHidden: true, on: { change: "submitImport" } },
+            { use: "Button", text: "Import", on: { click: "pick" } },
+          ],
+        },
+      },
+    });
+    expect(out.code).toContain('type="file"');
+    expect(out.code).toContain('class="sr-only"');
+    expect(out.code).toContain('id="f-csvFile"');
+    expect(out.code).toContain("openFilePicker");
+  });
 });

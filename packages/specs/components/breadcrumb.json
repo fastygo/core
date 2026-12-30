@@ -1,0 +1,10 @@
+{
+  "specVersion": 2,
+  "kind": "component",
+  "name": "Breadcrumb",
+  "description": "Breadcrumb trail with the same markup as the handwritten breadcrumb: a div.crumbs containing a link to the parent list, a separator span, and the current page title.",
+  "view": {
+    "use": "Box",
+    "as": "div"
+  }
+}

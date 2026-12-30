@@ -1,6 +1,6 @@
 <script lang="ts">
   import { base, localizedValue, type Field, type Row } from "../lib/api";
-  import { app, t } from "../lib/state.svelte";
+  import { app, t, formatDateTime } from "../lib/state.svelte";
   import { localizeValue } from "../lib/i18n";
   import { href } from "../lib/router.svelte";
   import { formatMoney } from "../lib/money";
@@ -28,12 +28,8 @@
     const d = /^\d{4}-\d{2}-\d{2}$/.test(x) ? new Date(x + "T00:00:00") : new Date(x);
     if (Number.isNaN(d.getTime())) return x;
     if (!withTime) return d.toLocaleDateString(app.locale);
-    // Timestamps are shown in the profile timezone.
-    try {
-      return d.toLocaleString(app.locale, { dateStyle: "short", timeStyle: "short", timeZone: app.timezone });
-    } catch {
-      return d.toLocaleString(app.locale, { dateStyle: "short", timeStyle: "short" });
-    }
+    // Timestamps use the shared short datetime form in the profile timezone.
+    return formatDateTime(d, app.locale);
   }
   // Phones, emails, codes and IDs stay left-to-right inside RTL pages.
   const ltr = $derived(

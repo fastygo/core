@@ -199,11 +199,84 @@ function compileNode(node: any, locals: Set<string>, indent = "  "): string {
     return compileComponent(node, locals, indent);
   }
   const vis = compileVisible(node.visible, locals);
-  const inner = compileComponent(node, locals, vis ? indent + "  " : indent);
+  let inner = compileComponent(node, locals, vis ? indent + "  " : indent);
+  const flag = node.inlineEdit ?? node.editable;
+  if (flag === true || (flag !== false && defaultInlineEdit(node))) inner = wrapInlineEdit(node, locals, inner, vis ? indent + "  " : indent);
   if (vis) {
     return `${indent}{#if ${vis}}\n${inner}\n${indent}{/if}`;
   }
   return inner;
+}
+
+
+let currentActions: Record<string, any> = {};
+
+/** Href for a Link, resolved from the navigate action bound to its click. */
+function linkHrefExpr(node: Json, locals: Set<string>): string {
+  const bound = node.bind?.actions?.click;
+  const name: string | undefined = bound?.action ?? node.on?.click;
+  const def = name ? currentActions[name] : undefined;
+  if (typeof node.href === "string") return jsStr(node.href);
+  if (!def || def.type !== "navigate" || typeof def.route !== "string") return '"#/"';
+  const params: Record<string, any> = { ...(def.params ?? {}), ...(bound?.params ?? {}) };
+  const parts = Object.entries(params).map(([k, v]) => `${JSON.stringify(k)}: ${compileExpr(v, locals)}`);
+  return `specHref(${jsStr(def.route)}, { ${parts.join(", ")} })`;
+}
+
+
+/**
+ * Inline edit (inlineEdit/editable on a field node): renders the runtime InlineEdit component,
+ * which uses the same PATCH endpoint and update/readonly policy as the handwritten Detail.
+ * The record is taken from the node's bound path (<source>.record.data.<field> or <source>.data.<field>).
+ */
+/** Detail field values (a named Text bound to <source>.record.data.<name>) are inline-editable by default, like the handwritten detail. */
+function defaultInlineEdit(node: Json): boolean {
+  if (node.use !== "Text" || typeof node.name !== "string" || node.as === "h1") return false;
+  const path = node.text?.$;
+  return typeof path === "string" && path.endsWith(".record.data." + node.name);
+}
+
+function wrapInlineEdit(node: Json, locals: Set<string>, inner: string, indent: string): string {
+  const path: string | undefined = node.text?.$ ?? node.bind?.value?.$ ?? node.bind?.checked?.$;
+  const field = String(node.field ?? node.name ?? (path ? path.split(".").pop() : ""));
+  let recordExpr = "undefined";
+  let resourceExpr = "undefined";
+  if (path) {
+    const m = /^(.*?)\.data\.[^.]+$/.exec(path);
+    if (m) {
+      recordExpr = compileRef(m[1], locals);
+      const src = m[1].replace(/\.record$/, "");
+      resourceExpr = `${compileRef(src, locals)}?.resource`;
+    }
+  }
+  const label = node.label ? compileExpr(node.label, locals) : JSON.stringify(field);
+  const body = inner.split("\n").map((l) => "  " + l).join("\n");
+  return `${indent}<InlineEdit record={${recordExpr}} resource={${resourceExpr}} field=${jsStr(field)} label={${label}} onsaved={() => rt.loadAll()}>\n${body}\n${indent}</InlineEdit>`;
+}
+
+
+/**
+ * A breadcrumb trail (Box named "breadcrumb" or the Breadcrumb component) uses the handwritten markup:
+ * <div class="crumbs"><a href=parent>Parent</a><span>/</span><span>Current</span></div>, with no navigation role.
+ * A parent Button becomes a link whose href is resolved from its navigate action.
+ */
+function compileBreadcrumbTrail(node: Json, locals: Set<string>, indent: string): string {
+  const kids: Json[] = Array.isArray(node.children) ? node.children : [];
+  const parts = kids.map((child: Json, i: number) => {
+    const textExpr = child.text !== undefined ? compileTextValue(child, locals) : child.label !== undefined ? compileTextValue(child, locals) : '""';
+    const last = i === kids.length - 1;
+    if (child.use === "Button" || child.use === "Link") {
+      const hrefExpr = linkHrefExpr(child, locals);
+      const onClick = collectActionFromNode(child, "click", locals);
+      const clickAttr = onClick ? ` onclick={(e) => { e.preventDefault(); ${onClick}; }}` : "";
+      return `${indent}  <a href={${hrefExpr}}${clickAttr}>{${textExpr}}</a>`;
+    }
+    if (!last && kids.length > 1 && i < kids.length - 1 && (i % 2 === 1 || kids.length === 3 && i === 1)) {
+      return `${indent}  <span>{${textExpr}}</span>`;
+    }
+    return `${indent}  <span>{${textExpr}}</span>`;
+  });
+  return `${indent}<div class="crumbs">\n${parts.join("\n")}\n${indent}</div>`;
 }
 
 function compileComponent(node: Json, locals: Set<string>, indent: string): string {
@@ -256,7 +329,9 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       if (tag === "table" && !/^\s*<(thead|tbody|tfoot|caption|colgroup)\b/.test(body)) {
         return `${indent}<table class="data"${styleAttr}${aria}>\n${indent}  <tbody>\n${body}\n${indent}  </tbody>\n${indent}</table>`;
       }
-      return `${indent}<${tag}${clsAttr}${styleAttr}${aria}>\n${body}\n${indent}</${tag}>`;
+      const boardAttr = cls.includes("spec-kanban-board") ? ` use:kanbanBoard={{ dataset: screenDataset, onmoved: () => rt.loadAll() }}` : "";
+      if (node.name === "breadcrumb") return compileBreadcrumbTrail(node, locals, indent);
+      return `${indent}<${tag}${clsAttr}${styleAttr}${boardAttr}${aria}>\n${body}\n${indent}</${tag}>`;
     }
 
     case "Card": {
@@ -302,13 +377,16 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
         })
         .filter(Boolean)
         .join("\n");
-      return `${indent}<section class="${cls.join(" ")}"${aria}>\n${indent}  <div class="card-body stack" style="gap: 8px">\n${body}\n${indent}  </div>\n${indent}</section>`;
+      const stageAttr = typeof node.name === "string" ? ` data-stage=${jsStr(node.name)}` : "";
+      return `${indent}<section class="${cls.join(" ")}"${stageAttr}${aria}>\n${indent}  <div class="card-body stack" style="gap: 8px">\n${body}\n${indent}  </div>\n${indent}</section>`;
     }
 
     case "KanbanCard": {
       const cls = ["card", "spec-kanban-card", ...extras];
       const body = children();
-      return `${indent}<article class="${cls.join(" ")}" role="group"${aria}>\n${body}\n${indent}</article>`;
+      const item = [...locals].find((l) => l !== "i");
+      const idAttr = item ? ` data-record-id={${item}.id}` : "";
+      return `${indent}<article class="${cls.join(" ")}" role="group" tabindex="0" draggable="true"${idAttr}${aria}>\n${body}\n${indent}</article>`;
     }
 
     case "Timeline": {
@@ -343,7 +421,10 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       const acceptAttr = rawAccept ? ` accept=${jsStr(rawAccept)}` : "";
       if (rawType === "file") {
         const stateKey = node.name || "file";
-        return `${indent}<input type="file"${idAttr}${acceptAttr} onchange={(e) => { uiState = { ...uiState, [${jsStr(stateKey)}]: (e.currentTarget as HTMLInputElement).files?.[0] ?? null }; }}${aria} />`;
+        const hidden = node.visuallyHidden === true ? ` class="sr-only" tabindex="-1"` : "";
+        const onChange = collectActionFromNode(node, "change", locals);
+        const after = onChange ? ` ${onChange};` : "";
+        return `${indent}<input type="file"${idAttr} name=${jsStr(stateKey)}${acceptAttr}${hidden} onchange={(e) => { uiState = { ...uiState, [${jsStr(stateKey)}]: (e.currentTarget as HTMLInputElement).files?.[0] ?? null };${after} }}${aria} />`;
       }
       const ph = node.label ? ` placeholder={${compileExpr(node.label, locals)}}` : "";
       const valPath = node.bind?.value?.$;
@@ -355,7 +436,8 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
         : "";
       const changeHandler = onChange ? ` onchange={() => { ${onChange}; }}` : "";
       const keyHandler = onSubmit ? ` onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); ${onSubmit}; } }}` : "";
-      return `${indent}<input type=${jsStr(rawType)}${idAttr}${acceptAttr}${ph}${valAttr}${inputHandler}${changeHandler}${keyHandler}${aria} />`;
+      const hidden = node.visuallyHidden === true ? ` class="sr-only"` : "";
+      return `${indent}<input type=${jsStr(rawType)}${idAttr}${acceptAttr}${hidden}${ph}${valAttr}${inputHandler}${changeHandler}${keyHandler}${aria} />`;
     }
 
     case "DateInput": {
@@ -384,6 +466,25 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       const optSrc = node.bind?.options;
       const optExpr = optSrc ? `asList(getPath(ctx(), ${jsStr(optSrc.source + "." + (optSrc.field ?? "options"))}))` : "[]";
       return `${indent}<select${idAttr}${valAttr}${changeHandler}${aria}>\n${indent}  <option value="">{t("all")}</option>\n${indent}  {#each ${optExpr} as opt}<option value={opt.id ?? opt.value ?? opt}>{opt.label ?? opt.id ?? opt}</option>{/each}\n${indent}</select>`;
+    }
+
+    case "Switch": {
+      // Booleans render like the handwritten Cell: a switch button reflecting the actual value.
+      const chkPath = node.bind?.checked?.$ ?? node.bind?.value?.$;
+      const chkExpr = chkPath ? compileRef(chkPath, locals) : "false";
+      const on = `Boolean(${chkExpr})`;
+      const disabled = node.disabled === false ? "" : " disabled";
+      const rest = compileAria(
+        node.aria
+          ? { ...node.aria, role: undefined, attributes: Object.fromEntries(Object.entries(node.aria.attributes ?? {}).filter(([k]) => k !== "aria-checked")) }
+          : undefined,
+        locals,
+      );
+      return `${indent}<button type="button" role="switch" aria-checked={${on} ? "true" : "false"}${disabled}${rest}></button>`;
+    }
+
+    case "Breadcrumb": {
+      return compileBreadcrumbTrail(node, locals, indent);
     }
 
     case "Checkbox": {
@@ -416,7 +517,8 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       const onClick = collectActionFromNode(node, "click", locals);
       const clickAttr = onClick ? ` onclick={(e) => { e.preventDefault(); ${onClick}; }}` : "";
       const textExpr = compileTextValue(node, locals);
-      return `${indent}<a href="#/"${clsAttr}${clickAttr}${aria}>{${textExpr}}</a>`;
+      const hrefExpr = linkHrefExpr(node, locals);
+      return `${indent}<a href={${hrefExpr}}${clsAttr}${clickAttr}${aria}>{${textExpr}}</a>`;
     }
 
     case "Badge": {
@@ -578,6 +680,7 @@ export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
 
   const dataDef = spec.data ?? {};
   const actionsDef = spec.actions ?? {};
+  currentActions = actionsDef;
 
   // Resource list screens (/r/:dataset/:collection) compose the real List component so
   // relation display resolution, selection, pager, breadcrumbs, tabs, saved views, column
@@ -607,6 +710,8 @@ export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
   const viewHtml = compileNode(spec.view, new Set<string>(), "  ");
   const extraImports: string[] = [];
   if (viewHtml.includes("<History ")) extraImports.push('  import History from "@adminity/core-web/components/History.svelte";');
+  if (viewHtml.includes("use:kanbanBoard")) extraImports.push('  import { kanbanBoard } from "@adminity/core-web/lib/kanban";');
+  if (viewHtml.includes("<InlineEdit")) extraImports.push('  import InlineEdit from "@adminity/core-web/components/InlineEdit.svelte";');
   if (viewHtml.includes("<Dialog ")) extraImports.push('  import Dialog from "@adminity/core-web/components/Dialog.svelte";');
 
   const code = `<!-- Generated by tools/compose from ${basename(opts.specPath)}. Do not edit by hand. -->
@@ -621,6 +726,7 @@ export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
     createScreenRuntime,
     fmtSpecValue,
     getPath,
+    specHref,
   } from ${jsStr(runtimeImport)};
 
   let { routeParams = {} }: { routeParams?: Record<string, string> } = $props();
@@ -629,6 +735,7 @@ export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
   const screenActions = ${JSON.stringify(actionsDef, null, 2)};
   const screenI18n: Record<string, Record<string, string>> = ${JSON.stringify(i18n, null, 2)};
   const screenRoute = ${jsStr(route)};
+  const screenDataset = ${jsStr(/^\/r\/([^/:]+)/.exec(route)?.[1] ?? "")};
 
   let data = $state<Record<string, any>>({});
   let filters = $state<Record<string, any>>({});
