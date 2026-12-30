@@ -1,0 +1,61 @@
+{
+  "specVersion": 2,
+  "kind": "screen",
+  "id": "form",
+  "route": "/r/:dataset/:collection/new",
+  "title": {
+    "t": "create"
+  },
+  "description": "Schema-driven record create and edit form screen.",
+  "actions": {
+    "saveRecord": {
+      "type": "event",
+      "event": "saveRecord"
+    },
+    "cancel": {
+      "type": "event",
+      "event": "cancel"
+    }
+  },
+  "view": {
+    "use": "Box",
+    "as": "section",
+    "children": [
+      {
+        "use": "Text",
+        "as": "h1",
+        "text": {
+          "t": "create"
+        }
+      },
+      {
+        "use": "Form",
+        "on": {
+          "submit": "saveRecord"
+        },
+        "children": [
+          {
+            "use": "Button",
+            "variant": "primary",
+            "text": {
+              "t": "save"
+            },
+            "on": {
+              "click": "saveRecord"
+            }
+          },
+          {
+            "use": "Button",
+            "variant": "ghost",
+            "text": {
+              "t": "cancel"
+            },
+            "on": {
+              "click": "cancel"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

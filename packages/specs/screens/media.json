@@ -1,0 +1,58 @@
+{
+  "specVersion": 2,
+  "kind": "screen",
+  "id": "media",
+  "route": "/media",
+  "title": {
+    "t": "media"
+  },
+  "description": "Tenant media library grid and file upload screen.",
+  "actions": {
+    "uploadFile": {
+      "type": "event",
+      "event": "openFilePicker",
+      "params": {
+        "target": "mediaFile"
+      }
+    },
+    "submitUpload": {
+      "type": "event",
+      "event": "submitUpload"
+    }
+  },
+  "view": {
+    "use": "Box",
+    "as": "section",
+    "children": [
+      {
+        "use": "Text",
+        "as": "h1",
+        "text": {
+          "t": "media"
+        }
+      },
+      {
+        "use": "Input",
+        "name": "mediaFile",
+        "type": "file",
+        "visuallyHidden": true,
+        "label": {
+          "t": "uploadFile"
+        },
+        "on": {
+          "change": "submitUpload"
+        }
+      },
+      {
+        "use": "Button",
+        "variant": "primary",
+        "text": {
+          "t": "uploadFile"
+        },
+        "on": {
+          "click": "uploadFile"
+        }
+      }
+    ]
+  }
+}

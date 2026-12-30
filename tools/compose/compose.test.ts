@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
-import { compileManifestScreens, compileScreen } from "./svelte-emitter";
+import { compileCoreScreens, compileManifestScreens, compileScreen } from "./svelte-emitter";
 
 const specsDir = resolve(import.meta.dir, "../../packages/specs");
 
@@ -329,5 +329,18 @@ describe("tools/compose svelte-emitter", () => {
     expect(out.code).toContain('class="sr-only"');
     expect(out.code).toContain('id="f-csvFile"');
     expect(out.code).toContain("openFilePicker");
+  });
+  test("compileCoreScreens generates Login, Form, Media, Roles, Profile and TopBar screens", () => {
+    const out = mkdtempSync(join(tmpdir(), "compose-core-screens-"));
+    try {
+      const res = compileCoreScreens(join(specsDir, "screens"), out, false);
+      for (const f of ["LoginScreen.svelte", "FormScreen.svelte", "MediaScreen.svelte", "RolesScreen.svelte", "ProfileScreen.svelte", "TopbarScreen.svelte", "registry.ts"]) {
+        expect(res.files).toContain(f);
+      }
+      const check = compileCoreScreens(join(specsDir, "screens"), out, true);
+      expect(check.diffs).toEqual([]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 });

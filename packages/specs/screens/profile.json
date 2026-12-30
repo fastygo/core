@@ -1,0 +1,39 @@
+{
+  "specVersion": 2,
+  "kind": "screen",
+  "id": "profile",
+  "route": "/profile",
+  "title": {
+    "t": "profile"
+  },
+  "description": "User profile, locale, timezone and application settings screen.",
+  "actions": {
+    "saveProfile": {
+      "type": "event",
+      "event": "saveProfile"
+    }
+  },
+  "view": {
+    "use": "Box",
+    "as": "section",
+    "children": [
+      {
+        "use": "Text",
+        "as": "h1",
+        "text": {
+          "t": "profile"
+        }
+      },
+      {
+        "use": "Button",
+        "variant": "primary",
+        "text": {
+          "t": "save"
+        },
+        "on": {
+          "click": "saveProfile"
+        }
+      }
+    ]
+  }
+}

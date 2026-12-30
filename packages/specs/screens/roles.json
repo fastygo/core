@@ -1,0 +1,43 @@
+{
+  "specVersion": 2,
+  "kind": "screen",
+  "id": "roles",
+  "route": "/roles",
+  "title": {
+    "t": "roles"
+  },
+  "description": "Role permissions matrix and user role assignment screen.",
+  "actions": {
+    "createRole": {
+      "type": "event",
+      "event": "createRole"
+    },
+    "saveRole": {
+      "type": "event",
+      "event": "saveRole"
+    }
+  },
+  "view": {
+    "use": "Box",
+    "as": "section",
+    "children": [
+      {
+        "use": "Text",
+        "as": "h1",
+        "text": {
+          "t": "roles"
+        }
+      },
+      {
+        "use": "Button",
+        "variant": "primary",
+        "text": {
+          "t": "save"
+        },
+        "on": {
+          "click": "saveRole"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "specVersion": 2,
+  "kind": "screen",
+  "id": "login",
+  "route": "/login",
+  "title": {
+    "t": "signIn"
+  },
+  "description": "Authentication screen for development and Authfly password sign-in.",
+  "actions": {
+    "submitLogin": {
+      "type": "event",
+      "event": "submitLogin"
+    }
+  },
+  "view": {
+    "use": "Box",
+    "as": "div",
+    "children": [
+      {
+        "use": "Form",
+        "on": {
+          "submit": "submitLogin"
+        },
+        "children": [
+          {
+            "use": "Text",
+            "as": "h1",
+            "text": {
+              "t": "signIn"
+            }
+          },
+          {
+            "use": "FormField",
+            "slots": {
+              "label": [
+                {
+                  "use": "Label",
+                  "name": "username",
+                  "text": {
+                    "t": "username"
+                  }
+                }
+              ],
+              "control": [
+                {
+                  "use": "Input",
+                  "name": "username",
+                  "type": "text",
+                  "label": {
+                    "t": "username"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "use": "FormField",
+            "slots": {
+              "label": [
+                {
+                  "use": "Label",
+                  "name": "password",
+                  "text": {
+                    "t": "password"
+                  }
+                }
+              ],
+              "control": [
+                {
+                  "use": "Input",
+                  "name": "password",
+                  "type": "password",
+                  "label": {
+                    "t": "password"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "use": "Button",
+            "variant": "primary",
+            "text": {
+              "t": "signIn"
+            },
+            "on": {
+              "click": "submitLogin"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

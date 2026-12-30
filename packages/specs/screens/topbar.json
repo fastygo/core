@@ -1,8 +1,8 @@
 {
-  "specVersion": 1,
+  "specVersion": 2,
   "kind": "screen",
   "id": "topbar",
-  "description": "Initial stub for the top bar.",
+  "description": "Application top bar with navigation menu, search palette, notifications, theme and account menu.",
   "actions": {
     "openMenu": {
       "type": "event",

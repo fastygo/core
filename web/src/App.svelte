@@ -18,6 +18,7 @@
   import { applyTheme, getTheme, watchSystemTheme } from "./lib/prefs";
   import { generatedScreensEnabled, matchSpecRoute } from "./lib/compose";
   import { moduleScreens } from "./lib/module-screens";
+  import { coreScreens, LoginScreen, ProfileScreen } from "./generated/registry";
 
   $effect(() => {
     (async () => {
@@ -36,19 +37,24 @@
   });
 
   const parts = $derived(router.path.split("/").filter(Boolean).map(decodeURIComponent));
-  const specMatch = $derived(generatedScreensEnabled(router.search) ? matchSpecRoute(router.path, moduleScreens) : null);
+  const useGen = $derived(generatedScreensEnabled(router.search));
+  const specMatch = $derived(useGen ? matchSpecRoute(router.path, [...moduleScreens, ...coreScreens]) : null);
 </script>
 
 {#if !app.ready}
   <div class="login"><div class="skeleton" style="width: 240px"></div></div>
 {:else if !app.me || router.path === "/login"}
-  <Login />
+  {#if useGen}<LoginScreen />{:else}<Login />{/if}
 {:else}
   <Shell>
     {#key app.tenantSeq}
     {#if specMatch}
-      {@const SpecScreen = specMatch.route.component}
-      <SpecScreen routeParams={specMatch.params} />
+      {#if specMatch.route.route === "/settings"}
+        <ProfileScreen mode="settings" />
+      {:else}
+        {@const SpecScreen = specMatch.route.component}
+        <SpecScreen routeParams={specMatch.params} />
+      {/if}
     {:else if parts.length === 0}
       <Dashboard />
     {:else if parts[0] === "r" && parts.length >= 3}

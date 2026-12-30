@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
-import { compileManifestScreens } from "./svelte-emitter";
+import { compileCoreScreens, compileManifestScreens } from "./svelte-emitter";
 
 const root = resolve(import.meta.dir, "../..");
 const args = process.argv.slice(2);
@@ -49,7 +49,20 @@ if (cmd === "design") {
   } else {
     console.log(`OK: generated ${res.files.length} screen files into ${out}`);
   }
+} else if (cmd === "core-screens") {
+  const screensDir = join(root, "packages", "specs", "screens");
+  const outDir = join(root, "web", "src", "generated");
+  const res = compileCoreScreens(screensDir, outDir, checkOnly);
+  if (checkOnly) {
+    if (res.diffs.length) {
+      console.error("Generated core screens are out of date: " + res.diffs.join(", "));
+      process.exit(1);
+    }
+    console.log(`OK: ${res.files.length} generated core screen files match packages/specs/screens/*.json.`);
+  } else {
+    console.log(`OK: generated ${res.files.length} core screen files into ${outDir}`);
+  }
 } else {
-  console.error("usage: cli.ts <design|screens> [options]");
+  console.error("usage: cli.ts <design|screens|core-screens> [options]");
   process.exit(1);
 }
