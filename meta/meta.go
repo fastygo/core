@@ -43,7 +43,7 @@ type tx struct {
 	s *Store
 }
 
-var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|meta_migrations)\b`)
+var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|meta_migrations)\b`)
 
 // rewrite maps a query written with SQLite syntax and unprefixed table names to the store dialect.
 func (s *Store) rewrite(q string) string {
@@ -213,6 +213,23 @@ CREATE TABLE IF NOT EXISTS erasure_tombstones (
   PRIMARY KEY (tenant_id, dataset, collection, record_id)
 );
 CREATE INDEX IF NOT EXISTS erasure_tombstones_tenant ON erasure_tombstones (tenant_id, dataset, record_id);
+CREATE TABLE IF NOT EXISTS mcp_keys (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  name TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  role TEXT NOT NULL,
+  digest TEXT NOT NULL UNIQUE,
+  ending TEXT NOT NULL,
+  scopes TEXT NOT NULL DEFAULT '["records.read"]',
+  expires_at INTEGER NOT NULL,
+  last_used_at INTEGER NOT NULL DEFAULT 0,
+  revoked_at INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mcp_keys_tenant ON mcp_keys (tenant_id, created_at);
+CREATE INDEX IF NOT EXISTS mcp_keys_digest ON mcp_keys (digest);
 `
 
 // Open opens (or creates) the panel store at path. Use ":memory:" for tests.

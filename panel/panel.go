@@ -346,6 +346,14 @@ func (p *Panel) Principal(ctx context.Context, s meta.Session) domain.Principal 
 			}
 		}
 	}
+	if scopes, ok := mcpScopesOf(ctx); ok {
+		pii = pii && contains(scopes, "pii.read")
+		if !contains(scopes, "records.write") {
+			role = domain.RoleRead
+		} else if role == domain.RoleAdmin {
+			role = domain.RoleWrite
+		}
+	}
 	datasets := p.allowedDatasets(ctx)
 	if datasets != nil && len(datasets) == 0 {
 		return domain.NewTokenPrincipal(id)

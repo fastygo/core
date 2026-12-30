@@ -41,7 +41,7 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Queue monitor plugin | plugins | done | 64a6d78 |
 | System health plugin | plugins | done | 64a6d78 |
 | Log viewer plugin | plugins | done (panel warnings and errors, and API responses with status 500 or higher, are written to the log) | Phase 4 |
-| Backups plugin | plugins | partial (includes datasets, roles, users, activity, saved views, profiles, notifications and upload bytes; API restore reapplies erasure tombstones and scrubs history PII; retention by days; no restore button in UI yet) | Phase 4 |
+| Backups plugin | plugins | done (includes datasets, roles, users, activity, saved views, profiles, notifications and upload bytes; UI and API restore reapplies erasure tombstones and scrubs history PII; configurable retention by days) | Phase 4 |
 | Calendar plugin | plugins | done | 64a6d78 |
 | AI assistants over MCP | plugins | partial (session-only POST endpoint with two read tools; no panel JSON-RPC MCP endpoint, and advertised /mcp returns 404) | 4ed270b |
 | Plugin mechanism | plugins API | done (external plugins appear in the menu and accept GET and POST) | Phase 4 |
@@ -55,7 +55,7 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | User dashboards | admin/dashboards.go | partial (modules and apps register dashboards with hardened money/PII aggregation and per-widget loading/empty/error states; users cannot build or share dashboards in the UI) | Phase 4 |
 | Custom pages | admin/pages.go | planned (no widget, Markdown, table and form pages at custom URLs) | — |
 | Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete; PII fields store only `{field, changed: true}` with one-off scrub migration and mobile wrapping) | Phase 4 |
-| MCP API keys | plugins/mcp/keys.go | planned (no creation, expiration or revocation of MCP keys) | — |
+| MCP API keys | plugins/mcp/keys.go | done (scoped, SHA-256 hashed at rest, revocable, expiring, explicit pii.read scope only, secret shown once on creation, bearer auth on /mcp and UI management) | Phase 4 |
 | Form sections, tabs, wizards and repeaters | admin/docs/forms.md | planned (no verified equivalent for sectioned forms, wizard steps, conditional fields or repeaters) | — |
 | Custom row and header actions | admin/docs/actions.md | planned (built-in actions only; no verified declarative custom actions with input forms) | — |
 | Markdown fields and columns | admin/field/, admin/column/ | planned (no Markdown field or column) | — |

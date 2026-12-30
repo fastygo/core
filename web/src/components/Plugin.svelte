@@ -12,6 +12,55 @@
   let mcpTool = $state("list_resources");
   let mcpResult = $state("");
   let mcpBusy = $state(false);
+  let mcpKeys = $state<any[]>([]);
+  let keyName = $state("");
+  let keyDays = $state(90);
+  let keyScopes = $state<Record<string, boolean>>({ "records.read": true, "records.write": false, "pii.read": false, "modules.call": false });
+  let createdToken = $state("");
+  let keyBusy = $state(false);
+
+  async function loadMcpKeys() {
+    if (name !== "mcp") return;
+    try {
+      const out = await api("/plugins/mcp/keys");
+      mcpKeys = out.keys ?? [];
+    } catch {
+      mcpKeys = [];
+    }
+  }
+  $effect(() => {
+    if (name === "mcp") { createdToken = ""; loadMcpKeys(); }
+  });
+  async function createMcpKey(e: SubmitEvent) {
+    e.preventDefault();
+    keyBusy = true;
+    createdToken = "";
+    try {
+      const scopes = Object.keys(keyScopes).filter((k) => keyScopes[k]);
+      const out = await api("/plugins/mcp/keys", { method: "POST", json: { name: keyName, scopes, expiresInDays: Number(keyDays) || 90 } });
+      createdToken = out.token ?? "";
+      keyName = "";
+      await loadMcpKeys();
+      toast(t("saved"));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    } finally {
+      keyBusy = false;
+    }
+  }
+  async function revokeMcpKey(id: string) {
+    try {
+      await api("/plugins/mcp/keys/" + encodeURIComponent(id), { method: "DELETE" });
+      await loadMcpKeys();
+      toast(t("revoked"));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
+  async function restoreBackup(bname: string) {
+    if (!confirm(t("restoreConfirm"))) return;
+    await act("/plugins/backups/" + encodeURIComponent(bname) + "/restore", "POST");
+  }
   async function runMcpTool() {
     mcpBusy = true;
     try {
@@ -129,7 +178,7 @@
     <tbody>
       {#each data.backups ?? [] as b}
         <tr><td>{b.name}</td><td>{formatDateTime(b.createdAt, app.locale)}</td><td>{bytes(b.size)}</td><td>{b.kind}</td>
-          <td class="row"><button class="sm" onclick={() => download("/plugins/backups/" + b.name, b.name)}>{t("download")}</button><button class="sm danger" onclick={() => act("/plugins/backups/" + b.name, "DELETE")}>{t("delete")}</button></td></tr>
+          <td class="row"><button class="sm" onclick={() => download("/plugins/backups/" + b.name, b.name)}>{t("download")}</button><button class="sm" onclick={() => restoreBackup(b.name)}>{t("restore")}</button><button class="sm danger" onclick={() => act("/plugins/backups/" + b.name, "DELETE")}>{t("delete")}</button></td></tr>
       {:else}<tr><td colspan="5" class="empty">{t("empty")}</td></tr>{/each}
     </tbody>
   </table></div></section>
@@ -175,6 +224,42 @@
     </div>
     {#if mcpResult}<pre style="margin: 0; padding: 12px; background: var(--muted); border-radius: var(--radius); overflow: auto; max-height: 280px">{mcpResult}</pre>{/if}
   </div></section>
+  <section class="card">
+    <div class="card-head"><h2>{t("apiKeys")}</h2><span class="badge">{mcpKeys.length}</span></div>
+    <div class="card-body stack">
+      {#if createdToken}
+        <div class="card" role="status" style="padding: 12px; background: var(--muted)">
+          <strong>{t("keyCreatedOnce")}</strong>
+          <div class="row" style="margin-top: 8px">
+            <code style="word-break: break-all">{createdToken}</code>
+            <button class="sm" type="button" onclick={() => { navigator.clipboard?.writeText(createdToken); toast(t("copiedKey")); }}>{t("copyKey")}</button>
+          </div>
+        </div>
+      {/if}
+      <form class="row" style="flex-wrap: wrap; gap: 8px" onsubmit={createMcpKey}>
+        <input placeholder={t("keyName")} bind:value={keyName} required style="min-width: 180px; width: auto" />
+        <input type="number" min="1" max="365" bind:value={keyDays} aria-label={t("expiresInDays")} style="width: 84px" />
+        {#each ["records.read", "records.write", "pii.read", "modules.call"] as sc}
+          <label class="row" style="gap: 4px"><input type="checkbox" bind:checked={keyScopes[sc]} /><span>{sc}</span></label>
+        {/each}
+        <button class="primary" type="submit" disabled={keyBusy}>{t("createKey")}</button>
+      </form>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>{t("keyName")}</th><th>{t("keyEnding")}</th><th>{t("scopes")}</th><th>{t("expires")}</th><th></th></tr></thead>
+        <tbody>
+          {#each mcpKeys as k}
+            <tr>
+              <td>{k.name}</td>
+              <td><code>…{k.ending}</code></td>
+              <td>{#each k.scopes ?? [] as sc}<span class="badge">{sc}</span> {/each}</td>
+              <td class="muted">{formatDateTime(k.expiresAt, app.locale)}</td>
+              <td>{#if k.revokedAt}<span class="badge danger">{t("revoked")}</span>{:else}<button class="sm danger" type="button" onclick={() => revokeMcpKey(k.id)}>{t("revoke")}</button>{/if}</td>
+            </tr>
+          {:else}<tr><td colspan="5" class="empty">{t("empty")}</td></tr>{/each}
+        </tbody>
+      </table></div>
+    </div>
+  </section>
 {:else if data}
   <section class="card"><div class="card-body">
     <pre style="margin: 0; overflow: auto">{JSON.stringify(data, null, 2)}</pre>

@@ -432,6 +432,9 @@ func (p *Panel) registerPluginRoutes(base string) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"month": month, "events": events, "sources": sources})
 	})
+	p.api("GET "+b+"mcp/keys", p.handleMCPKeysList)
+	p.api("POST "+b+"mcp/keys", p.handleMCPKeyCreate)
+	p.api("DELETE "+b+"mcp/keys/{id}", p.handleMCPKeyRevoke)
 	p.api("GET "+b+"mcp", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.pluginGuard(w, r, s, "mcp") {
 			return

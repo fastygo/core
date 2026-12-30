@@ -55,16 +55,32 @@ func (p *Panel) MCPHandler() http.Handler {
 			server.ServeHTTP(w, r)
 			return
 		}
-		s, ok := p.session(r)
-		if !ok {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
-			return
-		}
-		if r.Header.Get("X-CSRF-Token") != s.CSRF {
-			writeErr(w, http.StatusForbidden, "csrf", "Missing or invalid CSRF token.")
-			return
+		var s meta.Session
+		var keyScopes []string
+		bearer := false
+		if r.Header.Get("Authorization") != "" {
+			var ok bool
+			s, keyScopes, ok = p.authMCPBearer(r)
+			if !ok {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
+				return
+			}
+			bearer = true
+		} else {
+			var ok bool
+			s, ok = p.session(r)
+			if !ok {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
+				return
+			}
+			if r.Header.Get("X-CSRF-Token") != s.CSRF {
+				writeErr(w, http.StatusForbidden, "csrf", "Missing or invalid CSRF token.")
+				return
+			}
 		}
 		if !p.Can(r.Context(), s.Role, "plugin:mcp", "read") {
 			writeErr(w, http.StatusForbidden, "forbidden", "MCP plugin not allowed.")
@@ -76,6 +92,9 @@ func (p *Panel) MCPHandler() http.Handler {
 			return
 		}
 		ctx = context.WithValue(ctx, mcpSessionKey{}, s)
+		if bearer {
+			ctx = context.WithValue(ctx, mcpScopesKey{}, keyScopes)
+		}
 		r = r.WithContext(ctx)
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
 		if err != nil {
@@ -156,6 +175,13 @@ func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([
 		if !p.Can(ctx, s.Role, res.Key(), op) {
 			return body, "forbidden"
 		}
+		reqScope := "records.read"
+		if name == "records.create" {
+			reqScope = "records.write"
+		}
+		if !mcpKeyHasScope(ctx, reqScope) {
+			return body, "forbidden"
+		}
 		if res.TenantField != "" {
 			if name == "records.query" {
 				filter, _ := args["filter"].(map[string]any)
@@ -175,6 +201,9 @@ func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([
 			}
 		}
 	default:
+		if !mcpKeyHasScope(ctx, "modules.call") && !mcpKeyHasScope(ctx, "records.write") {
+			return body, "forbidden"
+		}
 		// Module tools act on a dataset; the dataset must belong to the active tenant.
 		if ds, _ := args["datasetId"].(string); ds != "" {
 			if allowed := p.allowedDatasets(ctx); allowed != nil && !contains(allowed, ds) {
@@ -237,6 +266,13 @@ func (p *Panel) scopeMCPResponse(r *http.Request, s meta.Session, body []byte) [
 			data, _ := rm["data"].(map[string]any)
 			if !recordInTenant(ctx, res, data) {
 				continue
+			}
+			if !mcpKeyHasScope(ctx, "pii.read") && data != nil {
+				for _, f := range res.Fields {
+					if f.PII {
+						delete(data, f.Name)
+					}
+				}
 			}
 			kept = append(kept, item)
 		}
