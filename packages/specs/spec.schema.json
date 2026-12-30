@@ -1365,6 +1365,10 @@
               }
             ]
           }
+        },
+        "columns": {
+          "$ref": "#/$defs/responsiveColumns",
+          "description": "Grid column count, fixed or per breakpoint (e.g. {base: 1, lg: 2})."
         }
       },
       "additionalProperties": false,
@@ -1520,6 +1524,24 @@
           "required": [
             "type",
             "event"
+          ]
+        },
+        {
+          "type": "object",
+          "description": "Reloads one named screen data source, or all screen data sources when source is omitted.",
+          "properties": {
+            "type": {
+              "const": "reload"
+            },
+            "source": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+              "description": "Optional key from the screen's data map to reload."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
           ]
         }
       ]
@@ -3118,6 +3140,53 @@
           "default"
         ]
       }
+    },
+    "responsiveColumns": {
+      "description": "Fixed column count (1-12) or per-breakpoint column counts (base, sm, md, lg, xl, 2xl).",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        {
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "sm": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "md": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "lg": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "xl": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "2xl": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      ]
     }
   }
 }

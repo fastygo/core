@@ -269,4 +269,26 @@ describe("specification version 2", () => {
     expect(files.length).toBeGreaterThanOrEqual(35);
     expect(errors()).toEqual([]);
   });
+
+  test("accepts per-breakpoint columns, reload actions, and text/label keys on design components", () => {
+    change("list.json", (d) => {
+      d.view.columns = { base: 1, lg: 2 };
+      d.actions.retry = { type: "reload", source: "records" };
+      d.actions.retryAll = { type: "reload" };
+    });
+    core("design/components/timeline.json", (d) => {
+      d.parts.root.text = { t: "history.empty" };
+      d.parts.root.label = { t: "history.retry" };
+    });
+    expect(errors()).toEqual([]);
+
+    change("list.json", (d) => { d.view.columns = { base: 1, huge: 4 }; });
+    fails(/list\.json#\/view\/columns/);
+
+    change("list.json", (d) => { d.view.columns = 2; });
+    core("design/components/timeline.json", (d) => {
+      d.parts.root.text = { t: "unknown.missingKey" };
+    });
+    fails(/unknown translation key "unknown\.missingKey"/);
+  });
 });

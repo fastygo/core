@@ -1213,6 +1213,14 @@
           "type": "string",
           "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
           "description": "Path to the currency code used by format money."
+        },
+        "text": {
+          "$ref": "../spec.schema.json#/$defs/translation",
+          "description": "Visible text translation key for this part."
+        },
+        "label": {
+          "$ref": "../spec.schema.json#/$defs/translation",
+          "description": "Label translation key for this part."
         }
       },
       "additionalProperties": false
@@ -1988,6 +1996,14 @@
           "type": "string",
           "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
           "description": "Path to the currency code used by format money."
+        },
+        "text": {
+          "$ref": "../spec.schema.json#/$defs/translation",
+          "description": "Visible text translation key for this part."
+        },
+        "label": {
+          "$ref": "../spec.schema.json#/$defs/translation",
+          "description": "Label translation key for this part."
         }
       },
       "additionalProperties": false
