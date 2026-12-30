@@ -122,7 +122,7 @@ func TestUploadLimitMediaRecordsAndBlobGC(t *testing.T) {
 	}
 }
 
-func TestDefaultBlobDeleterIsNoop(t *testing.T) {
+func TestDefaultBlobDeleterUsesStore(t *testing.T) {
 	ctx := context.Background()
 	st := openCore(t)
 	svc := service.NewCoreService(st, st, st, st, st)
@@ -135,8 +135,12 @@ func TestDefaultBlobDeleterIsNoop(t *testing.T) {
 	if err != nil || len(got) != 1 {
 		t.Fatalf("collect = %v, %v", got, err)
 	}
-	if blobs, _ := st.ListBlobs(ctx); len(blobs) != 1 {
-		t.Fatalf("no-op deleter removed blobs: %v", blobs)
+	if blobs, _ := st.ListBlobs(ctx); len(blobs) != 0 {
+		t.Fatalf("store deleter left blobs: %v", blobs)
+	}
+	// Idempotent: collecting again succeeds.
+	if _, err := p.CollectBlobs(ctx); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -61,7 +61,7 @@ type Config struct {
 	MediaDataset string
 	// MaxUploadBytes limits one upload. Default 25 MB.
 	MaxUploadBytes int64
-	// BlobDeleter removes unreferenced blobs during garbage collection. Default: no-op until fastygo/server adds DeleteBlob.
+	// BlobDeleter removes unreferenced blobs during garbage collection. Default: Config.Media when it implements DeleteBlob.
 	BlobDeleter BlobDeleter
 	// Datasets limits the panel to these datasets; empty means every dataset.
 	Datasets []string
@@ -103,7 +103,10 @@ type Panel struct {
 	mediaReady bool
 
 	erasureHooks []ErasureHook
-	restoreHooks []func(context.Context) error
+
+	tenantFieldsMu   sync.Mutex
+	tenantFieldsDone map[string]bool
+	restoreHooks     []func(context.Context) error
 
 	policies      []FieldPolicy
 	presentations []FieldPresentation
@@ -375,6 +378,10 @@ func decode(r *http.Request, v any) error {
 // Dataset access is narrowed to Config.Datasets and the active tenant's Datasets;
 // PII access requires the role to hold the "pii" (or "*") grant.
 func (p *Panel) Principal(ctx context.Context, s meta.Session) domain.Principal {
+	return p.bindTenant(ctx, p.sessionPrincipal(ctx, s))
+}
+
+func (p *Panel) sessionPrincipal(ctx context.Context, s meta.Session) domain.Principal {
 	id := s.UserID
 	if id == "" {
 		id = s.Username
@@ -595,6 +602,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
+			p.registerTenantField(ctx, res)
 			out = append(out, p.applyResourceActions(ctx, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(applyTenantField(ctx, res))))))
 		}
 	}

@@ -24,7 +24,7 @@ content-addressed blobs through `ports.MediaStore`. The admin core must use fast
 - **Delete** moves the tenant's media record to the trash state (`trashed = true`). It does not delete the blob.
 - **Garbage collection** is reference counted. `Panel.UnreferencedBlobs` lists blobs that no `media` record
   references, counting trashed records as references. `Panel.CollectBlobs` passes them to
-  `panel.Config.BlobDeleter`. The default deleter is a no-op until fastygo/server adds deletion.
+  `panel.Config.BlobDeleter`. By default the panel deletes through the media store (`DeleteBlob`, fastygo/server a6edafd).
 - **Size limit** is `panel.Config.MaxUploadBytes`, default 25 MB (previously 10 MB). The request body is limited
   with `http.MaxBytesReader` before the file is read, and the file size is checked before and after reading.
 - **Backups are not media.** Core keeps a small backup-file storage interface, `storage.Blobs` with directory and

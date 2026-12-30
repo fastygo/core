@@ -189,7 +189,16 @@ func (p *Panel) handleGet(w http.ResponseWriter, r *http.Request, s meta.Session
 			if f.Target != res.Collection || (f.Control != "belongsTo" && f.Control != "manyToMany") {
 				continue
 			}
-			recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), other.Dataset, other.Collection)
+			var recs []domain.Record
+			var err error
+			if f.Control == "belongsTo" {
+				// Equality on a scalar reference is filtered by the store.
+				var page domain.Page
+				page, err = p.svc.ListRecordsQuery(r.Context(), p.Principal(r.Context(), s), other.Dataset, other.Collection, domain.ListQuery{Filters: []domain.Eq{{Field: f.Name, Value: id}}})
+				recs = page.Records
+			} else {
+				recs, err = p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), other.Dataset, other.Collection)
+			}
 			if err != nil {
 				continue
 			}

@@ -64,12 +64,13 @@ var mediaModel = []byte(`{
   ]
 }`)
 
-// BlobDeleter removes an unreferenced blob. fastygo/server's MediaStore has no DeleteBlob yet,
-// so the default implementation does nothing and blobs stay until the server adds deletion.
+// BlobDeleter removes an unreferenced blob. By default the panel uses Config.Media when it
+// implements DeleteBlob (fastygo/server SQL and memory stores do); otherwise nothing is deleted.
 type BlobDeleter interface {
 	DeleteBlob(ctx context.Context, digest string) error
 }
 
+// unsupportedBlobDeleter is used when Config.Media cannot delete blobs.
 type noopBlobDeleter struct{}
 
 func (noopBlobDeleter) DeleteBlob(context.Context, string) error { return nil }
@@ -446,8 +447,8 @@ func (p *Panel) UnreferencedBlobs(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-// CollectBlobs deletes unreferenced blobs through the BlobDeleter hook and returns the
-// digests it processed. With the default no-op hook nothing is deleted.
+// CollectBlobs deletes unreferenced blobs through the BlobDeleter hook, or through the media
+// store's DeleteBlob, and returns the digests it processed.
 func (p *Panel) CollectBlobs(ctx context.Context) ([]string, error) {
 	unref, err := p.UnreferencedBlobs(ctx)
 	if err != nil {
@@ -455,7 +456,11 @@ func (p *Panel) CollectBlobs(ctx context.Context) ([]string, error) {
 	}
 	d := p.cfg.BlobDeleter
 	if d == nil {
-		d = noopBlobDeleter{}
+		if sd, ok := p.cfg.Media.(BlobDeleter); ok {
+			d = sd
+		} else {
+			d = noopBlobDeleter{}
+		}
 	}
 	for _, digest := range unref {
 		if err := d.DeleteBlob(ctx, digest); err != nil {
