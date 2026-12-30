@@ -1,5 +1,6 @@
 // Minimal i18n: English and Russian dictionaries, locale kept in localStorage.
-export type Locale = "en" | "ru";
+export type Locale = "en" | "ru" | "ar";
+export function isRTL(l: string): boolean { return l === "ar" || l === "he" || l === "fa" || l === "ur"; }
 
 const en: Record<string, string> = {
   dashboard: "Dashboard", resources: "Resources", plugins: "Plugins", roles: "Roles", appearance: "Appearance",
@@ -15,7 +16,7 @@ const en: Record<string, string> = {
   required: "Required", details: "Details", related: "Related", createdAt: "Created", updatedAt: "Updated", deletedAt: "Deleted",
   theme: "Theme", light: "Light", dark: "Dark", system: "System", skin: "Skin", density: "Density", comfortable: "Comfortable", compact: "Compact", language: "Language",
   menu: "Menu", close: "Close", records: "records", recentActivity: "Recent activity", noActivity: "No activity yet", byDay: "Records created per day",
-  yes: "Yes", no: "No", none: "—", apply: "Apply", from: "From", to: "To", retry: "Retry", history: "History", historyEmpty: "No changes yet", historyError: "History could not be loaded.", changed: "changed", historyAction_created: "created", historyAction_updated: "updated", historyAction_deleted: "deleted", historyAction_restored: "restored", historyAction_deleted_forever: "deleted forever", step: "Step", addItem: "Add item", remove: "Remove", write: "Write", preview: "Preview", addImages: "Add images", items: "items", download: "Download", restoreConfirm: "Restore this backup? Records created after the backup will be removed.", apiKeys: "MCP API keys", keyName: "Key name", keyEnding: "Ending", scopes: "Scopes", expires: "Expires", expiresInDays: "Days", createKey: "Create key", revoke: "Revoke", revoked: "Revoked", keyCreatedOnce: "Copy this key now. It will not be shown again.", copyKey: "Copy", copiedKey: "Copied", newDashboard: "New dashboard", dashboardTitle: "Title", sharedDashboard: "Share with workspace", widgets: "Widgets", deleteConfirm: "Delete this dashboard?",
+  yes: "Yes", no: "No", none: "—", apply: "Apply", from: "From", to: "To", retry: "Retry", history: "History", historyEmpty: "No changes yet", historyError: "History could not be loaded.", changed: "changed", historyAction_created: "created", historyAction_updated: "updated", historyAction_deleted: "deleted", historyAction_restored: "restored", historyAction_deleted_forever: "deleted forever", step: "Step", addItem: "Add item", remove: "Remove", write: "Write", preview: "Preview", addImages: "Add images", items: "items", download: "Download", restoreConfirm: "Restore this backup? Records created after the backup will be removed.", apiKeys: "MCP API keys", keyName: "Key name", keyEnding: "Ending", scopes: "Scopes", expires: "Expires", expiresInDays: "Days", createKey: "Create key", revoke: "Revoke", revoked: "Revoked", keyCreatedOnce: "Copy this key now. It will not be shown again.", copyKey: "Copy", copiedKey: "Copied", newDashboard: "New dashboard", dashboardTitle: "Title", sharedDashboard: "Share with workspace", widgets: "Widgets", deleteConfirm: "Delete this dashboard?", settings: "Settings", runAction: "Run",
   impersonating: "You are signed in as", leaveImpersonation: "Back to my account", signInAs: "Sign in as",
   users: "Users", role: "Role", addRole: "Add role", noAccess: "You may not view this page.",
   shortcuts: "Keyboard shortcuts", unsaved: "You have unsaved changes. Leave this page?",
@@ -41,7 +42,7 @@ const ru: Record<string, string> = {
   required: "Обязательное поле", details: "Детали", related: "Связанные", createdAt: "Создано", updatedAt: "Изменено", deletedAt: "Удалено",
   theme: "Тема", light: "Светлая", dark: "Тёмная", system: "Системная", skin: "Скин", density: "Плотность", comfortable: "Обычная", compact: "Компактная", language: "Язык",
   menu: "Меню", close: "Закрыть", records: "записей", recentActivity: "Последние действия", noActivity: "Действий пока нет", byDay: "Записи по дням",
-  yes: "Да", no: "Нет", none: "—", apply: "Применить", from: "С", to: "По", retry: "Повторить", history: "История", historyEmpty: "Изменений пока нет", historyError: "Не удалось загрузить историю.", changed: "изменено", historyAction_created: "создано", historyAction_updated: "обновлено", historyAction_deleted: "удалено", historyAction_restored: "восстановлено", historyAction_deleted_forever: "удалено навсегда", step: "Шаг", addItem: "Добавить элемент", remove: "Удалить", write: "Редактор", preview: "Предпросмотр", addImages: "Добавить изображения", items: "эл.", download: "Скачать", restoreConfirm: "Восстановить эту резервную копию? Записи, созданные после неё, будут удалены.", apiKeys: "API-ключи MCP", keyName: "Название ключа", keyEnding: "Окончание", scopes: "Права", expires: "Истекает", expiresInDays: "Дней", createKey: "Создать ключ", revoke: "Отозвать", revoked: "Отозван", keyCreatedOnce: "Скопируйте ключ сейчас. Он больше не будет показан.", copyKey: "Копировать", copiedKey: "Скопировано", newDashboard: "Новый дашборд", dashboardTitle: "Название", sharedDashboard: "Поделиться с командой", widgets: "Виджеты", deleteConfirm: "Удалить этот дашборд?",
+  yes: "Да", no: "Нет", none: "—", apply: "Применить", from: "С", to: "По", retry: "Повторить", history: "История", historyEmpty: "Изменений пока нет", historyError: "Не удалось загрузить историю.", changed: "изменено", historyAction_created: "создано", historyAction_updated: "обновлено", historyAction_deleted: "удалено", historyAction_restored: "восстановлено", historyAction_deleted_forever: "удалено навсегда", step: "Шаг", addItem: "Добавить элемент", remove: "Удалить", write: "Редактор", preview: "Предпросмотр", addImages: "Добавить изображения", items: "эл.", download: "Скачать", restoreConfirm: "Восстановить эту резервную копию? Записи, созданные после неё, будут удалены.", apiKeys: "API-ключи MCP", keyName: "Название ключа", keyEnding: "Окончание", scopes: "Права", expires: "Истекает", expiresInDays: "Дней", createKey: "Создать ключ", revoke: "Отозвать", revoked: "Отозван", keyCreatedOnce: "Скопируйте ключ сейчас. Он больше не будет показан.", copyKey: "Копировать", copiedKey: "Скопировано", newDashboard: "Новый дашборд", dashboardTitle: "Название", sharedDashboard: "Поделиться с командой", widgets: "Виджеты", deleteConfirm: "Удалить этот дашборд?", settings: "Настройки", runAction: "Выполнить",
   impersonating: "Вы вошли как", leaveImpersonation: "Вернуться в свой аккаунт", signInAs: "Войти как",
   users: "Пользователи", role: "Роль", addRole: "Добавить роль", noAccess: "У вас нет доступа к этой странице.",
   shortcuts: "Горячие клавиши", unsaved: "Есть несохранённые изменения. Покинуть страницу?",
@@ -53,14 +54,26 @@ const ru: Record<string, string> = {
   workspace: "Пространство", workspaceSwitchFailed: "Не удалось переключить пространство.",
 };
 
-const dicts: Record<Locale, Record<string, string>> = { en, ru };
 
+
+const ar: Partial<typeof en> = {
+  dashboard: "لوحة التحكم", search: "بحث", new: "جديد", edit: "تعديل", save: "حفظ", create: "إنشاء", cancel: "إلغاء", delete: "حذف",
+  restore: "استعادة", trash: "سلة المهملات", export: "تصدير", profile: "الملف الشخصي", roles: "الأدوار", appearance: "المظهر",
+  media: "الوسائط", settings: "الإعدادات", language: "اللغة", timezone: "المنطقة الزمنية", displayName: "الاسم", email: "البريد الإلكتروني",
+  role: "الدور", details: "التفاصيل", history: "السجل", empty: "لا توجد بيانات", saved: "تم الحفظ", deleted: "تم الحذف",
+  yes: "نعم", no: "لا", none: "—", apply: "تطبيق", close: "إغلاق", back: "رجوع", next: "التالي", step: "خطوة",
+  addItem: "إضافة عنصر", remove: "إزالة", write: "كتابة", preview: "معاينة", runAction: "تنفيذ",
+};
+const dicts: Record<Locale, Record<string, string>> = { en, ru, ar: { ...en, ...ar } as Record<string, string> };
 export function detectLocale(): Locale {
   try {
     const saved = localStorage.getItem("adminity.locale");
-    if (saved === "ru" || saved === "en") return saved;
+    if (saved === "ru" || saved === "en" || saved === "ar") return saved;
   } catch {}
-  return navigator.language?.toLowerCase().startsWith("ru") ? "ru" : "en";
+  const nav = navigator.language?.toLowerCase() ?? "";
+  if (nav.startsWith("ru")) return "ru";
+  if (nav.startsWith("ar")) return "ar";
+  return "en";
 }
 
 export function translate(locale: Locale, k: string): string {

@@ -53,6 +53,7 @@
   <a href={href("/profile")} class={{ active: active("/profile") }} onclick={onnavigate}><Icon name="user" />{t("profile")}</a>
   {#if isAdmin}
     <a href={href("/roles")} class={{ active: active("/roles") }} onclick={onnavigate}><Icon name="shield" />{t("roles")}</a>
+    <a href={href("/settings")} class={{ active: active("/settings") }} aria-current={active("/settings") ? "page" : undefined} onclick={onnavigate}><Icon name="settings" />{t("settings")}</a>
   {/if}
   <a href={href("/appearance")} class={{ active: active("/appearance") }} onclick={onnavigate}><Icon name="palette" />{t("appearance")}</a>
 </nav>

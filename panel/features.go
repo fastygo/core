@@ -10,6 +10,7 @@ import (
 	"github.com/fastygo/server/pkg/domain"
 
 	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/schema"
 )
 
 // ExternalPlugin lets host apps register custom plugins without modifying Adminity.
@@ -235,4 +236,281 @@ func (p *Panel) handleMCPCall(w http.ResponseWriter, r *http.Request, s meta.Ses
 	default:
 		writeErr(w, http.StatusBadRequest, "unknown_tool", "Unknown MCP tool.")
 	}
+}
+
+// ActionRequest is passed to a CustomAction handler.
+type ActionRequest struct {
+	Session    meta.Session
+	TenantID   string
+	Dataset    string
+	Collection string
+	RecordID   string
+	Record     *domain.Record
+	Input      map[string]any
+}
+
+// ActionResult is returned to the panel UI after running a custom action.
+type ActionResult struct {
+	Message string         `json:"message,omitempty"`
+	Data    map[string]any `json:"data,omitempty"`
+}
+
+// CustomAction registers a declarative row or header action on a resource.
+type CustomAction struct {
+	Name       string
+	Label      string
+	Scope      string // "row" or "header"
+	Dataset    string
+	Collection string
+	Grant      string // defaults to "update"
+	Tone       string // "", "primary", "danger"
+	Confirm    string
+	Fields     []schema.ActionField
+	Run        func(ctx context.Context, req ActionRequest) (ActionResult, error)
+}
+
+// AddAction registers a custom row or header action on a resource.
+func (p *Panel) AddAction(a CustomAction) {
+	if a.Name == "" || a.Run == nil {
+		return
+	}
+	if a.Label == "" {
+		a.Label = a.Name
+	}
+	if a.Scope != "row" && a.Scope != "header" {
+		a.Scope = "row"
+	}
+	if a.Grant == "" {
+		a.Grant = "update"
+	}
+	p.mu.Lock()
+	p.actions = append(p.actions, a)
+	p.mu.Unlock()
+}
+
+func (p *Panel) applyResourceActions(ctx context.Context, res schema.Resource) schema.Resource {
+	p.mu.Lock()
+	all := append([]CustomAction(nil), p.actions...)
+	p.mu.Unlock()
+	for _, a := range all {
+		if (a.Dataset != "" && a.Dataset != res.Dataset) || (a.Collection != "" && a.Collection != res.Collection) {
+			continue
+		}
+		res.Actions = append(res.Actions, schema.ResourceAction{
+			Name:    a.Name,
+			Label:   a.Label,
+			Scope:   a.Scope,
+			Tone:    a.Tone,
+			Confirm: a.Confirm,
+			Fields:  append([]schema.ActionField(nil), a.Fields...),
+		})
+	}
+	return res
+}
+
+func (p *Panel) findAction(dataset, collection, name, scope string) (CustomAction, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, a := range p.actions {
+		if a.Name == name && a.Scope == scope &&
+			(a.Dataset == "" || a.Dataset == dataset) &&
+			(a.Collection == "" || a.Collection == collection) {
+			return a, true
+		}
+	}
+	return CustomAction{}, false
+}
+
+func (p *Panel) handleResourceAction(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	p.runCustomAction(w, r, s, "header", "")
+}
+
+func (p *Panel) handleRowAction(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	p.runCustomAction(w, r, s, "row", r.PathValue("id"))
+}
+
+func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.Session, scope, recordID string) {
+	res, err := p.Resource(r.Context(), r.PathValue("dataset"), r.PathValue("collection"))
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	act, ok := p.findAction(res.Dataset, res.Collection, r.PathValue("name"), scope)
+	if !ok {
+		writeErr(w, http.StatusNotFound, "not_found", "Action not found.")
+		return
+	}
+	if !p.Can(r.Context(), s.Role, res.Key(), act.Grant) {
+		writeErr(w, http.StatusForbidden, "forbidden", "You do not have permission to run this action.")
+		return
+	}
+	var body struct {
+		Input map[string]any `json:"input"`
+	}
+	_ = decode(r, &body)
+	if body.Input == nil {
+		body.Input = map[string]any{}
+	}
+	errs := map[string]string{}
+	for _, f := range act.Fields {
+		if f.Required {
+			v, exists := body.Input[f.Name]
+			if !exists || v == nil || strings.TrimSpace(str(v)) == "" {
+				errs[f.Name] = "required"
+			}
+		}
+	}
+	if len(errs) > 0 {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{"code": "validation", "message": "Fix the highlighted fields.", "fields": errs}})
+		return
+	}
+	var recPtr *domain.Record
+	if scope == "row" {
+		rec, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, recordID)
+		if err != nil {
+			coreErr(w, err)
+			return
+		}
+		if res.TenantField != "" && str(rec.Data[res.TenantField]) != activeTenantID(r.Context()) {
+			writeErr(w, http.StatusNotFound, "not_found", "Record not found.")
+			return
+		}
+		recPtr = &rec
+	}
+	out, err := act.Run(r.Context(), ActionRequest{
+		Session:    s,
+		TenantID:   activeTenantID(r.Context()),
+		Dataset:    res.Dataset,
+		Collection: res.Collection,
+		RecordID:   recordID,
+		Record:     recPtr,
+		Input:      body.Input,
+	})
+	if err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, "action_failed", err.Error())
+		return
+	}
+	_ = p.meta.LogActivity(r.Context(), meta.Activity{TenantID: activeTenantID(r.Context()), Actor: s.Username, Action: "action:" + act.Name, Dataset: res.Dataset, Collection: res.Collection, RecordID: recordID})
+	if out.Message == "" {
+		out.Message = act.Label + " completed."
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// SettingDef describes one tenant-scoped application setting.
+type SettingDef struct {
+	Key         string   `json:"key"`
+	Label       string   `json:"label"`
+	Type        string   `json:"type"` // "text", "number", "boolean", "select"
+	Description string   `json:"description,omitempty"`
+	Default     string   `json:"default,omitempty"`
+	Options     []string `json:"options,omitempty"`
+}
+
+// AddSetting registers an application setting shown on the Settings screen.
+func (p *Panel) AddSetting(def SettingDef) {
+	if def.Key == "" {
+		return
+	}
+	if def.Label == "" {
+		def.Label = def.Key
+	}
+	if def.Type == "" {
+		def.Type = "text"
+	}
+	p.mu.Lock()
+	p.settings = append(p.settings, def)
+	p.mu.Unlock()
+}
+
+func (p *Panel) settingDefs() []SettingDef {
+	defs := []SettingDef{
+		{Key: "site_name", Label: "Site name", Type: "text", Default: p.cfg.Brand},
+		{Key: "default_locale", Label: "Default language", Type: "select", Default: "en", Options: []string{"en", "ru", "ar"}},
+		{Key: "default_timezone", Label: "Default timezone", Type: "text", Default: "UTC"},
+		{Key: "items_per_page", Label: "Default page size", Type: "select", Default: "25", Options: []string{"10", "25", "50", "100"}},
+		{Key: "maintenance_mode", Label: "Maintenance mode", Type: "boolean", Default: "false"},
+	}
+	p.mu.Lock()
+	defs = append(defs, p.settings...)
+	p.mu.Unlock()
+	return defs
+}
+
+func (p *Panel) handleSettingsGet(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	if !p.Can(r.Context(), s.Role, "*", "roles") {
+		writeErr(w, http.StatusForbidden, "forbidden", "Only administrators can manage application settings.")
+		return
+	}
+	saved, err := p.meta.AppSettings(r.Context(), activeTenantID(r.Context()))
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	defs := p.settingDefs()
+	values := map[string]string{}
+	for _, d := range defs {
+		if v, ok := saved[d.Key]; ok {
+			values[d.Key] = v
+		} else {
+			values[d.Key] = d.Default
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"definitions": defs, "values": values})
+}
+
+func (p *Panel) handleSettingsPatch(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	if !p.Can(r.Context(), s.Role, "*", "roles") {
+		writeErr(w, http.StatusForbidden, "forbidden", "Only administrators can manage application settings.")
+		return
+	}
+	var body struct {
+		Values map[string]string `json:"values"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid JSON.")
+		return
+	}
+	allowed := map[string]SettingDef{}
+	for _, d := range p.settingDefs() {
+		allowed[d.Key] = d
+	}
+	toSave := map[string]string{}
+	errs := map[string]string{}
+	for k, v := range body.Values {
+		def, ok := allowed[k]
+		if !ok {
+			continue
+		}
+		if k == "default_timezone" && v != "" {
+			if _, err := time.LoadLocation(v); err != nil {
+				errs[k] = "invalid_timezone"
+				continue
+			}
+		}
+		if def.Type == "select" && len(def.Options) > 0 && v != "" {
+			valid := false
+			for _, o := range def.Options {
+				if o == v {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				errs[k] = "invalid_option"
+				continue
+			}
+		}
+		toSave[k] = v
+	}
+	if len(errs) > 0 {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{"code": "validation", "message": "Fix the highlighted settings.", "fields": errs}})
+		return
+	}
+	if err := p.meta.PutAppSettings(r.Context(), activeTenantID(r.Context()), toSave); err != nil {
+		coreErr(w, err)
+		return
+	}
+	_ = p.meta.LogActivity(r.Context(), meta.Activity{TenantID: activeTenantID(r.Context()), Actor: s.Username, Action: "settings.update", Collection: "settings"})
+	p.handleSettingsGet(w, r, s)
 }

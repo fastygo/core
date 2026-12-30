@@ -43,7 +43,7 @@ type tx struct {
 	s *Store
 }
 
-var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|user_dashboards|meta_migrations)\b`)
+var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|user_dashboards|app_settings|meta_migrations)\b`)
 
 // rewrite maps a query written with SQLite syntax and unprefixed table names to the store dialect.
 func (s *Store) rewrite(q string) string {
@@ -241,6 +241,13 @@ CREATE TABLE IF NOT EXISTS user_dashboards (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS user_dashboards_tenant ON user_dashboards (tenant_id, owner);
+CREATE TABLE IF NOT EXISTS app_settings (
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  key TEXT NOT NULL,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (tenant_id, key)
+);
 `
 
 // Open opens (or creates) the panel store at path. Use ":memory:" for tests.
@@ -1246,4 +1253,44 @@ func (s *Store) ImportSQLite(ctx context.Context, path string) (bool, error) {
 		return false, err
 	}
 	return copied, tx.Commit()
+}
+
+// AppSettings returns all saved key/value application settings for a tenant.
+func (s *Store) AppSettings(ctx context.Context, tenantID string) (map[string]string, error) {
+	if tenantID == "" {
+		tenantID = DefaultTenant
+	}
+	rows, err := s.query(ctx, "SELECT key, value FROM app_settings WHERE tenant_id = ?", tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	return out, rows.Err()
+}
+
+// PutAppSettings upserts tenant-scoped application settings.
+func (s *Store) PutAppSettings(ctx context.Context, tenantID string, values map[string]string) error {
+	if tenantID == "" {
+		tenantID = DefaultTenant
+	}
+	now := time.Now().Unix()
+	for k, v := range values {
+		if strings.TrimSpace(k) == "" {
+			continue
+		}
+		if _, err := s.exec(ctx,
+			"INSERT INTO app_settings (tenant_id, key, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(tenant_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+			tenantID, k, v, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }

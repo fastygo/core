@@ -2,7 +2,7 @@
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
   import { listFilterFields } from "../lib/filters";
-  import { api, ApiError, base, download, key, type Field, type Resource, type Row } from "../lib/api";
+  import { api, ApiError, base, download, key, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { formatMoneyTotal } from "../lib/money";
   import { app, t, toast, can, loadMeta , formatDateTime } from "../lib/state.svelte";
   import { router, navigate, href } from "../lib/router.svelte";
@@ -34,6 +34,23 @@
   let views = $state<SavedView[]>([]);
   let csvInput = $state<HTMLInputElement | null>(null);
   let importing = $state(false);
+  let activeAction = $state<ResourceAction | null>(null);
+  let actionInput = $state<Record<string, any>>({});
+  let actionBusy = $state(false);
+  async function triggerHeaderAction(a: ResourceAction) {
+    if (a.fields?.length) { activeAction = a; actionInput = {}; return; }
+    if (a.confirm && !confirm(a.confirm)) return;
+    await runHeaderAction(a, {});
+  }
+  async function runHeaderAction(a: ResourceAction, input: Record<string, any>) {
+    actionBusy = true;
+    try {
+      const out = await api("/resources/" + rk + "/actions/" + encodeURIComponent(a.name), { method: "POST", json: { input } });
+      toast(out.message || t("saved"));
+      activeAction = null;
+      await load();
+    } catch (e) { toast(e instanceof Error ? e.message : String(e), true); } finally { actionBusy = false; }
+  }
 
   const params = $derived(new URLSearchParams(router.search));
   const trash = $derived(params.get("trash") === "1");
@@ -222,6 +239,9 @@
   <div class="crumbs"><a href={href("/")}>{t("dashboard")}</a><span>/</span><span>{resource.label}</span></div>
   <div class="page-head">
     <h1>{resource.label}{#if trash} · {t("trash")}{/if}</h1>
+    {#each (resource?.actions ?? []).filter((a) => a.scope === "header") as a}
+      <button class={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : ""} onclick={() => triggerHeaderAction(a)}>{a.label}</button>
+    {/each}
     {#if can(rk, "export")}<button onclick={exportCsv}><Icon name="download" />{t("export")}</button><button onclick={exportXlsx}><Icon name="download" />{t("exportExcel")}</button>{/if}
     {#if can(rk, "create") && !resource?.readonly && !trash}
       <input bind:this={csvInput} type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
@@ -389,4 +409,31 @@
   </div>
 {:else}
   <div class="skeleton"></div>
+{/if}
+
+{#if activeAction}
+  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 440px; width: 92vw; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
+    <form onsubmit={(e) => { e.preventDefault(); runHeaderAction(activeAction!, actionInput); }}>
+      <h2 style="margin-top: 0">{activeAction.label}</h2>
+      <div class="stack" style="gap: 10px">
+        {#each activeAction.fields ?? [] as af}
+          <div class="field">
+            <label for={"lact-" + af.name}>{af.label}{#if af.required} *{/if}</label>
+            {#if af.options?.length}
+              <select id={"lact-" + af.name} bind:value={actionInput[af.name]} required={af.required}>
+                <option value="">{t("none")}</option>
+                {#each af.options as o}<option value={o}>{o}</option>{/each}
+              </select>
+            {:else}
+              <input id={"lact-" + af.name} type={af.type === "number" ? "number" : "text"} bind:value={actionInput[af.name]} required={af.required} />
+            {/if}
+          </div>
+        {/each}
+      </div>
+      <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 14px">
+        <button type="button" onclick={() => (activeAction = null)}>{t("cancel")}</button>
+        <button type="submit" class="primary" disabled={actionBusy}>{t("runAction")}</button>
+      </div>
+    </form>
+  </dialog>
 {/if}

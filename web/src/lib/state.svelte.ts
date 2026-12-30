@@ -1,6 +1,6 @@
 import { api, base, beginTenantTransition, endTenantTransition, setCsrf, setTenantReads, type Resource } from "./api";
 import { navigate } from "./router.svelte";
-import { detectLocale, translate, type Locale } from "./i18n";
+import { detectLocale, isRTL, translate, type Locale } from "./i18n";
 
 export type Plugin = { name: string; label: string; icon: string; superOnly: boolean; external?: boolean };
 export type Tenant = { id: string; name: string };
@@ -27,10 +27,18 @@ export function t(k: string): string {
   return translate(app.locale, k);
 }
 
+export function applyDir(l: Locale) {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = l;
+    document.documentElement.dir = isRTL(l) ? "rtl" : "ltr";
+  }
+}
+applyDir(app.locale);
+
 export function setLocale(l: Locale) {
   app.locale = l;
   try { localStorage.setItem("adminity.locale", l); } catch {}
-  document.documentElement.lang = l;
+  applyDir(l);
 }
 
 let seq = 0;

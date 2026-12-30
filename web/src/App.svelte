@@ -68,6 +68,8 @@
       <Media />
     {:else if parts[0] === "profile"}
       <Profile />
+    {:else if parts[0] === "settings"}
+      <Profile mode="settings" />
     {:else}
       <div class="card empty">{t("empty")}</div>
     {/if}

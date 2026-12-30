@@ -27,6 +27,25 @@ type RepeaterField struct {
 	Options []string `json:"options,omitempty"`
 }
 
+// ActionField describes one input in a custom action modal form.
+type ActionField struct {
+	Name     string   `json:"name"`
+	Label    string   `json:"label"`
+	Type     string   `json:"type,omitempty"`
+	Required bool     `json:"required,omitempty"`
+	Options  []string `json:"options,omitempty"`
+}
+
+// ResourceAction describes a custom row or header action exposed to the UI.
+type ResourceAction struct {
+	Name    string        `json:"name"`
+	Label   string        `json:"label"`
+	Scope   string        `json:"scope"` // "row" or "header"
+	Tone    string        `json:"tone,omitempty"`
+	Confirm string        `json:"confirm,omitempty"`
+	Fields  []ActionField `json:"fields,omitempty"`
+}
+
 // FormSection groups fields into a section, tab or wizard step.
 type FormSection struct {
 	ID          string   `json:"id"`
@@ -73,17 +92,18 @@ type Field struct {
 
 // Resource is one collection as a panel resource.
 type Resource struct {
-	Dataset      string        `json:"dataset"`
-	Collection   string        `json:"collection"`
-	Label        string        `json:"label"`
-	Singular     string        `json:"singular"`
-	Icon         string        `json:"icon"`
-	TitleField   string        `json:"titleField"`
-	TabField     string        `json:"tabField,omitempty"`
-	Fields       []Field       `json:"fields"`
-	Readonly     bool          `json:"readonly,omitempty"`
-	FormLayout   string        `json:"formLayout,omitempty"`
-	FormSections []FormSection `json:"formSections,omitempty"`
+	Dataset      string           `json:"dataset"`
+	Collection   string           `json:"collection"`
+	Label        string           `json:"label"`
+	Singular     string           `json:"singular"`
+	Icon         string           `json:"icon"`
+	TitleField   string           `json:"titleField"`
+	TabField     string           `json:"tabField,omitempty"`
+	Fields       []Field          `json:"fields"`
+	Readonly     bool             `json:"readonly,omitempty"`
+	FormLayout   string           `json:"formLayout,omitempty"`
+	FormSections []FormSection    `json:"formSections,omitempty"`
+	Actions      []ResourceAction `json:"actions,omitempty"`
 	// TenantField is set by the panel when Tenancy.Column splits this resource.
 	TenantField string `json:"-"`
 }

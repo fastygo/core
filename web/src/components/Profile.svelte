@@ -3,9 +3,11 @@
   import { api, ApiError } from "../lib/api";
   import { t, toast, setLocale, loadMeta } from "../lib/state.svelte";
 
+  let { mode = "profile" }: { mode?: "profile" | "settings" } = $props();
+
   let displayName = $state("");
   let email = $state("");
-  let locale = $state<"en" | "ru">("en");
+  let locale = $state<"en" | "ru" | "ar">("en");
   let timezone = $state("UTC");
   let role = $state("");
   let provider = $state("");
@@ -13,17 +15,29 @@
   let busy = $state(false);
   let tzError = $state("");
 
+  type SettingDef = { key: string; label: string; type: string; description?: string; default?: string; options?: string[] };
+  let settingDefs = $state<SettingDef[]>([]);
+  let settingValues = $state<Record<string, string>>({});
+  let settingErrors = $state<Record<string, string>>({});
+
   $effect(() => {
+    const m = mode;
     (async () => {
       loading = true;
       try {
-        const out = await api("/profile");
-        displayName = out.profile?.displayName ?? "";
-        email = out.profile?.email ?? "";
-        locale = out.profile?.locale === "ru" ? "ru" : "en";
-        timezone = out.profile?.timezone ?? "UTC";
-        role = out.role ?? "";
-        provider = out.provider ?? "";
+        if (m === "settings") {
+          const out = await api("/settings");
+          settingDefs = out.definitions ?? [];
+          settingValues = out.values ?? {};
+        } else {
+          const out = await api("/profile");
+          displayName = out.profile?.displayName ?? "";
+          email = out.profile?.email ?? "";
+          locale = out.profile?.locale === "ru" ? "ru" : out.profile?.locale === "ar" ? "ar" : "en";
+          timezone = out.profile?.timezone ?? "UTC";
+          role = out.role ?? "";
+          provider = out.provider ?? "";
+        }
       } catch (e) {
         toast(e instanceof ApiError ? e.message : String(e), true);
       } finally {
@@ -32,7 +46,7 @@
     })();
   });
 
-  async function save(e: SubmitEvent) {
+  async function saveProfile(e: SubmitEvent) {
     e.preventDefault();
     busy = true;
     tzError = "";
@@ -51,42 +65,94 @@
       busy = false;
     }
   }
+
+  async function saveSettings(e: SubmitEvent) {
+    e.preventDefault();
+    busy = true;
+    settingErrors = {};
+    try {
+      const out = await api("/settings", { method: "PATCH", json: { values: settingValues } });
+      settingValues = out.values ?? settingValues;
+      toast(t("saved"));
+    } catch (err) {
+      if (err instanceof ApiError && err.fields) settingErrors = err.fields;
+      toast(err instanceof ApiError ? err.message : String(err), true);
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
-<div class="page-head"><h1>{t("profile")}</h1></div>
-{#if loading}
-  <div class="skeleton"></div>
+{#if mode === "settings"}
+  <div class="page-head"><h1>{t("settings")}</h1></div>
+  {#if loading}
+    <div class="skeleton"></div>
+  {:else}
+    <form class="card" onsubmit={saveSettings}>
+      <div class="card-body form-grid">
+        {#each settingDefs as def (def.key)}
+          <div class="field">
+            {#if def.type !== "boolean"}<label for={"set-" + def.key}>{def.label}</label>{/if}
+            {#if def.type === "boolean"}
+              <label class="row" for={"set-" + def.key}>
+                <input id={"set-" + def.key} type="checkbox" role="switch" checked={settingValues[def.key] === "true"} onchange={(e) => (settingValues[def.key] = e.currentTarget.checked ? "true" : "false")} />
+                {def.label}
+              </label>
+            {:else if def.type === "select" && def.options?.length}
+              <select id={"set-" + def.key} bind:value={settingValues[def.key]}>
+                {#each def.options as o}<option value={o}>{o}</option>{/each}
+              </select>
+            {:else}
+              <input id={"set-" + def.key} type={def.type === "number" ? "number" : "text"} bind:value={settingValues[def.key]} aria-invalid={settingErrors[def.key] ? "true" : undefined} />
+            {/if}
+            {#if def.description}<span class="hint">{def.description}</span>{/if}
+            {#if settingErrors[def.key]}<span class="error">{settingErrors[def.key]}</span>{/if}
+          </div>
+        {/each}
+      </div>
+      <div class="card-foot">
+        <div class="spacer"></div>
+        <button class="primary" type="submit" disabled={busy}><Icon name="check" />{t("save")}</button>
+      </div>
+    </form>
+  {/if}
 {:else}
-  <form class="card" onsubmit={save}>
-    <div class="card-body form-grid">
-      <div class="field">
-        <label for="prof-name">{t("displayName")}</label>
-        <input id="prof-name" bind:value={displayName} />
+  <div class="page-head"><h1>{t("profile")}</h1></div>
+  {#if loading}
+    <div class="skeleton"></div>
+  {:else}
+    <form class="card" onsubmit={saveProfile}>
+      <div class="card-body form-grid">
+        <div class="field">
+          <label for="prof-name">{t("displayName")}</label>
+          <input id="prof-name" bind:value={displayName} />
+        </div>
+        <div class="field">
+          <label for="prof-email">{t("email")}</label>
+          <input id="prof-email" type="email" bind:value={email} />
+        </div>
+        <div class="field">
+          <label for="prof-locale">{t("language")}</label>
+          <select id="prof-locale" bind:value={locale}>
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+            <option value="ar">العربية (RTL)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="prof-tz">{t("timezone")}</label>
+          <input id="prof-tz" bind:value={timezone} placeholder="Europe/Moscow" aria-invalid={tzError ? "true" : undefined} aria-describedby={tzError ? "prof-tz-err" : undefined} />
+          {#if tzError}<span class="error" id="prof-tz-err" role="alert">{tzError}</span>{/if}
+        </div>
+        <div class="field full">
+          <span class="muted">{t("role")}: <strong>{role}</strong> · Provider: <strong>{provider}</strong></span>
+          <span class="hint">{t("twoFactorStub")}</span>
+        </div>
       </div>
-      <div class="field">
-        <label for="prof-email">{t("email")}</label>
-        <input id="prof-email" type="email" bind:value={email} />
+      <div class="card-foot">
+        <div class="spacer"></div>
+        <button class="primary" type="submit" disabled={busy}><Icon name="check" />{t("save")}</button>
       </div>
-      <div class="field">
-        <label for="prof-locale">{t("language")}</label>
-        <select id="prof-locale" bind:value={locale}>
-          <option value="en">English</option>
-          <option value="ru">Русский</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="prof-tz">{t("timezone")}</label>
-        <input id="prof-tz" bind:value={timezone} placeholder="Europe/Moscow" aria-invalid={tzError ? "true" : undefined} aria-describedby={tzError ? "prof-tz-err" : undefined} />
-        {#if tzError}<span class="error" id="prof-tz-err" role="alert">{tzError}</span>{/if}
-      </div>
-      <div class="field full">
-        <span class="muted">{t("role")}: <strong>{role}</strong> · Provider: <strong>{provider}</strong></span>
-        <span class="hint">{t("twoFactorStub")}</span>
-      </div>
-    </div>
-    <div class="card-foot">
-      <div class="spacer"></div>
-      <button class="primary" type="submit" disabled={busy}><Icon name="check" />{t("save")}</button>
-    </div>
-  </form>
+    </form>
+  {/if}
 {/if}

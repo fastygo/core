@@ -438,3 +438,8 @@ td.num .money { display: inline-block; text-align: right; }
 @media (pointer: coarse) {
   .filters select, .filters input { min-height: 48px; }
 }
+
+/* RTL layout adjustments */
+[dir="rtl"] .sidebar { border-right: 0; border-left: 1px solid var(--border); }
+[dir="rtl"] .table-wrap th, [dir="rtl"] .table-wrap td { text-align: right; }
+[dir="rtl"] .crumbs span { direction: ltr; unicode-bidi: isolate; }

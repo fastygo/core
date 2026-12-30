@@ -101,10 +101,12 @@ export type Field = {
   required: boolean; pii: boolean; options?: string[]; target?: string; sortable: boolean; readonly?: boolean; filterable?: boolean; filterOrder?: number; filterChoices?: string[]; format?: "date" | "datetime" | "money"; currencyField?: string;
   section?: string; step?: number; visibleWhen?: FieldCondition; repeaterFields?: RepeaterField[]; translatable?: boolean;
 };
+export type ActionField = { name: string; label: string; type?: string; required?: boolean; options?: string[] };
+export type ResourceAction = { name: string; label: string; scope: "row" | "header"; tone?: string; confirm?: string; fields?: ActionField[] };
 export type Resource = {
   dataset: string; collection: string; label: string; singular: string; icon: string;
   titleField: string; tabField?: string; fields: Field[]; readonly?: boolean;
-  formLayout?: "sections" | "tabs" | "wizard"; formSections?: FormSection[];
+  formLayout?: "sections" | "tabs" | "wizard"; formSections?: FormSection[]; actions?: ResourceAction[];
 };
 
 export function localizedValue(v: unknown, locale: string): string {

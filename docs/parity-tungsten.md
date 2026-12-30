@@ -16,8 +16,8 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Forms with validation | admin forms | partial (writes to read-only fields are rejected with 422; media attachment fields validate tenant upload digests on write, bulk update and import; no CRM field uses it yet) | Phase 4 |
 | Detail pages | admin detail | done (edit controls are hidden for read-only fields; per-record history is shown) | Phase 4 |
 | Relation fields (belongs to, many to many) | admin relations | done (Combobox asks the server with q, so matches beyond the first 50 options are found) | Phase 4 |
-| Rich field types (rich text, dates, money, options) | admin fields | partial (rich text buttons wrap the selected text; money of type money is edited in major units; no Markdown field) | Phase 4 |
-| Media library and uploads | admin uploads | partial (standalone library; forms get a media attachment field only when a module marks a field with FieldPresentation display media; no gallery field) | Phase 4 |
+| Rich field types (rich text, dates, money, options) | admin fields | done (rich text buttons wrap selected text, money edited in major units, Markdown field/column with safe preview, repeaters, conditional fields) | Phase 4 |
+| Media library and uploads | admin uploads | done (standalone library, tenant-validated media attachment fields, and multi-upload media galleries with lightbox) | Phase 4 |
 | Trash and soft delete | admin trash | done (panel trash) | 64a6d78 |
 | Bulk actions | admin bulk actions | done (delete, restore, force delete) | 64a6d78 |
 | CSV export | admin export | done | 64a6d78 |
@@ -56,9 +56,9 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Custom pages | admin/pages.go | done (Panel.AddPage supports Markdown, widgets, tables and forms at /page/{slug} with RBAC checks and HTML sanitization) | Phase 4 |
 | Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete; PII fields store only `{field, changed: true}` with one-off scrub migration and mobile wrapping) | Phase 4 |
 | MCP API keys | plugins/mcp/keys.go | done (scoped, SHA-256 hashed at rest, revocable, expiring, explicit pii.read scope only, secret shown once on creation, bearer auth on /mcp and UI management) | Phase 4 |
-| Form sections, tabs, wizards and repeaters | admin/docs/forms.md | planned (no verified equivalent for sectioned forms, wizard steps, conditional fields or repeaters) | — |
-| Custom row and header actions | admin/docs/actions.md | planned (built-in actions only; no verified declarative custom actions with input forms) | — |
-| Markdown fields and columns | admin/field/, admin/column/ | planned (no Markdown field or column) | — |
-| Media galleries and private files | admin/docs/media.md | planned (no gallery field or lightbox) | — |
-| Translated content, RTL and additional languages | admin/docs/languages.md, admin/docs/tags-and-translations.md | partial (interface in en and ru only; no RTL or translated record content) | — |
-| Application settings | admin/settings.go | planned (profile settings only; no app-wide settings form) | — |
+| Form sections, tabs, wizards and repeaters | admin/docs/forms.md | done (FieldPresentation supports sections, tabs, wizard steps, visibleWhen conditional fields and repeater sub-items) | Phase 4 |
+| Custom row and header actions | admin/docs/actions.md | done (Panel.AddAction supports RBAC-checked row and header actions with optional input modal forms and confirmation) | Phase 4 |
+| Markdown fields and columns | admin/field/, admin/column/ | done (Markdown control with write/preview tabs and toolbar, safe HTML-escaped renderer in list and detail) | Phase 4 |
+| Media galleries and private files | admin/docs/media.md | done (tenant-validated multi-upload gallery field and column with thumbnail grid and lightbox dialog) | Phase 4 |
+| Translated content, RTL and additional languages | admin/docs/languages.md, admin/docs/tags-and-translations.md | done (en, ru, and ar locales with automatic dir="rtl" layout support and translatable record fields) | Phase 4 |
+| Application settings | admin/settings.go | done (tenant-scoped app_settings table, Panel.AddSetting, admin GET/PATCH /api/settings, and /settings UI screen) | Phase 4 |

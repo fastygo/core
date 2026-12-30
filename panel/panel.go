@@ -90,6 +90,8 @@ type Panel struct {
 	aggregator Aggregator
 	dashboards []Dashboard
 	pages      []CustomPage
+	actions    []CustomAction
+	settings   []SettingDef
 
 	mediaMu    sync.Mutex
 	mediaReady bool
@@ -247,6 +249,10 @@ func (p *Panel) routes() {
 	p.api("GET "+base+"/api/notifications", p.handleNotificationsList)
 	p.api("POST "+base+"/api/notifications/{id}/read", p.handleNotificationRead)
 	p.api("POST "+base+"/api/notifications/read-all", p.handleNotificationReadAll)
+	p.api("POST "+base+"/api/resources/{dataset}/{collection}/actions/{name}", p.handleResourceAction)
+	p.api("POST "+base+"/api/resources/{dataset}/{collection}/records/{id}/actions/{name}", p.handleRowAction)
+	p.api("GET "+base+"/api/settings", p.handleSettingsGet)
+	p.api("PATCH "+base+"/api/settings", p.handleSettingsPatch)
 	p.api("GET "+base+"/api/profile", p.handleProfileGet)
 	p.api("PATCH "+base+"/api/profile", p.handleProfilePatch)
 	p.api("POST "+base+"/api/plugins/mcp/call", p.handleMCPCall)
@@ -545,7 +551,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
-			out = append(out, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(applyTenantField(ctx, res)))))
+			out = append(out, p.applyResourceActions(ctx, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(applyTenantField(ctx, res))))))
 		}
 	}
 	return out, nil

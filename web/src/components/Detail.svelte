@@ -2,7 +2,7 @@
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
-  import { api, base, renderMarkdown, localizedValue, ApiError, type Resource, type Row } from "../lib/api";
+  import { api, base, renderMarkdown, localizedValue, ApiError, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
 
@@ -26,6 +26,23 @@
   });
   let editing = $state<string | null>(null);
   let lightbox = $state<string | null>(null);
+  let activeAction = $state<ResourceAction | null>(null);
+  let actionInput = $state<Record<string, any>>({});
+  let actionBusy = $state(false);
+  async function triggerRowAction(a: ResourceAction) {
+    if (a.fields?.length) { activeAction = a; actionInput = {}; return; }
+    if (a.confirm && !confirm(a.confirm)) return;
+    await runRowAction(a, {});
+  }
+  async function runRowAction(a: ResourceAction, input: Record<string, any>) {
+    actionBusy = true;
+    try {
+      const out = await api("/resources/" + rk + "/records/" + id + "/actions/" + encodeURIComponent(a.name), { method: "POST", json: { input } });
+      toast(out.message || t("saved"));
+      activeAction = null;
+      await load();
+    } catch (e) { toast(e instanceof Error ? e.message : String(e), true); } finally { actionBusy = false; }
+  }
   let draft = $state<any>("");
 
   async function load() {
@@ -106,6 +123,9 @@
   <div class="crumbs"><a href={href("/r/" + rk)}>{resource.label}</a><span>/</span><span>{title}</span></div>
   <div class="page-head">
     <h1>{title}</h1>
+    {#each (resource.actions ?? []).filter((a) => a.scope === "row") as a}
+      <button class={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : ""} onclick={() => triggerRowAction(a)}>{a.label}</button>
+    {/each}
     {#if can(rk, "delete")}<button class="danger" onclick={remove}><Icon name="delete" />{t("delete")}</button>{/if}
     {#if can(rk, "update")}<button class="primary" onclick={() => navigate("/r/" + rk + "/" + id + "/edit")}><Icon name="edit" />{t("edit")}</button>{/if}
   </div>
@@ -202,5 +222,32 @@
   <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 90vw; max-height: 90vh; padding: 12px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
     <div class="row" style="justify-content: flex-end; margin-bottom: 8px"><button type="button" class="sm" onclick={() => (lightbox = null)}>{t("close")}</button></div>
     <img src={base + "/api/uploads/" + lightbox} alt="" style="max-width: 82vw; max-height: 76vh; display: block; border-radius: 6px" />
+  </dialog>
+{/if}
+
+{#if activeAction}
+  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 440px; width: 92vw; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
+    <form onsubmit={(e) => { e.preventDefault(); runRowAction(activeAction!, actionInput); }}>
+      <h2 style="margin-top: 0">{activeAction.label}</h2>
+      <div class="stack" style="gap: 10px">
+        {#each activeAction.fields ?? [] as af}
+          <div class="field">
+            <label for={"act-" + af.name}>{af.label}{#if af.required} *{/if}</label>
+            {#if af.options?.length}
+              <select id={"act-" + af.name} bind:value={actionInput[af.name]} required={af.required}>
+                <option value="">{t("none")}</option>
+                {#each af.options as o}<option value={o}>{o}</option>{/each}
+              </select>
+            {:else}
+              <input id={"act-" + af.name} type={af.type === "number" ? "number" : "text"} bind:value={actionInput[af.name]} required={af.required} />
+            {/if}
+          </div>
+        {/each}
+      </div>
+      <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 14px">
+        <button type="button" onclick={() => (activeAction = null)}>{t("cancel")}</button>
+        <button type="submit" class="primary" disabled={actionBusy}>{t("runAction")}</button>
+      </div>
+    </form>
   </dialog>
 {/if}
