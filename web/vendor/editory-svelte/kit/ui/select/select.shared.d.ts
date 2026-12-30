@@ -1,0 +1,27 @@
+export type SelectOptionItem = {
+    value?: string;
+    label?: string;
+    disabled?: boolean;
+};
+/** Select renders option children from Options, then manual children. */
+export type SelectBaseProps = {
+    value?: string;
+    multiple?: boolean;
+    required?: boolean;
+    disabled?: boolean;
+    options?: SelectOptionItem[];
+};
+export type SelectClassesInput = {
+    className?: string;
+};
+/** Compose Select classes without rendering — the cross-runtime `asChild` substitute. */
+export declare function selectClasses(input?: SelectClassesInput): string;
+/** SelectOption renders a native option. */
+export type SelectOptionBaseProps = {
+    selected?: boolean;
+    disabled?: boolean;
+};
+/** SelectOptGroup renders a native optgroup around option children. */
+export type SelectOptGroupBaseProps = {
+    disabled?: boolean;
+};

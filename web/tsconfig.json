@@ -7,7 +7,26 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": [
+      "vite/client"
+    ],
+    "paths": {
+      "editory": [
+        "./vendor/editory/index.d.ts"
+      ],
+      "@ui8kit/editory-svelte": [
+        "./vendor/editory-svelte/index.d.ts"
+      ],
+      "@ui8kit/editory-svelte/style.css": [
+        "./vendor/editory-svelte/style.css"
+      ]
+    }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "../node_modules/@fastygo/core-ui/ui/**/*.ts", "../node_modules/@fastygo/core-ui/ui/**/*.svelte"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.svelte",
+    "../node_modules/@fastygo/core-ui/ui/**/*.ts",
+    "../node_modules/@fastygo/core-ui/ui/**/*.svelte",
+    "vendor/**/*.d.ts"
+  ]
 }

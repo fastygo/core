@@ -88,6 +88,7 @@ type htmlFormField struct {
 	Required bool
 	Error    string
 	Options  []string
+	Readonly bool
 }
 
 var htmlTemplates = template.Must(template.New("page").Parse(`<!doctype html>
@@ -183,16 +184,17 @@ var htmlForm = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defin
 <div class="field">
 <label for="f-{{.Name}}">{{.Label}}</label>
 {{if .Options}}
-<select id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}>
+{{if .Readonly}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+<select id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}{{if .Readonly}} disabled{{end}}>
 <option value="">—</option>
 {{$val := .Value}}{{range .Options}}<option value="{{.}}"{{if eq . $val}} selected{{end}}>{{.}}</option>{{end}}
 </select>
 {{else if eq .Type "textarea"}}
-<textarea id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}>{{.Value}}</textarea>
+<textarea id="f-{{.Name}}" name="{{.Name}}"{{if .Required}} required{{end}}{{if .Readonly}} readonly{{end}}>{{.Value}}</textarea>
 {{else if eq .Type "checkbox"}}
-<input id="f-{{.Name}}" name="{{.Name}}" type="checkbox" value="true"{{if eq .Value "true"}} checked{{end}}>
+<input id="f-{{.Name}}" name="{{.Name}}" type="checkbox" value="true"{{if eq .Value "true"}} checked{{end}}{{if .Readonly}} disabled{{end}}>
 {{else}}
-<input id="f-{{.Name}}" name="{{.Name}}" type="{{.Type}}" value="{{.Value}}"{{if .Required}} required{{end}}>
+<input id="f-{{.Name}}" name="{{.Name}}" type="{{.Type}}" value="{{.Value}}"{{if .Required}} required{{end}}{{if .Readonly}} readonly{{end}}>
 {{end}}
 {{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
 </div>
@@ -465,6 +467,11 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 	for _, f := range cols {
 		page.Columns = append(page.Columns, f.Label)
 	}
+	// Both runtimes end every list with the record's Updated column (Svelte List.svelte does the same).
+	page.Columns = append(page.Columns, map[string]string{"ru": "Изменено"}[page.Lang]+"")
+	if page.Lang != "ru" {
+		page.Columns[len(page.Columns)-1] = "Updated"
+	}
 	type tabbedRow struct {
 		row htmlRow
 		tab string
@@ -491,6 +498,7 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 		for _, f := range cols {
 			row.Cells = append(row.Cells, cellText(data[f.Name]))
 		}
+		row.Cells = append(row.Cells, rec.UpdatedAt.UTC().Format("2006-01-02 15:04"))
 		tab := ""
 		if res.TabField != "" {
 			tab = cellText(data[res.TabField])
@@ -619,10 +627,12 @@ func csrfMatch(got, want string) bool {
 func (p *Panel) buildHTMLFormFields(res schema.Resource, values map[string]any, errs map[string]string) []htmlFormField {
 	var out []htmlFormField
 	for _, f := range res.Fields {
-		if f.Readonly || f.Name == res.TenantField {
+		if f.Name == res.TenantField {
 			continue
 		}
+		// Read-only fields (for example CRM pipeline, stage and status) are shown disabled, as in Svelte.
 		out = append(out, htmlFormField{
+			Readonly: f.Readonly,
 			Name:     f.Name,
 			Label:    f.Label,
 			Type:     htmlInputType(f),

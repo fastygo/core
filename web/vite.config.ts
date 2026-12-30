@@ -15,13 +15,18 @@ export default defineConfig({
   server: { proxy: { "/admin/api": "http://127.0.0.1:8080" } },
   resolve: {
     conditions: ["browser"],
-    alias: screensEntry
+    alias: [
+      { find: /^editory$/, replacement: resolve(__dirname, "vendor/editory/index.js") },
+      { find: /^@ui8kit\/editory-svelte$/, replacement: resolve(__dirname, "vendor/editory-svelte/index.js") },
+      { find: /^@ui8kit\/editory-svelte\/style\.css$/, replacement: resolve(__dirname, "vendor/editory-svelte/style.css") },
+      ...(screensEntry
       ? [
           { find: /^\.\/lib\/module-screens$/, replacement: screensEntry },
           { find: "@adminity/module-screens", replacement: screensEntry },
           { find: "@adminity/core-web", replacement: resolve(__dirname, "src") },
         ]
-      : [{ find: "@adminity/core-web", replacement: resolve(__dirname, "src") }],
+      : [{ find: "@adminity/core-web", replacement: resolve(__dirname, "src") }]),
+    ],
   },
   test: { environment: "jsdom", env: { TZ: "Europe/Moscow" } },
 });

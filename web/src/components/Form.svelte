@@ -3,6 +3,7 @@
   import Icon from "../lib/Icon.svelte";
   import Combobox from "./Combobox.svelte";
   import Lightbox from "./Lightbox.svelte";
+  import RichEditor from "./RichEditor.svelte";
   import { api, base, ApiError, type Field, type FormSection, type Resource, type Row } from "../lib/api";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { app, t, toast } from "../lib/state.svelte";
@@ -298,7 +299,7 @@
         {#if mdPreview[f.name]}
           <div class="card card-body markdown" style="min-height: 96px">{@html (serverPreviews[f.name] ?? "")}</div>
         {:else}
-          <textarea id={"in-" + f.name} bind:value={values[f.name]} oninput={changed} style="font-family: var(--font-mono)" aria-invalid={errors[f.name] ? "true" : undefined}></textarea>
+          <RichEditor id={"in-" + f.name} value={String(values[f.name] ?? "")} readonly={!!f.readonly} invalid={!!errors[f.name]} onchange={(md) => { values[f.name] = md; changed(); }} />
         {/if}
       {:else if f.control === "gallery"}
         <div class="stack" style="gap: 8px">

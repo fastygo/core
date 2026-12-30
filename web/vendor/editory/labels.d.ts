@@ -1,0 +1,73 @@
+/** Image layout widths supported by the figure block. */
+export type ImageLayout = "box" | "container" | "full";
+/** UI labels for EditorY shells. Override any subset for localization. */
+export type EditorLabels = {
+    toolbar: string;
+    paragraph: string;
+    heading2: string;
+    heading3: string;
+    bold: string;
+    italic: string;
+    strike: string;
+    quote: string;
+    bulletList: string;
+    orderedList: string;
+    codeBlock: string;
+    divider: string;
+    link: string;
+    linkURL: string;
+    linkText: string;
+    removeLink: string;
+    openLink: string;
+    invalidURL: string;
+    undo: string;
+    redo: string;
+    addBlock: string;
+    blockHelp: string;
+    commandSearch: string;
+    noCommands: string;
+    close: string;
+    cancel: string;
+    apply: string;
+    imageHelp: string;
+    editImage: string;
+    removeImage: string;
+    publicationHelp: string;
+    searchPreview: string;
+    emptyDescription: string;
+    unsupported: string;
+    openMarkdown: string;
+    outline: string;
+    emptyOutline: string;
+    duplicateBlock: string;
+    deleteBlock: string;
+    seoHeading: string;
+    description: string;
+    slug: string;
+    canonical: string;
+    ogTitle: string;
+    ogImage: string;
+    imageHeading: string;
+    imageUrl: string;
+    imageAlt: string;
+    imageTitle: string;
+    imageCaption: string;
+    imageCredit: string;
+    imageLayout: string;
+    layoutBox: string;
+    layoutContainer: string;
+    layoutFull: string;
+    insertImage: string;
+    updateImage: string;
+    moveBlockUp: string;
+    moveBlockDown: string;
+    dragBlock: string;
+    editorRegion: string;
+    placeholder: string;
+};
+/** Compatibility alias for EditorLabels. */
+export type LongreadLabels = EditorLabels;
+/** Default English labels used when a consumer does not pass custom localization. */
+export declare const defaultLabels: EditorLabels;
+/** Merge partial custom labels with English defaults. */
+export declare function mergeLabels(partial?: Partial<EditorLabels>): EditorLabels;
