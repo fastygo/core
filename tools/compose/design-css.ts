@@ -152,7 +152,7 @@ export function generateDesignCss(specsRoot: string): string {
     ':root[data-density="compact"] .card-foot,',
     ':root[data-density="compact"] .card.stat,',
     ':root[data-density="compact"] .spec-kpi-tile {',
-    /* padding handled by responsive card-padding rule above */
+    "  padding: var(--density-card-padding);",
     "}",
     "",
     "/* Compact control height (32px) and compact table row height (40px) */",
