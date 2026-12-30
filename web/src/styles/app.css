@@ -425,3 +425,17 @@ dialog#nav-sheet { background: var(--sidebar); color: var(--sidebar-foreground);
 /* Money values rendered from the format metadata hint. */
 .money { font-variant-numeric: tabular-nums; }
 td.num .money { display: inline-block; text-align: right; }
+
+/* History changes wrap instead of overflowing on narrow screens. */
+.history td.history-diff { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+@media (max-width: 480px) {
+  .history tr { display: flex; flex-wrap: wrap; }
+  .history td.history-diff { flex-basis: 100%; }
+}
+
+/* History changes wrap instead of overflowing on narrow screens. */
+.history td.history-diff { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+@media (max-width: 480px) {
+  .history tr { display: flex; flex-wrap: wrap; }
+  .history td.history-diff { flex-basis: 100%; }
+}

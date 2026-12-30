@@ -14,7 +14,7 @@ type Widget struct {
 	Type string `json:"type"`
 	// Resource is "dataset/collection". The widget is hidden when the role cannot read it.
 	Resource string         `json:"resource"`
-	Query    AggregateQuery `json:"-"`
+	Query    AggregateQuery `json:"query"`
 	// Columns lists table columns.
 	Columns []string `json:"columns,omitempty"`
 	// Limit caps table rows.
@@ -99,7 +99,7 @@ func (p *Panel) handleDashboardWidget(w http.ResponseWriter, r *http.Request, s 
 				if len(rows) > limit {
 					rows = rows[:limit]
 				}
-				writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": rows})
+				writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": rows, "fields": res.Fields})
 				return
 			}
 			q := wd.Query
@@ -109,7 +109,11 @@ func (p *Panel) handleDashboardWidget(w http.ResponseWriter, r *http.Request, s 
 				coreErr(w, err)
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "result": res})
+			out := map[string]any{"widget": wd, "result": res}
+			if r, err := p.Resource(r.Context(), ds, col); err == nil {
+				out["fields"] = r.Fields
+			}
+			writeJSON(w, http.StatusOK, out)
 			return
 		}
 	}

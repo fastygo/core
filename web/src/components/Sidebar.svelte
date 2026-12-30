@@ -23,12 +23,12 @@
 <nav class="nav" aria-label={t("menu")}>
   <a href={href("/")} class={{ active: router.path === "/" }} aria-current={router.path === "/" ? "page" : undefined} onclick={onnavigate}><Icon name="dashboard" />{t("dashboard")}</a>
     {#each dashboards as d}
-      <a href={href("/d/" + d.id)} class={{ active: active("/d/" + d.id) }} onclick={onnavigate}><Icon name="chart" />{d.title}</a>
+      <a href={href("/d/" + d.id)} class={{ active: active("/d/" + d.id) }} aria-current={active("/d/" + d.id) ? "page" : undefined} onclick={onnavigate}><Icon name="chart" />{d.title}</a>
     {/each}
   {#each datasets as ds}
     <div class="group">{datasets.length > 1 ? ds : t("resources")}</div>
     {#each app.resources.filter((r) => r.dataset === ds) as r}
-      <a href={href("/r/" + r.dataset + "/" + r.collection)} class={{ active: active("/r/" + r.dataset + "/" + r.collection) }} onclick={onnavigate}>
+      <a href={href("/r/" + r.dataset + "/" + r.collection)} class={{ active: active("/r/" + r.dataset + "/" + r.collection) }} aria-current={active("/r/" + r.dataset + "/" + r.collection) ? "page" : undefined} onclick={onnavigate}>
         <Icon name="database" />{r.label}
       </a>
     {/each}

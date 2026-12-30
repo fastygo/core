@@ -31,21 +31,57 @@ function utcISO(d: Date, keepMillis = true): string {
   return !keepMillis || d.getUTCMilliseconds() === 0 ? iso.replace(".000Z", "Z") : iso;
 }
 
-/** Stored UTC -> value for <input type="datetime-local"> in the browser's local time zone. */
-export function toLocalInput(v: unknown): string {
+/** Wall-clock parts of an instant in an IANA time zone, or in the browser zone when none is given. */
+function partsIn(d: Date, tz?: string) {
+  if (tz) {
+    try {
+      const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const o: Record<string, number> = {};
+      for (const p of f.formatToParts(d)) if (p.type !== "literal") o[p.type] = Number(p.value);
+      return { y: o.year, mo: o.month, d: o.day, h: o.hour % 24, mi: o.minute, s: o.second };
+    } catch {
+      // Unknown zone: fall back to the browser zone.
+    }
+  }
+  return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds() };
+}
+
+/** Offset of tz from UTC at instant d, in milliseconds. */
+function offsetAt(d: Date, tz: string): number {
+  const p = partsIn(d, tz);
+  const asUTC = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s);
+  return asUTC - Math.floor(d.getTime() / 1000) * 1000;
+}
+
+/** Stored UTC -> value for <input type="datetime-local"> in the profile time zone (browser zone when empty). */
+export function toLocalInput(v: unknown, tz?: string): string {
   if (v === null || v === undefined || v === "") return "";
   const s = String(v);
   const d = parseStored(s);
   if (Number.isNaN(d.getTime())) return s;
+  if (tz) {
+    const p = partsIn(d, tz);
+    return pad(p.y, 4) + "-" + pad(p.mo) + "-" + pad(p.d) + "T" + pad(p.h) + ":" + pad(p.mi);
+  }
   return pad(d.getFullYear(), 4) + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
 }
 
-/** Value of <input type="datetime-local"> -> UTC ISO 8601 with Z. */
-export function fromLocalInput(v: unknown): unknown {
+/** Value of <input type="datetime-local"> in the profile time zone -> UTC ISO 8601 with Z. */
+export function fromLocalInput(v: unknown, tz?: string): unknown {
   if (v === null || v === undefined || v === "") return v ?? "";
   const s = String(v);
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/.exec(s);
   if (!m) return s;
+  if (tz) {
+    try {
+      const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0), Number((m[7] ?? "").padEnd(3, "0").slice(0, 3)));
+      let utc = wall - offsetAt(new Date(wall), tz);
+      utc = wall - offsetAt(new Date(utc), tz);
+      return utcISO(new Date(utc));
+    } catch {
+      // Unknown zone: fall back to the browser zone.
+    }
+  }
   const d = new Date(0);
   d.setFullYear(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   d.setHours(Number(m[4]), Number(m[5]), Number(m[6] ?? 0), Number((m[7] ?? "").padEnd(3, "0").slice(0, 3)));
@@ -54,10 +90,10 @@ export function fromLocalInput(v: unknown): unknown {
 }
 
 /** Convert a form value for saving, preserving seconds when the user did not change the input. */
-export function saveDateTime(v: unknown, original?: unknown): unknown {
-  if (typeof original === "string" && original !== "" && v === toLocalInput(original)) {
+export function saveDateTime(v: unknown, original?: unknown, tz?: string): unknown {
+  if (typeof original === "string" && original !== "" && v === toLocalInput(original, tz)) {
     const d = parseStored(original);
     if (!Number.isNaN(d.getTime())) return utcISO(d);
   }
-  return fromLocalInput(v);
+  return fromLocalInput(v, tz);
 }

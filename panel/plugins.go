@@ -540,6 +540,7 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 		return meta.Backup{}, err
 	}
 	bk := meta.Backup{TenantID: tid, Name: name, CreatedAt: time.Now().UTC(), Size: int64(len(data)), Kind: kind}
+	_ = p.ScrubHistoryPII(ctx)
 	if err := p.meta.PutBackup(ctx, bk); err != nil {
 		return bk, err
 	}

@@ -13,10 +13,16 @@
   let related = $state<{ resource: Resource; field: string; records: Row[]; total: number }[]>([]);
   let error = $state("");
   let history = $state<{ id: number; at: string; actor: string; action: string; before?: Record<string, any>; after?: Record<string, any> }[]>([]);
+  let historyState = $state<"loading" | "ready" | "error">("loading");
+  let historyTick = $state(0);
   $effect(() => {
     const d = dataset, c = collection, rid = id;
     editing;
-    api("/resources/" + d + "/" + c + "/records/" + rid + "/history").then((out) => (history = out.history ?? [])).catch(() => (history = []));
+    historyTick;
+    historyState = "loading";
+    api("/resources/" + d + "/" + c + "/records/" + rid + "/history")
+      .then((out) => { history = out.history ?? []; historyState = "ready"; })
+      .catch(() => { history = []; historyState = "error"; });
   });
   let editing = $state<string | null>(null);
   let draft = $state<any>("");
@@ -41,7 +47,7 @@
     try {
       const field = resource?.fields.find((x) => x.name === f);
       const original = record!.data[f];
-      let value = field && temporalControl(field, original) === "datetime" ? saveDateTime(draft, original) : draft;
+      let value = field && temporalControl(field, original) === "datetime" ? saveDateTime(draft, original, app.timezone) : draft;
       if (field?.type === "money" && draft !== "" && draft !== null && !Number.isNaN(Number(String(draft).replace(",", ".")))) value = Math.round(Number(String(draft).replace(",", ".")) * 100);
       await api("/resources/" + rk + "/records/" + id, { method: "PATCH", json: { version: record!.version, data: { [f]: value } } });
       editing = null;
@@ -69,6 +75,18 @@
   }
 
   const title = $derived(record && resource ? (record.data[resource.titleField + "__label"] ?? record.data[resource.titleField] ?? record.id) : "");
+  function historyDiff(h: { before?: Record<string, any>; after?: Record<string, any> }) {
+    const keys = Array.from(new Set([...Object.keys(h.before ?? {}), ...Object.keys(h.after ?? {})]));
+    return keys
+      .filter((k) => JSON.stringify(h.before?.[k]) !== JSON.stringify(h.after?.[k]) || (h.after?.[k] && typeof h.after[k] === "object" && h.after[k].changed))
+      .map((k) => {
+        const a = h.after?.[k];
+        const b = h.before?.[k];
+        if ((a && typeof a === "object" && a.changed) || (b && typeof b === "object" && b.changed)) return k + ": " + t("changed");
+        return k + ": " + JSON.stringify(b ?? null) + " → " + JSON.stringify(a ?? null);
+      })
+      .join(", ");
+  }
 </script>
 
 {#if error}
@@ -95,7 +113,7 @@
               {:else}
                 <Cell row={record} field={f} {dataset} editable={can(rk, "update") && !f.readonly} ontoggle={async (v) => { draft = v; editing = f.name; await saveInline(f.name); }} />
                 {#if can(rk, "update") && !f.readonly && !["toggle", "belongsTo", "manyToMany"].includes(f.control)}
-                  <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? toLocalInput(original) : f.type === "money" && typeof original === "number" ? original / 100 : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
+                  <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? toLocalInput(original, app.timezone) : f.type === "money" && typeof original === "number" ? original / 100 : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
                 {/if}
               {/if}
             </dd>
@@ -127,20 +145,26 @@
   {/each}
 {/if}
 
-{#if history.length}
-  <section class="card">
-    <div class="card-head"><h2>History</h2><span class="badge">{history.length}</span></div>
+<section class="card">
+    <div class="card-head"><h2>{t("history")}</h2>{#if historyState === "ready"}<span class="badge">{history.length}</span>{/if}</div>
+    {#if historyState === "loading"}
+      <div class="card-body muted" aria-busy="true">{t("loading")}</div>
+    {:else if historyState === "error"}
+      <div class="card-body" role="alert">{t("historyError")} <button class="btn" type="button" onclick={() => historyTick++}>{t("retry")}</button></div>
+    {:else if !history.length}
+      <div class="card-body muted">{t("historyEmpty")}</div>
+    {:else}
     <div class="table-wrap">
-      <table class="data">
+      <table class="data history">
         <tbody>
           {#each history as h}
             <tr>
               <td class="muted">{formatDateTime(h.at, app.locale)}</td><td>{h.actor}</td><td><span class="badge">{h.action}</span></td>
-              <td class="muted">{Object.keys(h.after ?? {}).filter((k) => JSON.stringify(h.before?.[k]) !== JSON.stringify(h.after?.[k])).map((k) => k + ": " + JSON.stringify(h.before?.[k] ?? null) + " → " + JSON.stringify(h.after?.[k])).join(", ")}</td>
+              <td class="muted history-diff">{historyDiff(h)}</td>
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
+    {/if}
   </section>
-{/if}

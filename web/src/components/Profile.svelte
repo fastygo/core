@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import { api, ApiError } from "../lib/api";
-  import { t, toast, setLocale, loadMe } from "../lib/state.svelte";
+  import { t, toast, setLocale, loadMeta } from "../lib/state.svelte";
 
   let displayName = $state("");
   let email = $state("");
@@ -11,6 +11,7 @@
   let provider = $state("");
   let loading = $state(true);
   let busy = $state(false);
+  let tzError = $state("");
 
   $effect(() => {
     (async () => {
@@ -34,13 +35,18 @@
   async function save(e: SubmitEvent) {
     e.preventDefault();
     busy = true;
+    tzError = "";
     try {
       await api("/profile", { method: "PATCH", json: { displayName, email, locale, timezone } });
       setLocale(locale);
-      await loadMe();
+      await loadMeta();
       toast(t("saved"));
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
+      if (err instanceof ApiError && err.fields?.timezone) {
+        tzError = t("invalidTimezone");
+      } else {
+        toast(err instanceof ApiError ? err.message : String(err), true);
+      }
     } finally {
       busy = false;
     }
@@ -70,7 +76,8 @@
       </div>
       <div class="field">
         <label for="prof-tz">{t("timezone")}</label>
-        <input id="prof-tz" bind:value={timezone} placeholder="Europe/Moscow" />
+        <input id="prof-tz" bind:value={timezone} placeholder="Europe/Moscow" aria-invalid={tzError ? "true" : undefined} aria-describedby={tzError ? "prof-tz-err" : undefined} />
+        {#if tzError}<span class="error" id="prof-tz-err" role="alert">{tzError}</span>{/if}
       </div>
       <div class="field full">
         <span class="muted">{t("role")}: <strong>{role}</strong> · Provider: <strong>{provider}</strong></span>

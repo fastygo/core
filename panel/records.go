@@ -739,7 +739,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "created")
-	_ = p.meta.AddHistory(r.Context(), activeTenantID(r.Context()), actor(s), res.Dataset, res.Collection, rec.ID, "created", nil, rec.Data)
+	p.addHistory(r.Context(), res, actor(s), rec.ID, "created", nil, rec.Data)
 	writeJSON(w, http.StatusCreated, rowOf(rec))
 }
 
@@ -850,7 +850,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "updated")
-	_ = p.meta.AddHistory(r.Context(), activeTenantID(r.Context()), actor(s), res.Dataset, res.Collection, rec.ID, "updated", beforePatch, rec.Data)
+	p.addHistory(r.Context(), res, actor(s), rec.ID, "updated", beforePatch, rec.Data)
 	writeJSON(w, http.StatusOK, rowOf(rec))
 }
 

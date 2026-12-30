@@ -3,6 +3,7 @@
   import Combobox from "./Combobox.svelte";
   import { api, base, ApiError, type Field, type Resource, type Row } from "../lib/api";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
+  import { app } from "../lib/state.svelte";
   import { t, toast } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
 
@@ -26,7 +27,7 @@
     if (f.control === "manyToMany") return Array.isArray(v) ? v : [];
     if (f.control === "json") return v === undefined || v === null ? "" : JSON.stringify(v, null, 2);
     const temporal = temporalControl(f, v);
-    if (temporal === "datetime" && typeof v === "string") return toLocalInput(v);
+    if (temporal === "datetime" && typeof v === "string") return toLocalInput(v, app.timezone);
     if (v === null || v === undefined) return "";
     return v;
   }
@@ -69,7 +70,7 @@
     for (const f of resource!.fields) {
       if (f.readonly) continue;
       let v = values[f.name];
-      if (tc(f) === "datetime") v = saveDateTime(v, record?.data[f.name]);
+      if (tc(f) === "datetime") v = saveDateTime(v, record?.data[f.name], app.timezone);
       if (f.control === "number" || f.control === "money" || f.control === "decimal") v = v === "" ? null : Number(String(v).replace(",", "."));
       if (f.type === "money" && typeof v === "number") v = Math.round(v * 100);
       data[f.name] = v;

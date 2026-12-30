@@ -15,21 +15,21 @@ import (
 
 // AggregateQuery describes a tenant- and permission-scoped aggregation.
 type AggregateQuery struct {
-	Dataset    string
-	Collection string
+	Dataset    string `json:"-"`
+	Collection string `json:"-"`
 	// Op is count, sum or avg.
-	Op string
+	Op string `json:"op,omitempty"`
 	// Field is the numeric field for sum and avg.
-	Field string
+	Field string `json:"field,omitempty"`
 	// GroupBy groups results by a field value.
-	GroupBy string
+	GroupBy string `json:"groupBy,omitempty"`
 	// TimeField and Interval (day, week or month) build a time series. TimeField "createdAt" uses the record creation time.
-	TimeField string
-	Interval  string
+	TimeField string `json:"timeField,omitempty"`
+	Interval  string `json:"interval,omitempty"`
 	// Filters are exact equality filters.
-	Filters map[string]string
+	Filters map[string]string `json:"-"`
 	// MinGroupSize hides groups and time buckets with fewer records. 0 keeps every group.
-	MinGroupSize int
+	MinGroupSize int `json:"-"`
 }
 
 // AggregateBucket is one group or time bucket.

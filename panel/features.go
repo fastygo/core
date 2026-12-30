@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fastygo/server/pkg/domain"
 
@@ -137,6 +138,10 @@ func (p *Panel) handleProfilePatch(w http.ResponseWriter, r *http.Request, s met
 	tz := strings.TrimSpace(body.Timezone)
 	if tz == "" {
 		tz = "UTC"
+	}
+	if _, err := time.LoadLocation(tz); err != nil || strings.HasPrefix(tz, "Local") {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{"code": "validation", "message": "Check the highlighted fields.", "fields": map[string]string{"timezone": "invalid"}}})
+		return
 	}
 	prof := meta.Profile{
 		Username:    s.Username,
