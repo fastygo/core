@@ -214,7 +214,7 @@
         <div class="card-body stack" style="gap: 8px">
           {#each data[w.id]?.result?.buckets ?? [] as b}
             <div>
-              <div class="row"><span>{b.key}</span><span class="muted" class:money={isMoney(fieldOf(w.id, w.query?.field))} style="margin-left: auto">{bucketText(w, b)}</span></div>
+              <div class="row"><span>{b.key}</span><span class="muted" class:money={isMoney(fieldOf(w.id, w.query?.field))} style="margin-inline-start: auto">{bucketText(w, b)}</span></div>
               <div style="height: 8px; background: var(--muted); border-radius: 4px"><div style={"height: 8px; border-radius: 4px; background: var(--chart-2); width: " + (Math.abs(b.value) * 100) / max(data[w.id]?.result?.buckets ?? []) + "%"}></div></div>
             </div>
           {/each}

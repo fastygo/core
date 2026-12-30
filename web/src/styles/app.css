@@ -59,7 +59,7 @@ dialog {
   padding: 24px; max-width: min(560px, calc(100vw - 32px)); width: 100%;
   box-shadow: var(--shadow-lg);
 }
-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog::backdrop { background: var(--overlay); }
 dialog.sheet {
   margin: 0; height: 100dvh; max-height: 100dvh; width: min(320px, calc(100vw - 48px)); max-width: none;
   border-radius: 0; border-width: 0 1px 0 0; padding: 16px;
@@ -524,5 +524,27 @@ td.num .money { text-align: end; }
   :root[data-density="compact"] input[type="week"],
   :root[data-density="compact"] .tabs button {
     height: 48px; min-height: 48px;
+  }
+}
+
+/* Form tabs and wizard navigation. */
+form > .form-sections > button,
+:root[data-density="compact"] form > .form-sections > button,
+form button.wizard-nav,
+:root[data-density="compact"] form button.wizard-nav {
+  height: 40px; min-height: 40px;
+}
+@media (pointer: coarse) {
+  form > .form-sections > button,
+  :root[data-density="compact"] form > .form-sections > button,
+  form button.wizard-nav,
+  :root[data-density="compact"] form button.wizard-nav,
+  dialog button:not([role="switch"]),
+  :root[data-density="compact"] dialog button:not([role="switch"]) {
+    height: 48px; min-height: 48px;
+  }
+  dialog button.icon,
+  :root[data-density="compact"] dialog button.icon {
+    width: 48px; min-width: 48px;
   }
 }

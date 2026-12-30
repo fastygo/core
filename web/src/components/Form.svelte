@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Icon from "../lib/Icon.svelte";
   import Combobox from "./Combobox.svelte";
   import Lightbox from "./Lightbox.svelte";
@@ -129,13 +130,26 @@
 
   function changed() { dirty = true; }
 
-  function moveRepeater(name: string, idx: number, delta: number) {
+  async function moveRepeater(name: string, idx: number, delta: number, e: MouseEvent) {
     const list = Array.isArray(values[name]) ? [...values[name]] : [];
     const to = idx + delta;
     if (to < 0 || to >= list.length) return;
+    const form = (e.currentTarget as HTMLElement).closest("form");
     [list[idx], list[to]] = [list[to], list[idx]];
     values[name] = list;
     changed();
+    await tick();
+    if (!form) return;
+    const item = Array.from(form.querySelectorAll<HTMLElement>("[data-repeater]")).find(
+      (el) => el.dataset.repeater === name && el.dataset.index === String(to),
+    );
+    if (!item) return;
+    const direction = delta < 0 ? "up" : "down";
+    const opposite = delta < 0 ? "down" : "up";
+    const control =
+      item.querySelector<HTMLButtonElement>('[data-repeater-control="' + direction + '"]:not(:disabled)') ??
+      item.querySelector<HTMLButtonElement>('[data-repeater-control="' + opposite + '"]:not(:disabled)');
+    control?.focus();
   }
 
   async function submit(e: SubmitEvent) {
@@ -295,7 +309,7 @@
                   <img src={base + "/api/uploads/" + d} alt="" style="width: 72px; height: 72px; object-fit: cover; display: block" />
                 </button>
                 {#if !f.readonly}
-                  <button type="button" class="sm danger" aria-label={t("remove")} style="position: absolute; top: 2px; right: 2px; padding: 0 4px; min-height: 20px" onclick={() => { values[f.name] = values[f.name].filter((_: unknown, i: number) => i !== idx); changed(); }}>×</button>
+                  <button type="button" class="sm danger" aria-label={t("remove")} style="position: absolute; top: 2px; inset-inline-end: 2px; padding: 0 4px; min-height: 20px" onclick={() => { values[f.name] = values[f.name].filter((_: unknown, i: number) => i !== idx); changed(); }}>×</button>
                 {/if}
               </div>
             {/each}
@@ -307,7 +321,7 @@
       {:else if f.control === "repeater"}
         <div class="stack" style="gap: 8px">
           {#each (Array.isArray(values[f.name]) ? values[f.name] : []) as item, idx}
-            <div class="card card-body row" style="gap: 8px; flex-wrap: wrap; align-items: flex-end">
+            <div class="card card-body row" data-repeater={f.name} data-index={idx} style="gap: 8px; flex-wrap: wrap; align-items: flex-end">
               {#each f.repeaterFields ?? [{ name: "value", label: "Value" }] as sf}
                 <div class="field" style="flex: 1; min-width: 140px">
                   <label for={"rep-" + f.name + "-" + idx + "-" + sf.name}>{sf.label}</label>
@@ -322,8 +336,8 @@
                 </div>
               {/each}
               {#if !f.readonly}
-                <button type="button" class="icon sm" aria-label={t("moveUp")} disabled={idx === 0} onclick={() => moveRepeater(f.name, idx, -1)}><span style="display: inline-flex; transform: rotate(180deg)"><Icon name="chevron-down" /></span></button>
-                <button type="button" class="icon sm" aria-label={t("moveDown")} disabled={idx === values[f.name].length - 1} onclick={() => moveRepeater(f.name, idx, 1)}><Icon name="chevron-down" /></button>
+                <button type="button" class="icon sm" aria-label={t("moveUp")} disabled={idx === 0} data-repeater-control="up" onclick={(e) => moveRepeater(f.name, idx, -1, e)}><span style="display: inline-flex; transform: rotate(180deg)"><Icon name="chevron-down" /></span></button>
+                <button type="button" class="icon sm" aria-label={t("moveDown")} disabled={idx === values[f.name].length - 1} data-repeater-control="down" onclick={(e) => moveRepeater(f.name, idx, 1, e)}><Icon name="chevron-down" /></button>
                 <button type="button" class="sm danger" onclick={() => { values[f.name] = values[f.name].filter((_: unknown, i: number) => i !== idx); changed(); }}>{t("remove")}</button>
               {/if}
             </div>
@@ -380,7 +394,7 @@
   <div class="page-head"><h1>{editing ? t("edit") : t("new")} · {resource.singular}</h1></div>
   <form class="card" onsubmit={submit} novalidate>
     {#if layoutMode === "tabs" || layoutMode === "wizard"}
-      <div class="card-head row" style="gap: 6px; flex-wrap: wrap">
+      <div class="card-head row form-sections" style="gap: 6px; flex-wrap: wrap">
         {#each sections as sec, idx}
           <button type="button" class={["sm", { primary: activeSection === idx }]} onclick={() => (activeSection = idx)}>{layoutMode === "wizard" ? (idx + 1) + ". " : ""}{sec.title}{#if sectionHasError(sec)}<span class="badge danger step-error">!</span>{/if}</button>
         {/each}
@@ -405,10 +419,10 @@
     <div class="card-body row" style="border-top: 1px solid var(--border); justify-content: flex-end">
       <button type="button" onclick={() => { if (!dirty || confirm(t("unsaved"))) { dirty = false; navigate(editing ? "/r/" + rk + "/" + id : "/r/" + rk); } }}>{t("cancel")}</button>
       {#if layoutMode === "wizard" && activeSection > 0}
-        <button type="button" onclick={() => (activeSection -= 1)}>{t("back")}</button>
+        <button type="button" class="wizard-nav" onclick={() => (activeSection -= 1)}>{t("back")}</button>
       {/if}
       {#if layoutMode === "wizard" && activeSection < sections.length - 1}
-        <button type="button" class="primary" onclick={() => (activeSection += 1)}>{t("next")}</button>
+        <button type="button" class="primary wizard-nav" onclick={() => (activeSection += 1)}>{t("next")}</button>
       {:else}
         <button class="primary" type="submit" disabled={busy}><Icon name="check" />{editing ? t("save") : t("create")}</button>
       {/if}

@@ -72,3 +72,7 @@ WCAG 2.x contrast ratios. Normal text requires at least 4.5:1.
 | Grafite | Dark | 16.52:1 | 9.68:1 | 8.57:1 |
 
 Run `python3 packages/tokens/scripts/check-contrast.py` from the repository root to check these and additional surface, sidebar, status, focus and chart pairs. All 162 checks pass.
+
+## Overlay
+
+Every skin defines `--overlay` (`color.overlay`): `oklch(0 0 0 / 0.5)` in light mode and `oklch(0 0 0 / 0.6)` in dark mode. Dialog and sheet backdrops use this token.

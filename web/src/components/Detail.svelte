@@ -182,7 +182,7 @@
       <div class="card-head"><h2>{rel.resource.label}</h2><span class="badge">{rel.total}</span></div>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr>{#each rel.resource.fields.slice(0, 5) as f}<th>{f.label}</th>{/each}</tr></thead>
+          <thead><tr>{#each rel.resource.fields.slice(0, 5) as f}<th>{localizeLabel(app.locale, f.label)}</th>{/each}</tr></thead>
           <tbody>
             {#each rel.records as row}
               <tr>

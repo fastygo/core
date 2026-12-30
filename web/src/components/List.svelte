@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
-  import { localizeValue } from "../lib/i18n";
+  import { localizeLabel, localizeValue } from "../lib/i18n";
   import Dialog from "./Dialog.svelte";
   import { listFilterFields } from "../lib/filters";
   import { api, ApiError, base, download, key, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
@@ -360,7 +360,7 @@
             <th class="check"><input type="checkbox" aria-label={t("all")} checked={allChecked} onchange={toggleAll} /></th>
             {#each visibleFields as f}
               <th class={{ num: ["number", "money"].includes(f.column) }} aria-sort={sort === f.name ? "ascending" : sort === "-" + f.name ? "descending" : "none"}>
-                {#if f.sortable}<button onclick={() => toggleSort(f.name)}>{f.label}{#if sort === f.name}<Icon name="sort-ascending" small />{:else if sort === "-" + f.name}<Icon name="chevron-down" small />{/if}</button>{:else}{f.label}{/if}
+                {#if f.sortable}<button onclick={() => toggleSort(f.name)}>{localizeLabel(app.locale, f.label)}{#if sort === f.name}<Icon name="sort-ascending" small />{:else if sort === "-" + f.name}<Icon name="chevron-down" small />{/if}</button>{:else}{localizeLabel(app.locale, f.label)}{/if}
               </th>
             {/each}
             {#if trash}<th>{t("deletedAt")}</th>{:else}<th><button onclick={() => toggleSort("updatedAt")}>{t("updatedAt")}</button></th>{/if}

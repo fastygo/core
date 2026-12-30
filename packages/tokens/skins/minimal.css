@@ -5,6 +5,7 @@
 
 @theme inline {
 --color-background: var(--background);
+  --color-overlay: var(--overlay);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -67,6 +68,7 @@
   --tracking-normal: 0em;
   --spacing: 0.25rem;
   --background: oklch(1 0 0);
+  --overlay: oklch(0 0 0 / 0.5);
   --foreground: oklch(0 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0 0 0);
@@ -138,6 +140,7 @@
 [data-theme="dark"] [data-skin="minimal"] {
   color-scheme: dark;
   --background: oklch(0.12 0 0);
+  --overlay: oklch(0 0 0 / 0.6);
   --foreground: oklch(0.98 0 0);
   --card: oklch(0.17 0 0);
   --card-foreground: oklch(0.98 0 0);

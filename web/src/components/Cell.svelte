@@ -87,7 +87,7 @@
 {#if field.column === "toggle"}
   <button type="button" role="switch" aria-checked={v === true ? "true" : "false"} aria-label={field.label} disabled={!editable || !ontoggle} onclick={() => ontoggle?.(!(v === true))}></button>
 {:else if field.column === "badge"}
-  {#if v === null || v === undefined || v === ""}<span class="muted">{t("none")}</span>{:else}<span class="badge {tone(v)}">{fmt(v)}</span>{/if}
+  {#if v === null || v === undefined || v === ""}<span class="muted">{t("none")}</span>{:else}<span class="badge {tone(v)}">{localizeValue(app.locale, fmt(v))}</span>{/if}
 {:else if field.column === "belongsTo"}
   {#if v}<a href={href("/r/" + dataset + "/" + field.target + "/" + v)}>{label ?? fmt(v)}</a>{:else}<span class="muted">{t("none")}</span>{/if}
 {:else if field.column === "manyToMany"}

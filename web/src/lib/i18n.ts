@@ -111,8 +111,17 @@ const ruValues: Record<string, string> = {
   new: "Новая", open: "Открыта", default: "По умолчанию", won: "Выиграна", lost: "Проиграна", qualified: "Квалифицирована", proposal: "Предложение",
   done: "Выполнено", pending: "Ожидает", active: "Активна", closed: "Закрыта",
 };
+// Arabic labels for the same generated schema field labels.
+const arFields: Record<string, string> = {
+  Name: "الاسم", Title: "العنوان", Email: "البريد الإلكتروني", Phone: "الهاتف", Company: "الشركة", Status: "الحالة", Stage: "المرحلة", Pipeline: "مسار العمل",
+  Amount: "المبلغ", Currency: "العملة", Subject: "الموضوع", Message: "الرسالة", Body: "النص", Kind: "النوع", Due: "الاستحقاق", "Due at": "موعد الاستحقاق", "Contact id": "جهة الاتصال", "Deal id": "الصفقة",
+  "Contact name": "اسم جهة الاتصال", "Last activity at": "آخر نشاط", "Source dataset id": "مجموعة البيانات المصدر", "Promoted deal id": "الصفقة المُنشأة",
+  "Created at": "تاريخ الإنشاء", "Updated at": "تاريخ التحديث", "Deleted at": "تاريخ الحذف", Owner: "المالك", Notes: "ملاحظات", Description: "الوصف",
+};
 export function localizeLabel(locale: Locale, label: string): string {
-  return locale === "ru" ? ruFields[label] ?? label : label;
+  if (locale === "ru") return ruFields[label] ?? label;
+  if (locale === "ar") return arFields[label] ?? label;
+  return label;
 }
 export function localizeValue(locale: Locale, value: string): string {
   return locale === "ru" ? ruValues[value.toLowerCase()] ?? value : value;
