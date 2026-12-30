@@ -3,12 +3,14 @@ package panel
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 
 	"github.com/fastygo/server/pkg/domain"
 
 	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/schema"
 )
 
 // AggregateQuery describes a tenant- and permission-scoped aggregation.
@@ -26,6 +28,8 @@ type AggregateQuery struct {
 	Interval  string
 	// Filters are exact equality filters.
 	Filters map[string]string
+	// MinGroupSize hides groups and time buckets with fewer records. 0 keeps every group.
+	MinGroupSize int
 }
 
 // AggregateBucket is one group or time bucket.
@@ -79,6 +83,16 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			filter[k] = v
 		}
 	}
+	piiOK := p.Can(ctx, s.Role, res.Key(), "pii")
+	if q.Field != "" && (q.Op == "sum" || q.Op == "avg") {
+		if f, ok := res.Field(q.Field); ok && isMoneyField(f) && f.CurrencyField != "" && q.GroupBy != f.CurrencyField {
+			return AggregateResult{}, fmt.Errorf("%w: %s of money field %s must group by %s so currencies are not mixed", domain.ErrValidation, q.Op, f.Name, f.CurrencyField)
+		}
+	}
+	money := false
+	if f, ok := res.Field(q.Field); ok && isMoneyField(f) && (q.Op == "sum" || q.Op == "avg") {
+		money = true
+	}
 	rows, err := p.queryAllPushed(ctx, s, res, filter)
 	if err != nil {
 		return AggregateResult{}, err
@@ -107,6 +121,12 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			key = bucketKey(ts.UTC(), q.Interval)
 		case q.GroupBy != "":
 			key = str(row.Data[q.GroupBy])
+			if !piiOK {
+				if f, ok := res.Field(q.GroupBy); ok && f.PII {
+					// Same rule as reading records: PII is removed, so every such row falls in one masked group.
+					key = maskedGroupKey
+				}
+			}
 		}
 		v := 0.0
 		if q.Field != "" {
@@ -136,14 +156,32 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			if a.count == 0 {
 				return 0
 			}
-			return a.sum / float64(a.count)
+			avg := a.sum / float64(a.count)
+			if money {
+				// Money is stored in minor units; round half to even.
+				return math.RoundToEven(avg)
+			}
+			return avg
 		}
 		return float64(a.count)
 	}
 	out.Count = total.count
 	out.Value = value(total)
+	if f, ok := res.Field(q.Field); ok && isMoneyField(f) && f.CurrencyField != "" && q.GroupBy == f.CurrencyField && (q.Op == "sum" || q.Op == "avg") {
+		currencies := map[string]bool{}
+		for _, k := range order {
+			currencies[k] = true
+		}
+		if len(currencies) > 1 {
+			// The overall value would mix currencies; clients use the per-currency buckets.
+			out.Value = 0
+		}
+	}
 	sort.Strings(order)
 	for _, k := range order {
+		if q.MinGroupSize > 1 && groups[k].count < q.MinGroupSize {
+			continue
+		}
 		out.Buckets = append(out.Buckets, AggregateBucket{Key: k, Count: groups[k].count, Value: value(groups[k])})
 	}
 	return out, nil
@@ -167,4 +205,10 @@ func bucketKey(t time.Time, interval string) string {
 		return fmt.Sprintf("%04d-W%02d", y, w)
 	}
 	return t.Format("2006-01-02")
+}
+
+const maskedGroupKey = "***"
+
+func isMoneyField(f schema.Field) bool {
+	return f.Type == "money" || f.Format == "money" || f.Column == "money"
 }

@@ -3,6 +3,7 @@ package panel
 import (
 	"net/http"
 	"sort"
+	"strconv"
 )
 
 // Widget is one dashboard widget registered by a module or app.
@@ -125,6 +126,14 @@ func (p *Panel) handleAggregate(w http.ResponseWriter, r *http.Request, s Sessio
 		Op: r.URL.Query().Get("op"), Field: r.URL.Query().Get("field"),
 		GroupBy: r.URL.Query().Get("groupBy"), TimeField: r.URL.Query().Get("timeField"),
 		Interval: r.URL.Query().Get("interval"),
+	}
+	if raw := r.URL.Query().Get("minGroupSize"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeErr(w, http.StatusUnprocessableEntity, "validation", "minGroupSize must be a non-negative integer.")
+			return
+		}
+		q.MinGroupSize = n
 	}
 	out, err := p.agg().Aggregate(r.Context(), p, s, q)
 	if err != nil {
