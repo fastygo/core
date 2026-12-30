@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -123,7 +124,7 @@ func (p *Panel) htmlBase(r *http.Request, title string) htmlPage {
 	theme := cookieOr(r, "adminity.theme", "system")
 	css := ""
 	if p.cfg.UI != nil {
-		if entries, err := fsReadDir(p); err == nil {
+		if entries, err := fsGlobCSS(p); err == nil {
 			css = entries
 		}
 	}
@@ -134,29 +135,17 @@ func (p *Panel) htmlBase(r *http.Request, title string) htmlPage {
 	}
 }
 
-func fsReadDir(p *Panel) (string, error) {
-	entries, err := fsGlobCSS(p)
-	return entries, err
-}
-
 func fsGlobCSS(p *Panel) (string, error) {
-	dir, err := p.cfg.UI.Open("assets")
+	entries, err := fs.ReadDir(p.cfg.UI, "assets")
 	if err != nil {
 		return "", err
 	}
-	defer dir.Close()
-	names, err := dir.(interface {
-		Readdirnames(int) ([]string, error)
-	}).Readdirnames(-1)
-	if err != nil {
-		return "", err
-	}
-	for _, n := range names {
-		if strings.HasSuffix(n, ".css") {
-			return "assets/" + n, nil
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".css") {
+			return "assets/" + e.Name(), nil
 		}
 	}
-	return "", fmt.Errorf("no css")
+	return "", fs.ErrNotExist
 }
 
 func (p *Panel) writeHTML(w http.ResponseWriter, status int, t *template.Template, page htmlPage) {
