@@ -9,19 +9,19 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | List search | admin list search | done | 64a6d78 |
 | List sorting | admin list sort | done | b1af94d |
 | List filters | admin filters | done (exact filters pushed down to core) | b1af94d |
-| List tabs | admin tabs | partial (tabs and totals disappear on multi-page lists for string fields; only All remains) | 64a6d78 |
+| List tabs | admin tabs | done (tab counts and totals cover all filtered rows, including multi-page lists) | Phase 4 |
 | Inline toggles | admin inline edit | done (boolean fields) | 64a6d78 |
 | Column visibility | admin columns | done | 64a6d78 |
 | Pagination | admin pagination | done (cursor/keyset API with First/Prev/Next) | b1af94d |
-| Forms with validation | admin forms | partial (writes to read-only CRM fields are silently ignored with 200; forms have no file attachment field) | 0927e1f |
-| Detail pages | admin detail | partial (editable controls are shown for read-only CRM fields; server silently ignores those writes) | 64a6d78 |
-| Relation fields (belongs to, many to many) | admin relations | partial (Combobox filters only the first 50 loaded options; server-side q search is unused) | 65071f9 |
-| Rich field types (rich text, dates, money, options) | admin fields | partial (rich text buttons append fixed markup; money is displayed divided by 100 but edited as the raw number) | 65071f9 |
-| Media library and uploads | admin uploads | partial (standalone library, but no media field in forms) | 4ed270b |
+| Forms with validation | admin forms | partial (writes to read-only fields are rejected with 422; a media attachment field exists when a module marks a field with FieldPresentation display media, but no CRM field uses it yet) | Phase 4 |
+| Detail pages | admin detail | done (edit controls are hidden for read-only fields; per-record history is shown) | Phase 4 |
+| Relation fields (belongs to, many to many) | admin relations | done (Combobox asks the server with q, so matches beyond the first 50 options are found) | Phase 4 |
+| Rich field types (rich text, dates, money, options) | admin fields | partial (rich text buttons wrap the selected text; money of type money is edited in major units; no Markdown field) | Phase 4 |
+| Media library and uploads | admin uploads | partial (standalone library; forms get a media attachment field only when a module marks a field with FieldPresentation display media; no gallery field) | Phase 4 |
 | Trash and soft delete | admin trash | done (panel trash) | 64a6d78 |
 | Bulk actions | admin bulk actions | done (delete, restore, force delete) | 64a6d78 |
 | CSV export | admin export | done | 64a6d78 |
-| Excel export | admin export | partial (ignores selected rows and exports all filtered rows) | 4ed270b |
+| Excel export | admin export | done (exports only the selected rows when rows are selected) | Phase 4 |
 | Import | admin import | done (CSV import with schema validation) | 4ed270b |
 | Saved views | admin views | done (create, apply, delete per resource) | 4ed270b |
 | Roles and permissions | admin roles | done (role matrix and user role assignment) | 64a6d78 |
@@ -40,21 +40,21 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Installer and CLI (make-user) | admin commands | done (install, make-user, backup) | 64a6d78 |
 | Queue monitor plugin | plugins | done | 64a6d78 |
 | System health plugin | plugins | done | 64a6d78 |
-| Log viewer plugin | plugins | partial (WriteLog is never called, so the log is always empty) | 64a6d78 |
-| Backups plugin | plugins | partial (dataset snapshots only; excludes panel.db and uploads) | 64a6d78 |
+| Log viewer plugin | plugins | done (panel warnings and errors, and API responses with status 500 or higher, are written to the log) | Phase 4 |
+| Backups plugin | plugins | partial (includes roles, users, activity and upload bytes; saved views, profiles and notifications are not included; no restore) | Phase 4 |
 | Calendar plugin | plugins | done | 64a6d78 |
 | AI assistants over MCP | plugins | partial (session-only POST endpoint with two read tools; no panel JSON-RPC MCP endpoint, and advertised /mcp returns 404) | 4ed270b |
-| Plugin mechanism | plugins API | partial (external plugins are missing from the menu and their route accepts only GET) | 4ed270b |
-| Notifications | admin notifications | partial (created automatically only after CSV import) | 4ed270b |
-| Profile and settings | admin profile | partial (saved timezone is not applied; dates use the browser timezone) | 4ed270b |
+| Plugin mechanism | plugins API | done (external plugins appear in the menu and accept GET and POST) | Phase 4 |
+| Notifications | admin notifications | done (created for CSV import and for record create, update, delete and restore) | Phase 4 |
+| Profile and settings | admin profile | done (displayed timestamps use the saved profile timezone) | Phase 4 |
 | Tenancy | admin tenancy | done (dataset & column scoping, desktop/mobile switcher, SQLite migration) | 75585c5 |
 | Demo app | examples | done (CRM sales preset demo seeded in development) | 64a6d78 |
 | Benchmark | benchmark | done (`go test ./panel -bench .`) | 5df2f61 |
 | Password recovery | admin/reset.go | planned (no password forgot/reset flow; production sign-in waits for Authfly) | — |
 | Password confirmation and idle handling | admin/docs/security.md, admin/idle.go | planned (no password re-confirmation for sensitive actions or idle warning) | — |
-| User dashboards | admin/dashboards.go | planned (only the built-in dashboard; no user-built shared dashboards) | — |
+| User dashboards | admin/dashboards.go | partial (modules and apps register dashboards with stat, trend, chart and table widgets, filtered by tenant and RBAC; users cannot build or share dashboards in the UI) | Phase 4 |
 | Custom pages | admin/pages.go | planned (no widget, Markdown, table and form pages at custom URLs) | — |
-| Record history (before/after) | admin/docs/events.md | planned (global activity feed only; no per-record before/after history) | — |
+| Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete, shown on the detail page) | Phase 4 |
 | MCP API keys | plugins/mcp/keys.go | planned (no creation, expiration or revocation of MCP keys) | — |
 | Form sections, tabs, wizards and repeaters | admin/docs/forms.md | planned (no verified equivalent for sectioned forms, wizard steps, conditional fields or repeaters) | — |
 | Custom row and header actions | admin/docs/actions.md | planned (built-in actions only; no verified declarative custom actions with input forms) | — |
