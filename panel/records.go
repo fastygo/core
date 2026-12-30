@@ -736,6 +736,10 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 			delete(data, k)
 		}
 	}
+	if errs := p.checkTreeParent(r.Context(), s, res, body.ID, data); len(errs) > 0 {
+		writeFieldErrs(w, errs)
+		return
+	}
 	stampTenant(r.Context(), res, data)
 	rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, body.ID, data)
 	if err != nil {
@@ -830,6 +834,10 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 		return
 	}
 	if errs := p.checkMediaFields(r.Context(), res, data); len(errs) > 0 {
+		writeFieldErrs(w, errs)
+		return
+	}
+	if errs := p.checkTreeParent(r.Context(), s, res, r.PathValue("id"), data); len(errs) > 0 {
 		writeFieldErrs(w, errs)
 		return
 	}
