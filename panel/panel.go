@@ -105,7 +105,7 @@ type Panel struct {
 	erasureHooks []ErasureHook
 
 	tenantFieldsMu    sync.Mutex
-	tenantFieldsDone  map[string]bool
+	tenantFieldsDone  map[string]string
 	tenantDefaultDone bool
 	restoreHooks      []func(context.Context) error
 
@@ -603,7 +603,6 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
-			p.registerTenantField(ctx, res)
 			out = append(out, p.applyResourceActions(ctx, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(applyTenantField(ctx, res))))))
 		}
 	}

@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"strings"
 
 	"github.com/fastygo/core/schema"
 	"github.com/fastygo/server/pkg/domain"
@@ -29,48 +30,77 @@ func (p tenantPrincipal) HasOn(datasetID string, cap domain.Capability) bool {
 func (p tenantPrincipal) TenantID() string { return domain.PrincipalTenant(p.Principal) }
 
 // bindTenant wraps pr for the tenant of ctx and denies snapshot capabilities.
-//
-// The principal is deliberately NOT bound with domain.WithTenant. Store-level tenancy applies
-// the tenant field to every collection, while panel column tenancy splits only collections that
-// have Tenancy.Column and treats the others (contacts, audit_log, ...) as shared. Binding the
-// principal hid shared records and made module writes to collections without the column fail
-// (unknown field tenant_id in audit_log). Store binding needs a per-collection opt-out in
-// fastygo/server first.
+// With column tenancy the principal is also bound to the active tenant with domain.WithTenant,
+// so fastygo/server filters records of collections split by Tenancy.Column. The default tenant
+// field is disabled (SetTenantField("")), so every other collection stays shared.
 func (p *Panel) bindTenant(ctx context.Context, pr domain.Principal) domain.Principal {
 	if p.cfg.Tenancy == nil || tenantOf(ctx) == nil || pr == nil {
 		return pr
 	}
+	if p.cfg.Tenancy.Column != "" {
+		p.syncTenantCollections(ctx)
+		pr = domain.WithTenant(pr, activeTenantID(ctx))
+	}
 	return tenantPrincipal{Principal: pr}
 }
 
-// registerTenantField tells fastygo/server which record field holds the tenant of a collection,
-// so store-level tenancy filters on the same field the panel uses (Tenancy.Column).
-func (p *Panel) registerTenantField(_ context.Context, res schema.Resource) {
-	if p.cfg.Tenancy == nil || p.cfg.Tenancy.Column == "" {
+// syncTenantCollections registers the tenant field of every collection that has Tenancy.Column
+// and marks every other collection (contacts, audit_log, media, ...) as shared. It runs before a
+// tenant-bound principal is handed out and repeats when the set of datasets changes.
+func (p *Panel) syncTenantCollections(ctx context.Context) {
+	if p.svc == nil {
 		return
 	}
-	if _, ok := res.Field(p.cfg.Tenancy.Column); !ok {
+	col := p.cfg.Tenancy.Column
+	ds, err := p.svc.ListDatasets(ctx, domain.OfflinePrincipal{})
+	if err != nil {
+		p.log.Warn("tenant collections not registered", "err", err)
 		return
 	}
-	key := res.Dataset + "/" + res.Collection
+	want := map[string]string{}
+	for _, d := range ds {
+		if len(d.EntityModel) == 0 {
+			continue
+		}
+		rs, err := schema.Resources(d.ID, d.EntityModel)
+		if err != nil {
+			continue
+		}
+		for _, res := range rs {
+			field := ""
+			if _, ok := res.Field(col); ok {
+				field = col
+			}
+			want[res.Dataset+"/"+res.Collection] = field
+		}
+	}
 	p.tenantFieldsMu.Lock()
 	defer p.tenantFieldsMu.Unlock()
-	if p.tenantFieldsDone[key] {
-		return
-	}
 	if !p.tenantDefaultDone {
-		if err := p.svc.SetTenantField(p.cfg.Tenancy.Column); err != nil {
-			p.log.Warn("tenant field not registered", "err", err)
+		if err := p.svc.SetTenantField(""); err != nil {
+			p.log.Warn("default tenant field not disabled", "err", err)
 			return
 		}
 		p.tenantDefaultDone = true
 	}
-	if err := p.svc.SetCollectionTenantField(res.Dataset, res.Collection, p.cfg.Tenancy.Column); err != nil {
-		p.log.Warn("tenant field not registered", "resource", key, "err", err)
-		return
+	for key, field := range want {
+		if prev, ok := p.tenantFieldsDone[key]; ok && prev == field {
+			continue
+		}
+		dsID, collection, _ := strings.Cut(key, "/")
+		var err error
+		if field == "" {
+			err = p.svc.SetCollectionShared(dsID, collection)
+		} else {
+			err = p.svc.SetCollectionTenantField(dsID, collection, field)
+		}
+		if err != nil {
+			p.log.Warn("tenant field not registered", "resource", key, "err", err)
+			continue
+		}
+		if p.tenantFieldsDone == nil {
+			p.tenantFieldsDone = map[string]string{}
+		}
+		p.tenantFieldsDone[key] = field
 	}
-	if p.tenantFieldsDone == nil {
-		p.tenantFieldsDone = map[string]bool{}
-	}
-	p.tenantFieldsDone[key] = true
 }
