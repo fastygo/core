@@ -276,9 +276,9 @@ describe("extended design properties", () => {
 
   test("component icons come from the icon registry or icon files", () => {
     const direct = readdirSync(join(root, "packages/icons/solid"))
-      .filter((f) => f.endsWith(".svg")).map((f) => f.slice(0, -4))
-      .find((f) => !read("icons.json").icons[f]);
+      .filter((f) => f.endsWith(".svg")).map((f) => f.slice(0, -4))[0];
     expect(direct).toBeDefined();
+    edit("icons.json", (d) => { delete d.icons[direct!]; });
     edit(button, (d) => {
       d.parts.root.icon = { name: "search", position: "start" };
       d.parts.root.base.icon = { name: direct, position: "end" };

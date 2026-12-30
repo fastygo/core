@@ -38,7 +38,7 @@
     <div class="group">{datasets.length > 1 ? ds : t("resources")}</div>
     {#each app.resources.filter((r) => r.dataset === ds) as r}
       <a href={href("/r/" + r.dataset + "/" + r.collection)} class={{ active: active("/r/" + r.dataset + "/" + r.collection) }} aria-current={active("/r/" + r.dataset + "/" + r.collection) ? "page" : undefined} onclick={onnavigate}>
-        <Icon name="database" />{r.label}
+        <Icon name={r.icon || "database"} />{r.label}
       </a>
     {/each}
   {/each}

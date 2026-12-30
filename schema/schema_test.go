@@ -61,3 +61,21 @@ func TestSchemaDoesNotMarkFieldsReadonly(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionIconMetadata(t *testing.T) {
+	raw := []byte(`{"$schema":"urn:smarty-cab:entity:3","version":3,"name":"shop","collections":[{"name":"orders","icon":"shopping-bag","fields":[{"name":"title","type":"string"}]},{"name":"notes","fields":[{"name":"body","type":"string"}]}]}`)
+	rs, err := Resources("shop", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]Resource{}
+	for _, r := range rs {
+		byName[r.Collection] = r
+	}
+	if byName["orders"].Icon != "shopping-bag" {
+		t.Fatalf("expected shopping-bag, got %q", byName["orders"].Icon)
+	}
+	if byName["notes"].Icon != "database" {
+		t.Fatalf("expected fallback database, got %q", byName["notes"].Icon)
+	}
+}

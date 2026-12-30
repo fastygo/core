@@ -10,6 +10,8 @@
     "./spec.schema.json": "./spec.schema.json",
     "./schema/*": "./schema/*",
     "./design/*": "./design/*",
+    "./icons.json": "./icons.json",
+    "./i18n/*": "./i18n/*",
     "./validator": "./validator/specs-check.ts"
   },
   "scripts": {

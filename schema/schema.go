@@ -249,6 +249,7 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 	// Entity v3 may carry optional format or default metadata; read it without changing the core model.
 	var hints struct {
 		Collections []struct {
+			Icon   string                       `json:"icon"`
 			Fields []map[string]json.RawMessage `json:"fields"`
 		} `json:"collections"`
 	}
@@ -268,12 +269,16 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 	}
 	out := make([]Resource, 0, len(m.Collections))
 	for ci, c := range m.Collections {
+		icon := "database"
+		if ci < len(hints.Collections) && strings.TrimSpace(hints.Collections[ci].Icon) != "" {
+			icon = strings.TrimSpace(hints.Collections[ci].Icon)
+		}
 		r := Resource{
 			Dataset:    dataset,
 			Collection: c.Name,
 			Label:      Label(c.Name),
 			Singular:   strings.TrimSuffix(Label(c.Name), "s"),
-			Icon:       "database",
+			Icon:       icon,
 		}
 		for fi, f := range c.Fields {
 			fd := Field{

@@ -27,7 +27,7 @@ jobs:
       - name: Embedded screen specifications are current
         run: bun scripts/sync-manifest-specs.ts --check
       - name: Specs are valid
-        run: bun run specs:check && bun run specs:test
+        run: bun run specs:check && bun run specs:test && bun run icons:check && bun run i18n:check
       - name: Composed design CSS and compiler tests
         run: bun run compose:check && bun run compose:test
       - name: Skin contrast
