@@ -723,6 +723,10 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		writeFieldErrs(w, errs)
 		return
 	}
+	if errs := p.checkMediaFields(r.Context(), res, data); len(errs) > 0 {
+		writeFieldErrs(w, errs)
+		return
+	}
 	for k, v := range data {
 		if v == nil {
 			delete(data, k)
@@ -817,6 +821,10 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 	}
 	data, errs := normalize(res, body.Data, true)
 	if len(errs) > 0 {
+		writeFieldErrs(w, errs)
+		return
+	}
+	if errs := p.checkMediaFields(r.Context(), res, data); len(errs) > 0 {
 		writeFieldErrs(w, errs)
 		return
 	}
@@ -963,6 +971,10 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		var errs map[string]string
 		patch, errs = normalize(res, body.Data, true)
 		if len(errs) > 0 {
+			writeFieldErrs(w, errs)
+			return
+		}
+		if errs := p.checkMediaFields(r.Context(), res, patch); len(errs) > 0 {
 			writeFieldErrs(w, errs)
 			return
 		}
@@ -1202,4 +1214,43 @@ func (p *Panel) handleActivity(w http.ResponseWriter, r *http.Request, s meta.Se
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"activity": p.filterActivity(r.Context(), s, items)})
+}
+
+// checkMediaFields requires a media attachment field to hold the digest of an upload
+// that belongs to the active tenant, so a record cannot point at another tenant's file.
+func (p *Panel) checkMediaFields(ctx context.Context, res schema.Resource, data map[string]any) map[string]string {
+	errs := map[string]string{}
+	for _, f := range res.Fields {
+		if f.Control != "media" {
+			continue
+		}
+		v, ok := data[f.Name]
+		if !ok || v == nil || v == "" {
+			continue
+		}
+		digest, ok := v.(string)
+		if !ok {
+			errs[f.Name] = "media"
+			continue
+		}
+		if !p.tenantHasMedia(ctx, digest) {
+			errs[f.Name] = "media"
+		}
+	}
+	return errs
+}
+
+// tenantHasMedia reports whether the active tenant has an upload with this digest.
+func (p *Panel) tenantHasMedia(ctx context.Context, digest string) bool {
+	recs, err := p.mediaRecords(ctx)
+	if err != nil {
+		return false
+	}
+	tid := activeTenantID(ctx)
+	for _, rec := range recs {
+		if str(rec.Data["digest"]) == digest && (str(rec.Data["tenant"]) == tid || str(rec.Data["tenant"]) == "") {
+			return true
+		}
+	}
+	return false
 }

@@ -89,6 +89,9 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 			rawData[colField[i]] = val
 		}
 		data, errs := normalize(res, rawData, false)
+		for k, v := range p.checkMediaFields(r.Context(), res, data) {
+			errs[k] = v
+		}
 		if len(errs) > 0 {
 			failed++
 			rowErrors = append(rowErrors, map[string]any{"row": rowNum, "fields": errs})
