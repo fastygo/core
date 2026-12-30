@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Dialog",
-  "description": "Modal dialog; becomes a bottom Sheet on small screens when content needs the space. Without JavaScript the dialog content comes first in focus order.",
+  "description": "Top-layer modal dialog that traps focus and returns it to the element that opened it.",
   "primitive": "Dialog",
   "control": false,
   "parts": {
@@ -41,6 +41,20 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "keyboard": {
+        "Escape": {
+          "component": "close",
+          "preventDefault": true
+        },
+        "Tab": {
+          "component": "focus-next",
+          "target": "root"
+        },
+        "Shift+Tab": {
+          "component": "focus-previous",
+          "target": "root"
+        }
       }
     },
     "backdrop": {
@@ -127,6 +141,23 @@
     ],
     "fallback": {
       "behavior": "server-render"
+    }
+  },
+  "aria": {
+    "role": "dialog",
+    "attributes": {
+      "aria-modal": true,
+      "aria-labelledby": {
+        "parts": [
+          "title"
+        ]
+      }
+    }
+  },
+  "bind": {
+    "open": {
+      "$": "dialog.open",
+      "mode": "two-way"
     }
   }
 }

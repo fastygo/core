@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "DropdownMenu",
-  "description": "Dropdown menu for user menu, notifications, saved views, column picker and row actions.",
+  "description": "Dropdown menu rendered in a top layer above surrounding content.",
   "primitive": "Box",
   "control": true,
   "parts": {
@@ -21,12 +21,7 @@
         "display": "flex",
         "direction": "column",
         "position": "absolute",
-        "minWidth": {
-          "$token": "size.menu-min-width"
-        },
-        "margin": {
-          "blockStart": 8
-        },
+        "minWidth": "trigger",
         "padding": 4,
         "radius": {
           "$token": "radius.default"
@@ -43,11 +38,53 @@
         },
         "shadow": {
           "$token": "shadow.md"
-        }
+        },
+        "offset": 4
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "menu",
+        "attributes": {
+          "aria-labelledby": {
+            "parts": [
+              "trigger"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "item",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "target": "content",
+          "focus": "trigger",
+          "preventDefault": true
+        },
+        "Tab": {
+          "component": "close"
+        }
       }
     },
     "item": {
@@ -130,11 +167,72 @@
           "behavior": "navigate"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "menuitem",
+        "attributes": {
+          "aria-disabled": {
+            "$": "item.disabled"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "item",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Enter": [
+          {
+            "component": "select"
+          },
+          {
+            "component": "close",
+            "target": "content",
+            "focus": "trigger"
+          }
+        ],
+        "Space": [
+          {
+            "component": "select"
+          },
+          {
+            "component": "close",
+            "target": "content",
+            "focus": "trigger"
+          }
+        ],
+        "Escape": {
+          "component": "close",
+          "target": "content",
+          "focus": "trigger",
+          "preventDefault": true
         }
       }
     },
@@ -169,6 +267,74 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "separator",
+        "attributes": {
+          "aria-orientation": "horizontal"
+        }
+      }
+    },
+    "trigger": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-haspopup": "menu",
+          "aria-expanded": {
+            "$": "menu.open"
+          },
+          "aria-controls": {
+            "parts": [
+              "content"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "open",
+          "target": "content",
+          "focus": "item",
+          "preventDefault": true
+        },
+        "Space": {
+          "component": "open",
+          "target": "content",
+          "focus": "item",
+          "preventDefault": true
+        },
+        "ArrowDown": {
+          "component": "open",
+          "target": "content",
+          "focus": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "open",
+          "target": "content",
+          "focus": "item",
+          "preventDefault": true
+        }
       }
     }
   },
@@ -189,6 +355,20 @@
     "element": "details",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "aria": {
+    "role": "group"
+  },
+  "bind": {
+    "items": {
+      "source": "menu",
+      "field": "items",
+      "mode": "read"
+    },
+    "open": {
+      "$": "menu.open",
+      "mode": "two-way"
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "NotificationBadge",
-  "description": "Unread count anchored to the top-right corner of the notification bell.",
+  "description": "Unread count on the notification bell; the trigger is the parent notification button.",
   "primitive": "Text",
   "control": true,
   "parts": {
@@ -47,7 +47,65 @@
             "$token": "density.notificationBadgeSize"
           }
         }
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
+    },
+    "trigger": {
+      "base": {
+        "display": "inline-flex",
+        "position": "relative",
+        "align": "center",
+        "justify": "center",
+        "width": {
+          "$token": "density.controlHeight"
+        },
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "icon": {
+        "name": "bell",
+        "position": "start"
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "notifications.label"
+          },
+          "aria-haspopup": "menu",
+          "aria-expanded": {
+            "$": "notifications.open"
+          }
+        }
+      }
+    }
+  },
+  "bind": {
+    "count": {
+      "source": "notifications",
+      "field": "unread",
+      "mode": "read"
     }
   }
 }

@@ -39,13 +39,6 @@
           "$token": "density.touchTargetHeight"
         }
       },
-      "responsive": {
-        "lg": {
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
-          }
-        }
-      },
       "density": {
         "comfortable": {
           "minHeight": {
@@ -97,6 +90,18 @@
             "$token": "color.accent-foreground"
           }
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
       }
     },
     "icon": {
@@ -114,6 +119,11 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     }
   },
@@ -240,6 +250,18 @@
           "typography": {
             "$token": "typography.small-strong"
           }
+        },
+        "media": {
+          "fine": {
+            "touchTargetHeight": {
+              "$token": "density.smallControlHeight"
+            }
+          },
+          "coarse": {
+            "touchTargetHeight": {
+              "$token": "density.touchTargetHeight"
+            }
+          }
         }
       }
     },
@@ -262,6 +284,26 @@
     "element": "form",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "aria": {
+    "role": "button",
+    "attributes": {
+      "aria-disabled": {
+        "$": "item.disabled"
+      },
+      "aria-busy": {
+        "$": "item.loading"
+      }
+    }
+  },
+  "keyboard": {
+    "Enter": {
+      "component": "activate"
+    },
+    "Space": {
+      "component": "activate",
+      "preventDefault": true
     }
   }
 }

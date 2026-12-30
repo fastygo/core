@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "TenantSwitcher",
-  "description": "Sidebar workspace switcher for multiple tenants, built on dropdown-menu. The root is the container between the brand and the navigation; it has no outer horizontal padding or margin, so the trigger edges align with the edges of sidebar-nav-item. The trigger and the label have the same horizontal padding as sidebar-nav-item (8px). Gap between label and trigger and the space below the container are 8px. The label reads Workspace (translated), uses typography.small (12/16) and color.muted-foreground; the trigger references the label and the current name through aria-labelledby and combines both in its accessible name. The trigger is a button with aria-haspopup=menu and aria-expanded; it uses density.controlHeight (40 comfortable / 32 compact) on desktop. On mobile and on coarse-pointer devices the trigger, menu items and search input have a hit area and minimum height of density.touchTargetHeight (48). The avatar is optional: tenant image or initials, 24px comfortable and 16px compact. The name is a single line truncated with an ellipsis, in the trigger and in every item; the full name is available in a tooltip and in the title attribute. The chevron is the 16px chevron-down icon from packages/icons (Iconoir nav-arrow-down). The menu uses the dropdown-menu surface, is a menu with a maximum height and vertical scroll, and is at least as wide as the trigger; it may extend beyond the sidebar up to size.tenant-menu-max-width (320px) for long names, after which names truncate. Render it in a top layer so the sidebar scroll area does not clip it. Items use the dropdown-menu item height (density.smallControlHeight, 32px in both densities). Each item has role=menuitemradio and aria-checked; the current tenant is selected and shows the check icon. A search input is optional and is rendered only when there are more than 7 tenants; it filters the items and shows the empty part when nothing matches. Loading: while switching, close the menu and keep focus on the trigger, set aria-busy=true, show the inline 16px spinner and keep the trigger focusable (never disable it); ignore repeated switch requests until the request finishes. Error: if switching fails, revert to the previous tenant, show the previous tenant in the trigger, restore focus to the trigger and show an error toast. Keyboard: Enter, Space and ArrowDown on the trigger open the menu and never switch the tenant while the menu is closed. ArrowUp and ArrowDown move between items, Home and End move to the first and last item, Enter selects the focused item, and Escape closes the menu and returns focus to the trigger. Choosing the current tenant just closes the menu. In the search input, ArrowDown and ArrowUp move into the list. Variant single: when only one tenant exists, render a static non-interactive block of the same height, without chevron or menu. Variant none: when tenancy is not enabled, do not render the component.",
+  "description": "Sidebar workspace switcher built on dropdown-menu, placed between the brand and navigation. The menu renders in a top layer. Search appears only with more than 7 tenants. On success or error, focus stays on the trigger; a failed switch restores the previous tenant and shows an error toast. The optional avatar shows two initials in comfortable density (24px) and one initial in compact density (16px). With one tenant use the static single variant; without tenancy do not render it.",
   "primitive": "Box",
   "control": true,
   "interactive": true,
@@ -11,7 +11,8 @@
     "serverParam": "id",
     "fallback": {
       "behavior": "submit"
-    }
+    },
+    "redirect": "/"
   },
   "parts": {
     "root": {
@@ -60,6 +61,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "tenancy",
+          "field": "label",
+          "mode": "read"
+        }
       }
     },
     "trigger": {
@@ -104,19 +112,6 @@
         "textAlign": "start",
         "cursor": "pointer",
         "overflow": "hidden"
-      },
-      "responsive": {
-        "lg": {
-          "height": {
-            "$token": "density.controlHeight"
-          },
-          "minHeight": {
-            "$token": "density.controlHeight"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
-          }
-        }
       },
       "density": {
         "comfortable": {},
@@ -175,6 +170,118 @@
             }
           }
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          },
+          "height": {
+            "$token": "density.controlHeight"
+          },
+          "minHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          },
+          "height": {
+            "$token": "density.touchTargetHeight"
+          },
+          "minHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-labelledby": {
+            "parts": [
+              "label",
+              "name"
+            ]
+          },
+          "aria-haspopup": "menu",
+          "aria-expanded": {
+            "$": "tenancy.open"
+          },
+          "aria-controls": {
+            "parts": [
+              "menu"
+            ]
+          },
+          "aria-busy": {
+            "$": "tenancy.switching"
+          },
+          "aria-description": {
+            "$": "tenancy.current.name"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "open",
+          "target": "menu",
+          "focus": "item",
+          "preventDefault": true,
+          "when": {
+            "all": [
+              {
+                "not": {
+                  "$": "tenancy.open"
+                }
+              },
+              {
+                "not": {
+                  "$": "tenancy.switching"
+                }
+              }
+            ]
+          }
+        },
+        "Space": {
+          "component": "open",
+          "target": "menu",
+          "focus": "item",
+          "preventDefault": true,
+          "when": {
+            "all": [
+              {
+                "not": {
+                  "$": "tenancy.open"
+                }
+              },
+              {
+                "not": {
+                  "$": "tenancy.switching"
+                }
+              }
+            ]
+          }
+        },
+        "ArrowDown": {
+          "component": "open",
+          "target": "menu",
+          "focus": "item",
+          "preventDefault": true,
+          "when": {
+            "all": [
+              {
+                "not": {
+                  "$": "tenancy.open"
+                }
+              },
+              {
+                "not": {
+                  "$": "tenancy.switching"
+                }
+              }
+            ]
+          }
+        }
       }
     },
     "avatar": {
@@ -213,6 +320,23 @@
             "$token": "density.iconSize"
           }
         }
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
+      },
+      "bind": {
+        "image": {
+          "source": "tenancy",
+          "field": "current.image",
+          "mode": "read"
+        },
+        "name": {
+          "source": "tenancy",
+          "field": "current.name",
+          "mode": "read"
+        }
       }
     },
     "name": {
@@ -221,11 +345,27 @@
         "grow": true,
         "minWidth": 0,
         "overflow": "hidden",
-        "textAlign": "start"
+        "textAlign": "start",
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
+        }
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "tenancy",
+          "field": "current.name",
+          "mode": "read"
+        },
+        "title": {
+          "source": "tenancy",
+          "field": "current.name",
+          "mode": "read"
+        }
       }
     },
     "chevron": {
@@ -253,6 +393,11 @@
       "icon": {
         "name": "chevron-down",
         "position": "end"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "spinner": {
@@ -280,6 +425,11 @@
       "icon": {
         "name": "loading",
         "position": "end"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "menu": {
@@ -295,11 +445,6 @@
           "$token": "size.tenant-menu-max-height"
         },
         "overflow": "auto",
-        "margin": {
-          "blockStart": {
-            "$token": "space.2"
-          }
-        },
         "padding": {
           "$token": "space.1"
         },
@@ -318,11 +463,86 @@
         },
         "shadow": {
           "$token": "shadow.md"
-        }
+        },
+        "offset": 4,
+        "minWidth": "trigger"
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "menu",
+        "attributes": {
+          "aria-labelledby": {
+            "parts": [
+              "label"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "item",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Enter": [
+          {
+            "component": "close",
+            "target": "menu",
+            "focus": "trigger",
+            "preventDefault": true,
+            "when": {
+              "$": "item.current"
+            }
+          },
+          {
+            "action": "switchTenant",
+            "params": {
+              "id": {
+                "$": "item.id"
+              }
+            },
+            "focus": "trigger",
+            "preventDefault": true,
+            "when": {
+              "all": [
+                {
+                  "not": {
+                    "$": "item.current"
+                  }
+                },
+                {
+                  "not": {
+                    "$": "tenancy.switching"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "Escape": {
+          "component": "close",
+          "target": "menu",
+          "focus": "trigger",
+          "preventDefault": true
+        }
       }
     },
     "search": {
@@ -369,12 +589,6 @@
       },
       "responsive": {
         "lg": {
-          "height": {
-            "$token": "density.controlHeight"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
-          },
           "typography": {
             "$token": "typography.label"
           }
@@ -401,6 +615,61 @@
       "icon": {
         "name": "search",
         "position": "start"
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          },
+          "height": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          },
+          "height": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "searchbox",
+        "attributes": {
+          "aria-label": {
+            "$": "tenancy.searchLabel"
+          },
+          "aria-controls": {
+            "parts": [
+              "menu"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-first",
+          "target": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-last",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "target": "menu",
+          "focus": "trigger",
+          "preventDefault": true
+        }
+      },
+      "bind": {
+        "value": {
+          "$": "tenancy.query",
+          "mode": "two-way"
+        }
       }
     },
     "item": {
@@ -439,16 +708,10 @@
         "typography": {
           "$token": "typography.body"
         },
-        "cursor": "pointer"
-      },
-      "responsive": {
-        "lg": {
-          "minHeight": {
-            "$token": "density.smallControlHeight"
-          },
-          "touchTargetHeight": {
-            "$token": "density.smallControlHeight"
-          }
+        "cursor": "pointer",
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
         }
       },
       "density": {
@@ -510,6 +773,113 @@
             "$token": "typography.body-strong"
           }
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          },
+          "minHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          },
+          "minHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "menuitemradio",
+        "attributes": {
+          "aria-checked": {
+            "$": "item.current"
+          },
+          "aria-label": {
+            "$": "item.name"
+          },
+          "aria-description": {
+            "$": "item.name"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "item",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Enter": [
+          {
+            "component": "close",
+            "target": "menu",
+            "focus": "trigger",
+            "preventDefault": true,
+            "when": {
+              "$": "item.current"
+            }
+          },
+          {
+            "action": "switchTenant",
+            "params": {
+              "id": {
+                "$": "item.id"
+              }
+            },
+            "focus": "trigger",
+            "preventDefault": true,
+            "when": {
+              "all": [
+                {
+                  "not": {
+                    "$": "item.current"
+                  }
+                },
+                {
+                  "not": {
+                    "$": "tenancy.switching"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "Escape": {
+          "component": "close",
+          "target": "menu",
+          "focus": "trigger",
+          "preventDefault": true
+        }
+      },
+      "bind": {
+        "text": {
+          "source": "item",
+          "field": "name",
+          "mode": "read"
+        },
+        "title": {
+          "source": "item",
+          "field": "name",
+          "mode": "read"
+        }
       }
     },
     "check": {
@@ -537,6 +907,11 @@
       "icon": {
         "name": "check",
         "position": "end"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "empty": {
@@ -595,16 +970,6 @@
         },
         "cursor": "pointer"
       },
-      "responsive": {
-        "lg": {
-          "height": {
-            "$token": "density.controlHeight"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
-          }
-        }
-      },
       "density": {
         "comfortable": {},
         "compact": {}
@@ -632,6 +997,24 @@
           },
           "foreground": {
             "$token": "color.accent-foreground"
+          }
+        }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          },
+          "height": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          },
+          "height": {
+            "$token": "density.touchTargetHeight"
           }
         }
       }
@@ -662,6 +1045,30 @@
               "$token": "color.sidebar-foreground"
             }
           }
+        },
+        "aria": {
+          "role": "group",
+          "attributes": {
+            "aria-labelledby": {
+              "parts": [
+                "label",
+                "name"
+              ]
+            }
+          }
+        },
+        "media": {
+          "coarse": {
+            "height": {
+              "$token": "density.touchTargetHeight"
+            },
+            "minHeight": {
+              "$token": "density.touchTargetHeight"
+            },
+            "touchTargetHeight": {
+              "$token": "density.touchTargetHeight"
+            }
+          }
         }
       },
       "chevron": {
@@ -689,6 +1096,33 @@
       "root": {
         "base": {
           "display": "none"
+        }
+      }
+    }
+  },
+  "bind": {
+    "items": {
+      "source": "tenancy",
+      "field": "tenants",
+      "mode": "read"
+    },
+    "value": {
+      "source": "tenancy",
+      "field": "current.id",
+      "mode": "two-way"
+    },
+    "open": {
+      "source": "tenancy",
+      "field": "open",
+      "mode": "two-way"
+    },
+    "actions": {
+      "switchTenant": {
+        "action": "switchTenant",
+        "params": {
+          "id": {
+            "$": "item.id"
+          }
         }
       }
     }

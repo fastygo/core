@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Skeleton",
-  "description": "Decorative placeholder matching the final content size.",
+  "description": "Decorative loading placeholder.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -61,6 +61,11 @@
           }
         }
       }
+    }
+  },
+  "aria": {
+    "attributes": {
+      "aria-hidden": true
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "TopBar",
-  "description": "Top bar; the menu button opens the navigation Sheet below 1024px.",
+  "description": "Top bar.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -65,10 +65,7 @@
       },
       "responsive": {
         "lg": {
-          "display": "none",
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
-          }
+          "display": "none"
         }
       },
       "density": {
@@ -99,6 +96,39 @@
       "icon": {
         "name": "list",
         "position": "start"
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "t": "topbar.menu"
+          },
+          "aria-expanded": {
+            "$": "layout.menuOpen"
+          },
+          "aria-haspopup": "dialog"
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "action": "openMenu"
+        },
+        "Space": {
+          "action": "openMenu",
+          "preventDefault": true
+        }
       }
     },
     "title": {
@@ -131,6 +161,16 @@
     "serverParam": "menu",
     "fallback": {
       "behavior": "navigate"
+    }
+  },
+  "aria": {
+    "role": "banner"
+  },
+  "bind": {
+    "actions": {
+      "openMenu": {
+        "action": "openMenu"
+      }
     }
   }
 }

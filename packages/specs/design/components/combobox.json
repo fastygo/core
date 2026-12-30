@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Combobox",
-  "description": "Combobox for relations, long enums and tags; chips are used in multiple mode.",
+  "description": "Combobox for relations, long enums and tags; the list renders above surrounding content.",
   "primitive": "Input",
   "control": true,
   "parts": {
@@ -45,9 +45,6 @@
         "lg": {
           "typography": {
             "$token": "typography.label"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
           }
         }
       },
@@ -84,6 +81,61 @@
         "loading": {
           "opacity": "muted"
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": [
+          {
+            "component": "open",
+            "target": "list",
+            "preventDefault": true,
+            "when": {
+              "not": {
+                "$": "field.open"
+              }
+            }
+          },
+          {
+            "component": "focus-next",
+            "target": "option",
+            "preventDefault": true,
+            "when": {
+              "$": "field.open"
+            }
+          }
+        ],
+        "Escape": {
+          "component": "close",
+          "target": "list",
+          "focus": "root"
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "option",
+          "preventDefault": true,
+          "when": {
+            "$": "field.open"
+          }
+        },
+        "Enter": {
+          "component": "select",
+          "target": "option",
+          "preventDefault": true,
+          "when": {
+            "$": "field.open"
+          }
+        }
       }
     },
     "chip": {
@@ -109,6 +161,9 @@
         },
         "typography": {
           "$token": "typography.small-strong"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
         }
       },
       "density": {
@@ -128,6 +183,44 @@
       "icon": {
         "name": "close",
         "position": "end"
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "item.removeLabel"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "action": "remove",
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          }
+        },
+        "Delete": {
+          "action": "remove",
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          }
+        }
       }
     },
     "list": {
@@ -135,9 +228,6 @@
         "display": "flex",
         "direction": "column",
         "padding": 4,
-        "margin": {
-          "blockStart": 8
-        },
         "radius": {
           "$token": "radius.default"
         },
@@ -155,11 +245,21 @@
           "$token": "shadow.md"
         },
         "overflow": "auto",
-        "position": "absolute"
+        "position": "absolute",
+        "offset": 4,
+        "minWidth": "trigger"
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "listbox",
+        "attributes": {
+          "aria-multiselectable": {
+            "$": "field.multiple"
+          }
+        }
       }
     },
     "option": {
@@ -218,11 +318,59 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "option",
+        "attributes": {
+          "aria-selected": {
+            "$": "item.selected"
+          },
+          "aria-disabled": {
+            "$": "item.disabled"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "option",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "option",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "option",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "option",
+          "preventDefault": true
+        },
+        "Enter": {
+          "component": "select",
+          "focus": "root",
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "target": "list",
+          "focus": "root"
         }
       }
     },
@@ -239,6 +387,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "status",
+        "live": {
+          "politeness": "polite",
+          "atomic": true
+        }
       }
     }
   },
@@ -247,6 +402,46 @@
     "element": "select",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "aria": {
+    "role": "combobox",
+    "attributes": {
+      "aria-expanded": {
+        "$": "field.open"
+      },
+      "aria-controls": {
+        "parts": [
+          "list"
+        ]
+      },
+      "aria-autocomplete": "list",
+      "aria-activedescendant": {
+        "$": "field.activeId"
+      },
+      "aria-invalid": {
+        "$": "field.invalid"
+      }
+    }
+  },
+  "bind": {
+    "items": {
+      "source": "field",
+      "field": "options",
+      "mode": "read"
+    },
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
+    },
+    "query": {
+      "$": "field.query",
+      "mode": "two-way"
+    },
+    "actions": {
+      "remove": {
+        "action": "remove"
+      }
     }
   }
 }

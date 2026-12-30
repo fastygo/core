@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "IconButton",
-  "description": "Square icon-only button; the sm size is for sort, clear and other internal controls.",
+  "description": "Square icon-only button.",
   "primitive": "Button",
   "control": true,
   "parts": {
@@ -81,12 +81,31 @@
           }
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
         }
+      },
+      "aria": {
+        "attributes": {
+          "aria-label": {
+            "$": "item.label"
+          },
+          "aria-disabled": {
+            "$": "item.disabled"
+          },
+          "aria-busy": {
+            "$": "item.loading"
+          }
+        },
+        "role": "button"
       }
     },
     "icon": {
@@ -101,6 +120,11 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     }
   },
@@ -153,6 +177,18 @@
           "width": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "media": {
+          "fine": {
+            "touchTargetHeight": {
+              "$token": "density.smallControlHeight"
+            }
+          },
+          "coarse": {
+            "touchTargetHeight": {
+              "$token": "density.touchTargetHeight"
+            }
+          }
         }
       }
     }
@@ -162,6 +198,15 @@
     "element": "form",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "keyboard": {
+    "Enter": {
+      "component": "activate"
+    },
+    "Space": {
+      "component": "activate",
+      "preventDefault": true
     }
   }
 }

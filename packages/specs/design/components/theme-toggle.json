@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "ThemeToggle",
-  "description": "Top bar button cycling system, light and dark themes. The server stores the choice in a cookie and renders the theme before sending the page, avoiding a flash.",
+  "description": "Top bar button cycling system, light and dark themes; the server renders the theme saved in a cookie.",
   "primitive": "Button",
   "control": true,
   "parts": {
@@ -67,10 +67,15 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
           }
         }
       }
@@ -136,6 +141,37 @@
     "serverParam": "theme",
     "fallback": {
       "behavior": "submit"
+    },
+    "redirect": {
+      "$": "page.returnUrl"
+    }
+  },
+  "aria": {
+    "role": "button",
+    "attributes": {
+      "aria-label": {
+        "$": "theme.label"
+      }
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "theme.current",
+      "mode": "two-way"
+    },
+    "actions": {
+      "cycleTheme": {
+        "action": "cycleTheme"
+      }
+    }
+  },
+  "keyboard": {
+    "Enter": {
+      "action": "cycleTheme"
+    },
+    "Space": {
+      "action": "cycleTheme",
+      "preventDefault": true
     }
   }
 }

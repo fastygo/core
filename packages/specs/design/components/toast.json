@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Toast",
-  "description": "Notification toast; at most three are visible.",
+  "description": "Notification toast in a top layer; at most three are visible.",
   "primitive": "Box",
   "control": true,
   "parts": {
@@ -75,6 +75,11 @@
       "icon": {
         "name": "info",
         "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "title": {
@@ -87,6 +92,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "toast",
+          "field": "title",
+          "mode": "read"
+        }
       }
     },
     "description": {
@@ -101,6 +113,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "toast",
+          "field": "description",
+          "mode": "read"
+        }
       }
     },
     "viewport": {
@@ -114,6 +133,65 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      }
+    },
+    "dismiss": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "width": {
+          "$token": "density.iconSize"
+        },
+        "height": {
+          "$token": "density.iconSize"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "states": {
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      },
+      "icon": {
+        "name": "close",
+        "position": "end"
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "toast.dismissLabel"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "close"
+        },
+        "Space": {
+          "component": "close",
+          "preventDefault": true
+        }
       }
     }
   },
@@ -177,6 +255,13 @@
           "borderColor": {
             "$token": "color.destructive"
           }
+        },
+        "aria": {
+          "role": "alert",
+          "live": {
+            "politeness": "assertive",
+            "atomic": true
+          }
         }
       }
     }
@@ -186,6 +271,21 @@
     "element": "form",
     "fallback": {
       "behavior": "server-render"
+    },
+    "redirect": {
+      "$": "page.returnUrl"
+    }
+  },
+  "aria": {
+    "role": "status",
+    "live": {
+      "politeness": "polite",
+      "atomic": true
+    }
+  },
+  "keyboard": {
+    "Escape": {
+      "component": "close"
     }
   }
 }

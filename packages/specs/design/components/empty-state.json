@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "EmptyState",
-  "description": "Centered empty state for no data, filtered results and forbidden access.",
+  "description": "Centered placeholder for empty, filtered or forbidden content.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -54,6 +54,11 @@
       "icon": {
         "name": "inbox",
         "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "title": {

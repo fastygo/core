@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "TaxonomyTree",
-  "description": "Tree for hierarchical Entity v3 collections. Nesting uses the self-referencing belongsTo parent (parentId); siblings are ordered by the integer position (order in fastygo/cms). Move up and Move down update position; Indent and Outdent update parent. The server rejects moves that create cycles. Each level indents by 24px.",
+  "description": "Tree for hierarchical Entity v3 collections. Move up and Move down update position; Indent and Outdent update parent; fastygo/cms navigation uses order instead of position. The server rejects moves that create cycles.",
   "primitive": "Box",
   "control": true,
   "parts": {
@@ -97,11 +97,130 @@
           "opacity": "muted"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "treeitem",
+        "attributes": {
+          "aria-expanded": {
+            "$": "item.expanded"
+          },
+          "aria-selected": {
+            "$": "item.selected"
+          },
+          "aria-level": {
+            "$": "item.level"
+          },
+          "aria-posinset": {
+            "$": "item.positionInSet"
+          },
+          "aria-setsize": {
+            "$": "item.setSize"
+          },
+          "aria-label": {
+            "$": "item.name"
+          }
+        }
+      },
+      "bind": {
+        "id": {
+          "source": "item",
+          "field": "id",
+          "mode": "read"
+        },
+        "parent": {
+          "source": "item",
+          "field": "parentId",
+          "mode": "two-way"
+        },
+        "position": {
+          "source": "item",
+          "field": "position",
+          "mode": "two-way"
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "root",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "root",
+          "preventDefault": true
+        },
+        "ArrowRight": [
+          {
+            "component": "open",
+            "target": "children",
+            "preventDefault": true,
+            "when": {
+              "not": {
+                "$": "item.expanded"
+              }
+            }
+          },
+          {
+            "component": "focus-next",
+            "target": "children",
+            "preventDefault": true,
+            "when": {
+              "$": "item.expanded"
+            }
+          }
+        ],
+        "ArrowLeft": {
+          "component": "close",
+          "target": "children",
+          "preventDefault": true,
+          "when": {
+            "$": "item.expanded"
+          }
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "root",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "root",
+          "preventDefault": true
+        },
+        "Enter": {
+          "component": "select",
+          "preventDefault": true
+        },
+        "Space": {
+          "component": "select",
+          "preventDefault": true
+        },
+        "Alt+ArrowUp": {
+          "action": "moveUp",
+          "preventDefault": true
+        },
+        "Alt+ArrowDown": {
+          "action": "moveDown",
+          "preventDefault": true
+        },
+        "Alt+ArrowRight": {
+          "action": "indent",
+          "preventDefault": true
+        },
+        "Alt+ArrowLeft": {
+          "action": "outdent",
+          "preventDefault": true
         }
       }
     },
@@ -162,11 +281,43 @@
         "name": "chevron-right",
         "position": "start"
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-expanded": {
+            "$": "item.expanded"
+          },
+          "aria-controls": {
+            "parts": [
+              "children"
+            ]
+          },
+          "aria-label": {
+            "$": "item.expandLabel"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "toggle",
+          "target": "children"
+        },
+        "Space": {
+          "component": "toggle",
+          "target": "children",
+          "preventDefault": true
         }
       }
     },
@@ -223,10 +374,23 @@
         "name": "more",
         "position": "start"
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "item.dragLabel"
           }
         }
       }
@@ -234,11 +398,22 @@
     "label": {
       "base": {
         "grow": true,
-        "overflow": "hidden"
+        "overflow": "hidden",
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
+        }
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "item",
+          "field": "name",
+          "mode": "read"
+        }
       }
     },
     "count": {
@@ -266,6 +441,16 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "group"
+      },
+      "bind": {
+        "indent": {
+          "source": "item",
+          "field": "level",
+          "mode": "read"
+        }
       }
     },
     "drop-indicator": {
@@ -287,7 +472,10 @@
       "base": {
         "display": "flex",
         "align": "center",
-        "gap": 8
+        "gap": 8,
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
       },
       "density": {
         "comfortable": {},
@@ -301,6 +489,33 @@
         ],
         "fallback": {
           "behavior": "submit"
+        },
+        "redirect": {
+          "$": "taxonomy.returnUrl"
+        }
+      },
+      "bind": {
+        "parent": {
+          "source": "item",
+          "field": "parentId",
+          "mode": "two-way"
+        },
+        "position": {
+          "source": "item",
+          "field": "position",
+          "mode": "two-way"
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
         }
       }
     }
@@ -314,6 +529,89 @@
     ],
     "fallback": {
       "behavior": "submit"
+    }
+  },
+  "aria": {
+    "role": "tree",
+    "attributes": {
+      "aria-label": {
+        "$": "taxonomy.label"
+      }
+    }
+  },
+  "bind": {
+    "items": {
+      "source": "taxonomy",
+      "field": "records",
+      "mode": "read"
+    },
+    "parent": {
+      "source": "item",
+      "field": "parentId",
+      "mode": "two-way"
+    },
+    "position": {
+      "source": "item",
+      "field": "position",
+      "mode": "two-way"
+    },
+    "actions": {
+      "moveUp": {
+        "action": "moveUp",
+        "params": {
+          "id": {
+            "$": "item.id"
+          },
+          "parent": {
+            "$": "item.parentId"
+          },
+          "position": {
+            "$": "item.position"
+          }
+        }
+      },
+      "moveDown": {
+        "action": "moveDown",
+        "params": {
+          "id": {
+            "$": "item.id"
+          },
+          "parent": {
+            "$": "item.parentId"
+          },
+          "position": {
+            "$": "item.position"
+          }
+        }
+      },
+      "indent": {
+        "action": "indent",
+        "params": {
+          "id": {
+            "$": "item.id"
+          },
+          "parent": {
+            "$": "item.parentId"
+          },
+          "position": {
+            "$": "item.position"
+          }
+        }
+      },
+      "outdent": {
+        "action": "outdent",
+        "params": {
+          "id": {
+            "$": "item.id"
+          },
+          "parent": {
+            "$": "item.parentId"
+          },
+          "position": {
+            "$": "item.position"
+          }
+        }
+      }
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Badge",
-  "description": "Status badge and filter chip with pill corners.",
+  "description": "Status badge and filter chip.",
   "primitive": "Text",
   "control": true,
   "parts": {
@@ -26,6 +26,10 @@
         },
         "typography": {
           "$token": "typography.small-strong"
+        },
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
         }
       },
       "density": {
@@ -125,6 +129,12 @@
           }
         }
       }
+    }
+  },
+  "bind": {
+    "text": {
+      "$": "item.label",
+      "mode": "read"
     }
   }
 }

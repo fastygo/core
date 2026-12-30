@@ -10,7 +10,7 @@ The owner decided on 2026-12-30 to put the shared admin core in https://github.c
 profiles) defines a domain-agnostic core that carries Tungsten parity, with CRM, CMS and PIM as modules. Updates to the
 core and the design system must reach every starter, so they live in one shared repository.
 
-The code, specifications, schemas, validator and its tests were extracted from fastygo/adminity `main` at `6c80316`.
+The code, specifications, schemas, validator and its tests were extracted from fastygo/adminity `main` at `1c20260`.
 
 ## "Core" means the admin core
 

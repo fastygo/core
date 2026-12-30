@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Switch",
-  "description": "Switch with a 4px thumb inset; selected is on.",
+  "description": "On/off switch.",
   "primitive": "Switch",
   "control": true,
   "parts": {
@@ -26,10 +26,15 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
           }
         }
       }
@@ -93,6 +98,35 @@
             "$token": "color.destructive"
           }
         }
+      },
+      "aria": {
+        "role": "switch",
+        "attributes": {
+          "aria-checked": {
+            "$": "field.checked"
+          },
+          "aria-labelledby": {
+            "parts": [
+              "label"
+            ]
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-invalid": {
+            "$": "field.invalid"
+          }
+        }
+      },
+      "keyboard": {
+        "Space": {
+          "component": "toggle",
+          "target": "track",
+          "preventDefault": true
+        }
       }
     },
     "thumb": {
@@ -140,14 +174,30 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "field",
+          "field": "label",
+          "mode": "read"
+        }
       }
     }
   },
   "interactive": true,
   "noJs": {
-    "element": "form",
+    "element": "checkbox",
     "fallback": {
       "behavior": "native"
+    },
+    "redirect": {
+      "$": "page.returnUrl"
+    }
+  },
+  "bind": {
+    "checked": {
+      "$": "field.checked",
+      "mode": "two-way"
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Select",
-  "description": "Native select styled like an input.",
+  "description": "Native select.",
   "primitive": "Select",
   "control": true,
   "parts": {
@@ -44,9 +44,6 @@
         "lg": {
           "typography": {
             "$token": "typography.label"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
           }
         }
       },
@@ -83,6 +80,36 @@
         "loading": {
           "opacity": "muted"
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-invalid": {
+            "$": "field.invalid"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          },
+          "aria-haspopup": "listbox",
+          "aria-expanded": {
+            "$": "field.open"
+          }
+        },
+        "role": "combobox"
       }
     },
     "icon": {
@@ -104,6 +131,11 @@
       "icon": {
         "name": "chevron-down",
         "position": "end"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     }
   },
@@ -112,6 +144,27 @@
     "element": "select",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
+    },
+    "options": {
+      "source": "field",
+      "field": "options",
+      "mode": "read"
+    }
+  },
+  "keyboard": {
+    "Enter": {
+      "component": "toggle",
+      "preventDefault": true
+    },
+    "Escape": {
+      "component": "close",
+      "focus": "root"
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "CommandPalette",
-  "description": "Ctrl+K command palette, 64px below the top; selected is the active option.",
+  "description": "Global search palette.",
   "primitive": "Dialog",
   "control": true,
   "parts": {
@@ -72,9 +72,6 @@
         "lg": {
           "typography": {
             "$token": "typography.body"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
           }
         }
       },
@@ -90,6 +87,61 @@
       "icon": {
         "name": "search",
         "position": "start"
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "combobox",
+        "attributes": {
+          "aria-expanded": true,
+          "aria-controls": {
+            "parts": [
+              "list"
+            ]
+          },
+          "aria-autocomplete": "list",
+          "aria-activedescendant": {
+            "$": "search.activeId"
+          },
+          "aria-label": {
+            "$": "search.label"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "item",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "item",
+          "preventDefault": true
+        },
+        "Enter": {
+          "action": "openResult",
+          "params": {
+            "id": {
+              "$": "item.id"
+            }
+          },
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "preventDefault": true
+        }
       }
     },
     "list": {
@@ -103,6 +155,14 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "listbox",
+        "attributes": {
+          "aria-label": {
+            "$": "search.label"
+          }
+        }
       }
     },
     "group": {
@@ -121,6 +181,9 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "presentation"
       }
     },
     "item": {
@@ -189,10 +252,26 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "option",
+        "attributes": {
+          "aria-selected": {
+            "$": "item.active"
+          },
+          "aria-disabled": {
+            "$": "item.disabled"
           }
         }
       }
@@ -211,6 +290,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "status",
+        "live": {
+          "politeness": "polite",
+          "atomic": true
+        }
       }
     }
   },
@@ -220,6 +306,49 @@
     "serverParam": "q",
     "fallback": {
       "behavior": "navigate"
+    }
+  },
+  "aria": {
+    "role": "dialog",
+    "attributes": {
+      "aria-modal": true,
+      "aria-label": {
+        "$": "search.label"
+      },
+      "aria-keyshortcuts": "Control+K Meta+K"
+    }
+  },
+  "bind": {
+    "items": {
+      "source": "search",
+      "field": "results",
+      "mode": "read"
+    },
+    "query": {
+      "$": "search.query",
+      "mode": "two-way"
+    },
+    "actions": {
+      "openResult": {
+        "action": "openResult",
+        "params": {
+          "id": {
+            "$": "item.id"
+          }
+        }
+      }
+    }
+  },
+  "keyboard": {
+    "Mod+K": {
+      "component": "toggle",
+      "target": "root",
+      "focus": "input",
+      "preventDefault": true
+    },
+    "Escape": {
+      "component": "close",
+      "preventDefault": true
     }
   }
 }

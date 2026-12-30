@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "FormField",
-  "description": "Form field with label, control, optional hint and error.",
+  "description": "Form field with label, control, hint and error.",
   "primitive": "Form",
   "control": false,
   "parts": {
@@ -39,6 +39,13 @@
             "$token": "color.foreground"
           }
         }
+      },
+      "bind": {
+        "text": {
+          "source": "field",
+          "field": "label",
+          "mode": "read"
+        }
       }
     },
     "control": {
@@ -59,6 +66,38 @@
           "opacity": "disabled",
           "cursor": "not-allowed"
         }
+      },
+      "aria": {
+        "attributes": {
+          "aria-labelledby": {
+            "parts": [
+              "label"
+            ]
+          },
+          "aria-describedby": {
+            "parts": [
+              "hint",
+              "error"
+            ]
+          },
+          "aria-errormessage": {
+            "parts": [
+              "error"
+            ]
+          },
+          "aria-invalid": {
+            "$": "field.invalid"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-readonly": {
+            "$": "field.readOnly"
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          }
+        }
       }
     },
     "hint": {
@@ -73,6 +112,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "field",
+          "field": "hint",
+          "mode": "read"
+        }
       }
     },
     "error": {
@@ -91,6 +137,20 @@
       "icon": {
         "name": "error",
         "position": "start"
+      },
+      "aria": {
+        "role": "alert",
+        "live": {
+          "politeness": "assertive",
+          "atomic": true
+        }
+      },
+      "bind": {
+        "text": {
+          "source": "field",
+          "field": "error",
+          "mode": "read"
+        }
       }
     },
     "required-marker": {
@@ -102,7 +162,28 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
+    }
+  },
+  "aria": {
+    "role": "group",
+    "attributes": {
+      "aria-labelledby": {
+        "parts": [
+          "label"
+        ]
+      }
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
     }
   }
 }

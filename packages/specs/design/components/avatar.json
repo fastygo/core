@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Avatar",
-  "description": "Round avatar or initials, 24px small, 32px default and 40px large.",
+  "description": "Round avatar or initials.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -73,6 +73,14 @@
             "$token": "typography.label"
           }
         }
+      }
+    }
+  },
+  "aria": {
+    "role": "img",
+    "attributes": {
+      "aria-label": {
+        "$": "item.name"
       }
     }
   }

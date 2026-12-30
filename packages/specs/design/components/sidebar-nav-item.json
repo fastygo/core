@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "SidebarNavItem",
-  "description": "Sidebar navigation item; selected is the current page.",
+  "description": "Sidebar navigation item.",
   "primitive": "Link",
   "control": true,
   "parts": {
@@ -88,11 +88,31 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-current": {
+            "$": "item.current"
+          },
+          "aria-disabled": {
+            "$": "item.disabled"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "activate"
         }
       }
     },
@@ -112,6 +132,11 @@
       "icon": {
         "name": "database",
         "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "label": {
@@ -119,11 +144,22 @@
         "grow": true,
         "typography": {
           "$token": "typography.body"
+        },
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
         }
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "item",
+          "field": "label",
+          "mode": "read"
+        }
       }
     },
     "count": {
@@ -138,6 +174,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "item",
+          "field": "count",
+          "mode": "read"
+        }
       }
     },
     "group": {
@@ -165,6 +208,12 @@
     "element": "link",
     "fallback": {
       "behavior": "navigate"
+    }
+  },
+  "bind": {
+    "href": {
+      "$": "item.href",
+      "mode": "read"
     }
   }
 }

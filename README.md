@@ -16,7 +16,7 @@ The admin core carries 1:1 feature parity with [Tungsten](https://github.com/tun
 scenarios (CRM, CMS, PIM) as Entity v3 schemas, workflows and screen specifications; see
 [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md).
 
-Source: extracted from [fastygo/adminity](https://github.com/fastygo/adminity) `main` at `6c80316`.
+Source: extracted from [fastygo/adminity](https://github.com/fastygo/adminity) `main` at `1c20260`.
 
 ## Packages
 

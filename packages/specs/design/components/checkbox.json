@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Checkbox",
-  "description": "Checkbox inside a clickable label; selected is checked.",
+  "description": "Checkbox inside a clickable label.",
   "primitive": "Checkbox",
   "control": true,
   "parts": {
@@ -29,10 +29,15 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
           }
         }
       }
@@ -98,6 +103,35 @@
             "$token": "color.destructive"
           }
         }
+      },
+      "aria": {
+        "role": "checkbox",
+        "attributes": {
+          "aria-checked": {
+            "$": "field.checked"
+          },
+          "aria-labelledby": {
+            "parts": [
+              "label"
+            ]
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-invalid": {
+            "$": "field.invalid"
+          }
+        }
+      },
+      "keyboard": {
+        "Space": {
+          "component": "toggle",
+          "target": "control",
+          "preventDefault": true
+        }
       }
     },
     "label": {
@@ -112,14 +146,30 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "field",
+          "field": "label",
+          "mode": "read"
+        }
       }
     }
   },
   "interactive": true,
   "noJs": {
-    "element": "form",
+    "element": "checkbox",
     "fallback": {
       "behavior": "native"
+    },
+    "redirect": {
+      "$": "page.returnUrl"
+    }
+  },
+  "bind": {
+    "checked": {
+      "$": "field.checked",
+      "mode": "two-way"
     }
   }
 }

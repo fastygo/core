@@ -344,6 +344,7 @@ dialog#nav-sheet { background: var(--sidebar); color: var(--sidebar-foreground);
   border-radius: var(--radius-sm, var(--radius)); background: var(--background); color: var(--foreground);
   font-size: 16px; line-height: 24px;
 }
+.tenant-switch input.tenant-search { padding-inline: 8px; }
 .tenant-empty { display: block; padding: 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
 .tenant-switch, .tenant-switch * { accent-color: var(--primary); -webkit-tap-highlight-color: transparent; }
 .tenant-switch ::selection { background: var(--accent); color: var(--accent-foreground); }
@@ -391,4 +392,17 @@ dialog#nav-sheet { background: var(--sidebar); color: var(--sidebar-foreground);
 :root[data-density="compact"] .nav a,
 :root[data-density="compact"] .nav button.navlink {
   min-height: 32px; height: 32px; padding: 0 8px; line-height: 20px;
+}
+
+/* Touch devices: keep the compact visual size, with separate 48px hit areas. */
+@media (pointer: coarse) {
+  :root[data-density="compact"] .nav { gap: 16px; }
+  :root[data-density="compact"] .nav a,
+  :root[data-density="compact"] .nav button.navlink {
+    position: relative; flex: none;
+  }
+  :root[data-density="compact"] .nav a::after,
+  :root[data-density="compact"] .nav button.navlink::after {
+    content: ""; position: absolute; inset: -8px 0;
+  }
 }

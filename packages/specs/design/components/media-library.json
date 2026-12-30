@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "MediaLibrary",
-  "description": "Media library and picker for Entity v3 media records, based on the Adminity Media screen. The picker returns the media URL and alt text to the EditorY image dialog.",
+  "description": "Media library and picker; the picker returns the media URL and alt text to the EditorY image dialog.",
   "primitive": "Box",
   "control": true,
   "parts": {
@@ -29,6 +29,14 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "toolbar",
+        "attributes": {
+          "aria-label": {
+            "$": "media.toolbarLabel"
+          }
+        }
       }
     },
     "dropzone": {
@@ -56,7 +64,10 @@
         "typography": {
           "$token": "typography.body"
         },
-        "textAlign": "center"
+        "textAlign": "center",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
       },
       "density": {
         "comfortable": {},
@@ -112,6 +123,38 @@
       "icon": {
         "name": "upload",
         "position": "start"
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "media.uploadLabel"
+          },
+          "aria-busy": {
+            "$": "media.uploading"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "action": "browseFiles"
+        },
+        "Space": {
+          "action": "browseFiles",
+          "preventDefault": true
+        }
       }
     },
     "grid": {
@@ -139,6 +182,17 @@
         },
         "compact": {
           "gap": 16
+        }
+      },
+      "aria": {
+        "role": "listbox",
+        "attributes": {
+          "aria-label": {
+            "$": "media.label"
+          },
+          "aria-multiselectable": {
+            "$": "media.multiple"
+          }
         }
       }
     },
@@ -214,11 +268,77 @@
           "behavior": "navigate"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "option",
+        "attributes": {
+          "aria-selected": {
+            "$": "item.selected"
+          },
+          "aria-label": {
+            "$": "item.name"
+          },
+          "aria-disabled": {
+            "$": "item.disabled"
+          }
+        }
+      },
+      "bind": {
+        "id": {
+          "source": "item",
+          "field": "id",
+          "mode": "read"
+        },
+        "file": {
+          "source": "item",
+          "field": "file",
+          "mode": "read"
+        },
+        "alt": {
+          "source": "item",
+          "field": "alt",
+          "mode": "read"
+        }
+      },
+      "keyboard": {
+        "ArrowRight": {
+          "component": "focus-next",
+          "target": "grid",
+          "preventDefault": true
+        },
+        "ArrowLeft": {
+          "component": "focus-previous",
+          "target": "grid",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "grid",
+          "preventDefault": true
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "grid",
+          "preventDefault": true
+        },
+        "Enter": {
+          "component": "select",
+          "preventDefault": true
+        },
+        "Space": {
+          "component": "toggle",
+          "preventDefault": true
         }
       }
     },
@@ -250,7 +370,11 @@
         "typography": {
           "$token": "typography.body-strong"
         },
-        "overflow": "hidden"
+        "overflow": "hidden",
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
+        }
       },
       "density": {
         "comfortable": {},
@@ -264,6 +388,10 @@
         },
         "foreground": {
           "$token": "color.muted-foreground"
+        },
+        "truncate": {
+          "ellipsis": true,
+          "lines": 1
         }
       },
       "density": {
@@ -275,11 +403,26 @@
       "base": {
         "display": "flex",
         "align": "center",
-        "gap": 8
+        "gap": 8,
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
       }
     },
     "selection-check": {
@@ -308,6 +451,11 @@
       "icon": {
         "name": "check",
         "position": "start"
+      },
+      "aria": {
+        "attributes": {
+          "aria-hidden": true
+        }
       }
     },
     "picker-dialog": {
@@ -353,6 +501,22 @@
         "fallback": {
           "behavior": "submit"
         }
+      },
+      "aria": {
+        "role": "dialog",
+        "attributes": {
+          "aria-modal": true,
+          "aria-label": {
+            "$": "media.pickerLabel"
+          }
+        }
+      },
+      "keyboard": {
+        "Escape": {
+          "component": "close",
+          "target": "picker-dialog",
+          "preventDefault": true
+        }
       }
     },
     "picker-footer": {
@@ -378,6 +542,41 @@
     ],
     "fallback": {
       "behavior": "submit"
+    },
+    "redirect": {
+      "$": "page.returnUrl"
+    }
+  },
+  "aria": {
+    "role": "region",
+    "attributes": {
+      "aria-label": {
+        "$": "media.label"
+      },
+      "aria-busy": {
+        "$": "media.loading"
+      }
+    }
+  },
+  "bind": {
+    "items": {
+      "source": "media",
+      "field": "records",
+      "mode": "read"
+    },
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
+    },
+    "uploading": {
+      "source": "media",
+      "field": "uploading",
+      "mode": "read"
+    },
+    "actions": {
+      "browseFiles": {
+        "action": "browseFiles"
+      }
     }
   }
 }

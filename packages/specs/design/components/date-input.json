@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "DateInput",
-  "description": "Date, datetime-local and time input with the standard control height.",
+  "description": "Date, datetime-local and time input; mobile text is 16px to avoid zoom.",
   "primitive": "Input",
   "control": true,
   "parts": {
@@ -43,9 +43,6 @@
         "lg": {
           "typography": {
             "$token": "typography.label"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
           }
         }
       },
@@ -86,6 +83,31 @@
       "icon": {
         "name": "calendar",
         "position": "end"
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-invalid": {
+            "$": "field.invalid"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          }
+        }
       }
     },
     "placeholder": {
@@ -105,6 +127,22 @@
     "element": "form",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
+    },
+    "type": {
+      "source": "field",
+      "field": "type",
+      "mode": "read"
+    }
+  },
+  "keyboard": {
+    "Alt+ArrowDown": {
+      "component": "open"
     }
   }
 }

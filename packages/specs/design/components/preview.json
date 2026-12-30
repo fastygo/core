@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Preview",
-  "description": "Desktop and mobile preview of an Entity v3 page or post, showing its slug and publication status. Draft preview requires edit permission.",
+  "description": "Desktop and mobile preview; draft preview requires edit permission.",
   "primitive": "Box",
   "control": true,
   "parts": {
@@ -50,6 +50,14 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "radiogroup",
+        "attributes": {
+          "aria-label": {
+            "$": "preview.deviceLabel"
+          }
+        }
       }
     },
     "device-option": {
@@ -116,11 +124,42 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "radio",
+        "attributes": {
+          "aria-checked": {
+            "$": "item.selected"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowRight": [
+          {
+            "component": "focus-next"
+          },
+          "select"
+        ],
+        "ArrowLeft": [
+          {
+            "component": "focus-previous"
+          },
+          "select"
+        ],
+        "Space": {
+          "component": "select",
+          "preventDefault": true
         }
       }
     },
@@ -191,6 +230,32 @@
     "serverParam": "device",
     "fallback": {
       "behavior": "navigate"
+    }
+  },
+  "bind": {
+    "device": {
+      "$": "preview.device",
+      "mode": "two-way"
+    },
+    "content": {
+      "source": "record",
+      "field": "bodyMd",
+      "mode": "read"
+    },
+    "slug": {
+      "source": "record",
+      "field": "slug",
+      "mode": "read"
+    },
+    "status": {
+      "source": "record",
+      "field": "status",
+      "mode": "read"
+    },
+    "publishedAt": {
+      "source": "record",
+      "field": "publishedAt",
+      "mode": "read"
     }
   }
 }

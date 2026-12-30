@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Textarea",
-  "description": "Multiline text input; JSON fields use the mono variant.",
+  "description": "Multiline text input; mobile text is 16px to avoid zoom.",
   "primitive": "Textarea",
   "control": true,
   "parts": {
@@ -44,9 +44,6 @@
         "lg": {
           "typography": {
             "$token": "typography.label"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
           }
         }
       },
@@ -83,6 +80,33 @@
         "loading": {
           "opacity": "muted"
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-invalid": {
+            "$": "field.invalid"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          },
+          "aria-multiline": true
+        },
+        "role": "textbox"
       }
     }
   },
@@ -100,9 +124,15 @@
   },
   "interactive": true,
   "noJs": {
-    "element": "form",
+    "element": "textarea",
     "fallback": {
       "behavior": "textarea"
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "RichTextEditor",
-  "description": "EditorY (ui8kit/editory) Markdown editor for Entity v3 markdown fields, with toolbar, selection toolbar, slash command menu, block tools, outline, image figures and link, image and metadata dialogs. Variants: visual, markdown and reading.",
+  "description": "EditorY Markdown editor for Entity v3 markdown fields. Typing / on a new line opens the command menu.",
   "primitive": "Textarea",
   "control": true,
   "parts": {
@@ -83,6 +83,35 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "toolbar",
+        "attributes": {
+          "aria-label": {
+            "$": "editor.toolbarLabel"
+          },
+          "aria-orientation": "horizontal"
+        }
+      },
+      "keyboard": {
+        "ArrowRight": {
+          "component": "focus-next",
+          "target": "toolbar",
+          "preventDefault": true
+        },
+        "ArrowLeft": {
+          "component": "focus-previous",
+          "target": "toolbar",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "toolbar"
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "toolbar"
+        }
       }
     },
     "toolbar-group": {
@@ -176,11 +205,43 @@
         "name": "add",
         "position": "start"
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-haspopup": "listbox",
+          "aria-expanded": {
+            "$": "editor.menuOpen"
+          },
+          "aria-controls": {
+            "parts": [
+              "command-menu"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "open",
+          "target": "command-menu",
+          "focus": "command-search"
+        },
+        "Space": {
+          "component": "open",
+          "target": "command-menu",
+          "focus": "command-search",
+          "preventDefault": true
         }
       }
     },
@@ -231,12 +292,20 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
         }
+      },
+      "aria": {
+        "role": "combobox"
       }
     },
     "toolbar-button": {
@@ -312,10 +381,29 @@
           }
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-pressed": {
+            "$": "item.active"
+          },
+          "aria-label": {
+            "$": "item.label"
+          },
+          "aria-disabled": {
+            "$": "editor.readOnly"
           }
         }
       }
@@ -356,11 +444,41 @@
         },
         "shadow": {
           "$token": "shadow.md"
-        }
+        },
+        "offset": 4
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "toolbar",
+        "attributes": {
+          "aria-label": {
+            "$": "editor.toolbarLabel"
+          },
+          "aria-orientation": "horizontal"
+        }
+      },
+      "keyboard": {
+        "ArrowRight": {
+          "component": "focus-next",
+          "target": "bubble-toolbar",
+          "preventDefault": true
+        },
+        "ArrowLeft": {
+          "component": "focus-previous",
+          "target": "bubble-toolbar",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "bubble-toolbar"
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "bubble-toolbar"
+        }
       }
     },
     "command-menu": {
@@ -387,6 +505,38 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "listbox",
+        "attributes": {
+          "aria-label": {
+            "$": "editor.menuLabel"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "command-list",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "command-list",
+          "preventDefault": true
+        },
+        "Enter": {
+          "component": "select",
+          "target": "command-item",
+          "focus": "content",
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "target": "command-menu",
+          "focus": "content",
+          "preventDefault": true
+        }
       }
     },
     "command-search": {
@@ -413,6 +563,9 @@
         },
         "typography": {
           "$token": "typography.mobile.input"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
         }
       },
       "responsive": {
@@ -433,6 +586,58 @@
           },
           "focusWidth": 2,
           "focusOffset": 2
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "command-list",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "command-list",
+          "preventDefault": true
+        },
+        "Enter": {
+          "component": "select",
+          "target": "command-item",
+          "focus": "content",
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "target": "command-menu",
+          "focus": "content",
+          "preventDefault": true
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "searchbox",
+        "attributes": {
+          "aria-label": {
+            "$": "editor.menuLabel"
+          },
+          "aria-controls": {
+            "parts": [
+              "command-list"
+            ]
+          },
+          "aria-activedescendant": {
+            "$": "editor.activeCommand"
+          }
         }
       }
     },
@@ -518,11 +723,48 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "option",
+        "attributes": {
+          "aria-selected": {
+            "$": "item.active"
+          }
+        }
+      },
+      "keyboard": {
+        "ArrowDown": {
+          "component": "focus-next",
+          "target": "command-list",
+          "preventDefault": true
+        },
+        "ArrowUp": {
+          "component": "focus-previous",
+          "target": "command-list",
+          "preventDefault": true
+        },
+        "Enter": {
+          "component": "select",
+          "target": "command-item",
+          "focus": "content",
+          "preventDefault": true
+        },
+        "Escape": {
+          "component": "close",
+          "target": "command-menu",
+          "focus": "content",
+          "preventDefault": true
         }
       }
     },
@@ -575,6 +817,35 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "toolbar",
+        "attributes": {
+          "aria-label": {
+            "$": "editor.toolbarLabel"
+          },
+          "aria-orientation": "horizontal"
+        }
+      },
+      "keyboard": {
+        "ArrowRight": {
+          "component": "focus-next",
+          "target": "block-tools",
+          "preventDefault": true
+        },
+        "ArrowLeft": {
+          "component": "focus-previous",
+          "target": "block-tools",
+          "preventDefault": true
+        },
+        "Home": {
+          "component": "focus-first",
+          "target": "block-tools"
+        },
+        "End": {
+          "component": "focus-last",
+          "target": "block-tools"
+        }
       }
     },
     "block-tool-button": {
@@ -650,12 +921,20 @@
           }
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
         }
+      },
+      "aria": {
+        "role": "button"
       }
     },
     "block-delete-button": {
@@ -718,10 +997,23 @@
         "name": "delete",
         "position": "start"
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-label": {
+            "$": "editor.deleteLabel"
           }
         }
       }
@@ -797,7 +1089,10 @@
           "$token": "typography.label"
         },
         "cursor": "pointer",
-        "width": "full"
+        "width": "full",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
       },
       "density": {
         "comfortable": {},
@@ -825,6 +1120,25 @@
           },
           "foreground": {
             "$token": "color.secondary-foreground"
+          }
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-current": {
+            "$": "item.current"
           }
         }
       }
@@ -892,6 +1206,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "status",
+        "live": {
+          "politeness": "polite",
+          "atomic": true
+        }
       }
     },
     "content": {
@@ -942,6 +1263,48 @@
         },
         "disabled": {
           "cursor": "default"
+        }
+      },
+      "aria": {
+        "role": "textbox",
+        "attributes": {
+          "aria-multiline": true,
+          "aria-label": {
+            "$": "editor.label"
+          },
+          "aria-readonly": {
+            "$": "editor.readOnly"
+          }
+        }
+      },
+      "keyboard": {
+        "Mod+B": {
+          "action": "toggleBold",
+          "preventDefault": true
+        },
+        "Mod+I": {
+          "action": "toggleItalic",
+          "preventDefault": true
+        },
+        "Mod+K": {
+          "action": "editLink",
+          "preventDefault": true
+        },
+        "Mod+Z": {
+          "action": "undo",
+          "preventDefault": true
+        },
+        "Mod+Shift+Z": {
+          "action": "redo",
+          "preventDefault": true
+        },
+        "Alt+ArrowUp": {
+          "action": "moveBlockUp",
+          "preventDefault": true
+        },
+        "Alt+ArrowDown": {
+          "action": "moveBlockDown",
+          "preventDefault": true
         }
       }
     },
@@ -1003,6 +1366,14 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "img",
+        "attributes": {
+          "aria-label": {
+            "$": "item.alt"
+          }
+        }
       }
     },
     "figure-caption": {
@@ -1094,6 +1465,9 @@
       "base": {
         "foreground": {
           "$token": "color.primary"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
         }
       },
       "density": {
@@ -1112,6 +1486,18 @@
           },
           "focusWidth": 2,
           "focusOffset": 2
+        }
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
         }
       }
     },
@@ -1155,9 +1541,18 @@
         }
       },
       "noJs": {
-        "element": "form",
+        "element": "textarea",
         "fallback": {
           "behavior": "textarea"
+        }
+      },
+      "aria": {
+        "role": "textbox",
+        "attributes": {
+          "aria-multiline": true,
+          "aria-label": {
+            "$": "editor.label"
+          }
         }
       }
     },
@@ -1165,11 +1560,29 @@
       "base": {
         "display": "inline-flex",
         "align": "center",
-        "gap": 8
+        "gap": 8,
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "media": {
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        },
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "radiogroup"
       }
     },
     "dialog": {
@@ -1207,6 +1620,25 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "dialog",
+        "attributes": {
+          "aria-modal": true,
+          "aria-labelledby": {
+            "parts": [
+              "dialog-title"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "Escape": {
+          "component": "close",
+          "target": "dialog",
+          "focus": "content",
+          "preventDefault": true
+        }
       }
     },
     "dialog-header": {
@@ -1269,6 +1701,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "alert",
+        "live": {
+          "politeness": "assertive",
+          "atomic": true
+        }
       }
     },
     "dialog-actions": {
@@ -1363,10 +1802,52 @@
   },
   "interactive": true,
   "noJs": {
-    "element": "form",
+    "element": "textarea",
     "serverParam": "preview",
     "fallback": {
       "behavior": "textarea"
+    }
+  },
+  "aria": {
+    "role": "group",
+    "attributes": {
+      "aria-label": {
+        "$": "editor.label"
+      }
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
+    },
+    "mode": {
+      "source": "editor",
+      "field": "mode",
+      "mode": "two-way"
+    },
+    "actions": {
+      "toggleBold": {
+        "action": "toggleBold"
+      },
+      "toggleItalic": {
+        "action": "toggleItalic"
+      },
+      "editLink": {
+        "action": "editLink"
+      },
+      "undo": {
+        "action": "undo"
+      },
+      "redo": {
+        "action": "redo"
+      },
+      "moveBlockUp": {
+        "action": "moveBlockUp"
+      },
+      "moveBlockDown": {
+        "action": "moveBlockDown"
+      }
     }
   }
 }

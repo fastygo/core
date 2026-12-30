@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Radio",
-  "description": "Radio button inside a clickable label; selected is checked.",
+  "description": "Radio button inside a clickable label.",
   "primitive": "Radio",
   "control": true,
   "parts": {
@@ -29,10 +29,15 @@
           "cursor": "not-allowed"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.smallControlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
           }
         }
       }
@@ -94,6 +99,46 @@
             "$token": "color.destructive"
           }
         }
+      },
+      "aria": {
+        "role": "radio",
+        "attributes": {
+          "aria-checked": {
+            "$": "field.checked"
+          },
+          "aria-labelledby": {
+            "parts": [
+              "label"
+            ]
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-invalid": {
+            "$": "field.invalid"
+          }
+        }
+      },
+      "keyboard": {
+        "Space": {
+          "component": "select",
+          "preventDefault": true
+        },
+        "ArrowDown": {
+          "component": "focus-next"
+        },
+        "ArrowRight": {
+          "component": "focus-next"
+        },
+        "ArrowUp": {
+          "component": "focus-previous"
+        },
+        "ArrowLeft": {
+          "component": "focus-previous"
+        }
       }
     },
     "label": {
@@ -108,6 +153,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "bind": {
+        "text": {
+          "source": "field",
+          "field": "label",
+          "mode": "read"
+        }
       }
     }
   },
@@ -116,6 +168,12 @@
     "element": "form",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "bind": {
+    "checked": {
+      "$": "field.checked",
+      "mode": "two-way"
     }
   }
 }

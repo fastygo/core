@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Card",
-  "description": "Card surface; padding is 16px on mobile and density.cardPadding from md. Card gap is density.cardGap on desktop and 16px on mobile.",
+  "description": "Card surface.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -69,6 +69,9 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "heading"
       }
     },
     "description": {
@@ -147,6 +150,16 @@
             "$token": "typography.stat"
           }
         }
+      }
+    }
+  },
+  "aria": {
+    "role": "region",
+    "attributes": {
+      "aria-labelledby": {
+        "parts": [
+          "title"
+        ]
       }
     }
   }

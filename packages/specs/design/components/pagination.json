@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Pagination",
-  "description": "Cursor pagination with First, Previous and Next, a range summary and an optional page-size select.",
+  "description": "Cursor pagination.",
   "primitive": "Box",
   "control": true,
   "parts": {
@@ -80,11 +80,36 @@
           "opacity": "muted"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
           }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "button",
+        "attributes": {
+          "aria-current": {
+            "$": "item.current"
+          },
+          "aria-disabled": {
+            "$": "item.disabled"
+          }
+        }
+      },
+      "keyboard": {
+        "Enter": {
+          "component": "activate"
+        },
+        "Space": {
+          "component": "activate",
+          "preventDefault": true
         }
       }
     },
@@ -101,6 +126,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "status",
+        "live": {
+          "politeness": "polite",
+          "atomic": true
+        }
       }
     },
     "limit": {
@@ -126,10 +158,23 @@
           "behavior": "submit"
         }
       },
-      "responsive": {
-        "lg": {
+      "media": {
+        "fine": {
           "touchTargetHeight": {
             "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "role": "combobox",
+        "attributes": {
+          "aria-label": {
+            "$": "pagination.limitLabel"
           }
         }
       }
@@ -144,6 +189,36 @@
     ],
     "fallback": {
       "behavior": "navigate"
+    }
+  },
+  "aria": {
+    "role": "navigation",
+    "attributes": {
+      "aria-label": {
+        "$": "pagination.label"
+      }
+    }
+  },
+  "bind": {
+    "cursor": {
+      "source": "list",
+      "field": "cursor",
+      "mode": "two-way"
+    },
+    "nextCursor": {
+      "source": "list",
+      "field": "nextCursor",
+      "mode": "read"
+    },
+    "previousCursor": {
+      "source": "list",
+      "field": "previousCursor",
+      "mode": "read"
+    },
+    "limit": {
+      "source": "list",
+      "field": "limit",
+      "mode": "two-way"
     }
   }
 }

@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Tooltip",
-  "description": "Short inverted tooltip shown on hover and keyboard focus.",
+  "description": "Short tooltip in a top layer, shown on hover and keyboard focus.",
   "primitive": "Text",
   "control": true,
   "parts": {
@@ -29,11 +29,32 @@
         },
         "shadow": {
           "$token": "shadow.md"
-        }
+        },
+        "offset": 4
       },
       "density": {
         "comfortable": {},
         "compact": {}
+      }
+    },
+    "trigger": {
+      "base": {
+        "display": "inline-flex"
+      },
+      "aria": {
+        "attributes": {
+          "aria-describedby": {
+            "parts": [
+              "root"
+            ]
+          }
+        }
+      },
+      "keyboard": {
+        "Escape": {
+          "component": "close",
+          "target": "root"
+        }
       }
     }
   },
@@ -42,6 +63,15 @@
     "element": "details",
     "fallback": {
       "behavior": "accessible-text"
+    }
+  },
+  "aria": {
+    "role": "tooltip"
+  },
+  "bind": {
+    "text": {
+      "$": "tooltip.text",
+      "mode": "read"
     }
   }
 }

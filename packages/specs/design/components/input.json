@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Input",
-  "description": "Text, number, money, email, URL, password and search input; mobile text is 16px to avoid zoom.",
+  "description": "Single-line input; mobile text is 16px to avoid zoom.",
   "primitive": "Input",
   "control": true,
   "parts": {
@@ -42,9 +42,6 @@
         "lg": {
           "typography": {
             "$token": "typography.label"
-          },
-          "touchTargetHeight": {
-            "$token": "density.controlHeight"
           }
         }
       },
@@ -81,6 +78,32 @@
         "loading": {
           "opacity": "muted"
         }
+      },
+      "media": {
+        "fine": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        },
+        "coarse": {
+          "touchTargetHeight": {
+            "$token": "density.touchTargetHeight"
+          }
+        }
+      },
+      "aria": {
+        "attributes": {
+          "aria-invalid": {
+            "$": "field.invalid"
+          },
+          "aria-required": {
+            "$": "field.required"
+          },
+          "aria-disabled": {
+            "$": "field.disabled"
+          }
+        },
+        "role": "textbox"
       }
     },
     "placeholder": {
@@ -100,6 +123,12 @@
     "element": "form",
     "fallback": {
       "behavior": "native"
+    }
+  },
+  "bind": {
+    "value": {
+      "$": "field.value",
+      "mode": "two-way"
     }
   }
 }

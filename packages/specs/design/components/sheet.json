@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Sheet",
-  "description": "Side sheet used for navigation below 1024px, mobile filters and mobile option lists.",
+  "description": "Top-layer side sheet used below 1024px; traps focus and returns it to the element that opened it.",
   "primitive": "Dialog",
   "control": false,
   "parts": {
@@ -36,6 +36,20 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "keyboard": {
+        "Escape": {
+          "component": "close",
+          "preventDefault": true
+        },
+        "Tab": {
+          "component": "focus-next",
+          "target": "root"
+        },
+        "Shift+Tab": {
+          "component": "focus-previous",
+          "target": "root"
+        }
       }
     },
     "backdrop": {
@@ -64,6 +78,13 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "attributes": {
+          "aria-label": {
+            "$": "sheet.label"
+          }
+        }
       }
     },
     "body": {
@@ -102,6 +123,23 @@
     ],
     "fallback": {
       "behavior": "server-render"
+    }
+  },
+  "aria": {
+    "role": "dialog",
+    "attributes": {
+      "aria-modal": true,
+      "aria-labelledby": {
+        "parts": [
+          "header"
+        ]
+      }
+    }
+  },
+  "bind": {
+    "open": {
+      "$": "sheet.open",
+      "mode": "two-way"
     }
   }
 }

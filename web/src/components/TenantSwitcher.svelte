@@ -32,6 +32,9 @@
     const maxWidth = Math.min(320, window.innerWidth - 16);
     menu.style.minWidth = Math.round(Math.min(rect.width, maxWidth)) + "px";
     menu.style.maxWidth = Math.round(maxWidth) + "px";
+    menu.style.width = "";
+    const naturalWidth = menu.getBoundingClientRect().width;
+    menu.style.width = Math.min(Math.round(maxWidth), Math.ceil(naturalWidth)) + "px";
     const width = menu.getBoundingClientRect().width;
     const height = menu.getBoundingClientRect().height;
     let left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));

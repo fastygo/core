@@ -2,7 +2,7 @@
   "specVersion": 1,
   "kind": "design-component",
   "name": "Chart",
-  "description": "Chart with a 240px plot and a legend; series use color.chart-1 to color.chart-5 in order.",
+  "description": "Chart with a plot and legend; series use color.chart-1 to color.chart-5 in order.",
   "primitive": "Box",
   "control": false,
   "parts": {
@@ -38,6 +38,14 @@
       "density": {
         "comfortable": {},
         "compact": {}
+      },
+      "aria": {
+        "role": "img",
+        "attributes": {
+          "aria-label": {
+            "$": "chart.summary"
+          }
+        }
       }
     },
     "legend": {
@@ -159,6 +167,14 @@
             "$token": "color.chart-5"
           }
         }
+      }
+    }
+  },
+  "aria": {
+    "role": "figure",
+    "attributes": {
+      "aria-label": {
+        "$": "chart.label"
       }
     }
   }
