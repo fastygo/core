@@ -45,7 +45,9 @@ func (p *Panel) bindTenant(ctx context.Context, pr domain.Principal) domain.Prin
 }
 
 // syncTenantCollections registers the tenant field of every collection that has Tenancy.Column
-// and marks every other collection (contacts, audit_log, media, ...) as shared. It runs before a
+// and marks truly shared collections (reference contacts, ...) as shared. Collections that hold
+// tenant data without the column (audit_log, activities, tasks, intake) get the column added and
+// backfilled first, then are scoped too. Media metadata is scoped on its own tenant field. It runs before a
 // tenant-bound principal is handed out and repeats when the set of datasets changes.
 func (p *Panel) syncTenantCollections(ctx context.Context) {
 	if p.svc == nil {
@@ -66,10 +68,32 @@ func (p *Panel) syncTenantCollections(ctx context.Context) {
 		if err != nil {
 			continue
 		}
+		split := map[string]bool{}
+		for _, res := range rs {
+			if _, ok := res.Field(col); ok {
+				split[res.Collection] = true
+			}
+		}
+		if len(split) > 0 {
+			for _, res := range rs {
+				if split[res.Collection] || !tenantBearing(res, split) {
+					continue
+				}
+				if nd, ok := p.ensureTenantColumn(ctx, d, res, split); ok {
+					d = nd
+					split[res.Collection] = true
+				}
+			}
+		}
 		for _, res := range rs {
 			field := ""
-			if _, ok := res.Field(col); ok {
+			if split[res.Collection] {
 				field = col
+			}
+			if d.ID == p.mediaDataset() && res.Collection == mediaCollection {
+				if _, ok := res.Field("tenant"); ok {
+					field = "tenant"
+				}
 			}
 			want[res.Dataset+"/"+res.Collection] = field
 		}

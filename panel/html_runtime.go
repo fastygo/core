@@ -350,6 +350,10 @@ func (p *Panel) serveHTML(w http.ResponseWriter, r *http.Request) {
 		p.writeHTML(w, http.StatusOK, htmlLogin, page)
 		return
 	}
+	// HTML pages resolve the active tenant like the JSON API does, so tenant rules apply.
+	if ctx, status, _, _ := p.resolveTenant(r, s); status == 0 {
+		r = r.WithContext(ctx)
+	}
 	parts := strings.Split(strings.Trim(rel, "/"), "/")
 	if len(parts) >= 3 && parts[0] == "r" {
 		if len(parts) == 4 && parts[3] == "new" {
