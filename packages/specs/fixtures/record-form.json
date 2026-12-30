@@ -1,0 +1,131 @@
+{
+  "specVersion": 2,
+  "kind": "fixture",
+  "id": "record-form",
+  "description": "Record form with text, select, checkbox and textarea controls and validation message.",
+  "target": {
+    "kind": "screen",
+    "id": "form"
+  },
+  "locale": "en",
+  "data": {
+    "tree": {
+      "use": "Form",
+      "method": "post",
+      "action": "/admin/r/sales/deals/new",
+      "class": "card card-body stack",
+      "children": [
+        {
+          "use": "Box",
+          "class": "field",
+          "children": [
+            {
+              "use": "Label",
+              "for": "f-title",
+              "text": "Title"
+            },
+            {
+              "use": "Input",
+              "id": "f-title",
+              "name": "title",
+              "value": "Website",
+              "required": true
+            }
+          ]
+        },
+        {
+          "use": "Box",
+          "class": "field",
+          "children": [
+            {
+              "use": "Label",
+              "for": "f-status",
+              "text": "Status"
+            },
+            {
+              "use": "Select",
+              "id": "f-status",
+              "name": "status",
+              "children": [
+                {
+                  "use": "SelectOption",
+                  "value": "open",
+                  "selected": true,
+                  "text": "open"
+                },
+                {
+                  "use": "SelectOption",
+                  "value": "won",
+                  "text": "won"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "use": "Box",
+          "class": "field",
+          "children": [
+            {
+              "use": "Label",
+              "for": "f-active",
+              "children": [
+                {
+                  "use": "Checkbox",
+                  "id": "f-active",
+                  "name": "active",
+                  "value": "true",
+                  "checked": true
+                },
+                {
+                  "text": "Active"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "use": "Box",
+          "class": "field",
+          "children": [
+            {
+              "use": "Label",
+              "for": "f-notes",
+              "text": "Notes"
+            },
+            {
+              "use": "Textarea",
+              "id": "f-notes",
+              "name": "notes",
+              "text": "Call back"
+            },
+            {
+              "use": "Text",
+              "as": "p",
+              "role": "alert",
+              "class": "error",
+              "text": "Required"
+            }
+          ]
+        },
+        {
+          "use": "Box",
+          "class": "row",
+          "children": [
+            {
+              "use": "Button",
+              "type": "submit",
+              "class": "primary",
+              "text": "Save"
+            },
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals",
+              "text": "Cancel"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

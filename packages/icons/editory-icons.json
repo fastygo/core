@@ -1,0 +1,25 @@
+{
+  "description": "EditorY (ui8kit/editory) toolbar icon names mapped to Iconoir files in packages/icons. The Adminity theme hides EditorY's Tabler glyphs and paints these icons.",
+  "icons": {
+    "bold": "solid/bold.svg",
+    "italic": "solid/italic.svg",
+    "strike": "solid/remove-formatting.svg",
+    "link": "regular/link.svg",
+    "undo": "regular/corner-down-left.svg",
+    "redo": "solid/arrow-right.svg",
+    "arrowUp": "solid/arrow-up-right.svg",
+    "arrowDown": "solid/arrow-down-right.svg",
+    "grip": "solid/drag-handle.svg",
+    "plus": "solid/add.svg",
+    "close": "solid/close.svg",
+    "paragraph": "regular/file-text.svg",
+    "bulletList": "regular/list.svg",
+    "orderedList": "regular/list-ordered.svg",
+    "quote": "solid/quote.svg",
+    "codeBlock": "regular/code.svg",
+    "divider": "regular/more.svg",
+    "image": "regular/image.svg",
+    "heading2": "regular/heading.svg",
+    "heading3": "regular/heading.svg"
+  }
+}

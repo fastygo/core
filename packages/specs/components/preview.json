@@ -1,0 +1,70 @@
+{
+  "specVersion": 2,
+  "kind": "component",
+  "name": "Preview",
+  "description": "Draft preview of a CMS page rendered from its Markdown body with sanitized HTML. Desktop and mobile frames follow design/components/preview.json; the device switch is a pair of links (?device=) without JavaScript. Draft preview requires edit permission and is served by the authenticated preview endpoint.",
+  "props": {
+    "device": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "html": {
+      "type": "string"
+    }
+  },
+  "events": [
+    "changeDevice"
+  ],
+  "view": {
+    "use": "Box",
+    "design": "preview",
+    "as": "section",
+    "children": [
+      {
+        "use": "Box",
+        "as": "header",
+        "children": [
+          {
+            "use": "Box",
+            "aria": {
+              "role": "group",
+              "attributes": {
+                "aria-label": {
+                  "t": "preview.device"
+                }
+              }
+            },
+            "children": [
+              {
+                "use": "Link",
+                "text": {
+                  "t": "preview.desktop"
+                },
+                "icon": "monitor"
+              },
+              {
+                "use": "Link",
+                "text": {
+                  "t": "preview.mobile"
+                }
+              }
+            ]
+          },
+          {
+            "use": "Text",
+            "as": "span",
+            "text": {
+              "$": "props.status"
+            }
+          }
+        ]
+      },
+      {
+        "use": "Box",
+        "as": "article"
+      }
+    ]
+  }
+}

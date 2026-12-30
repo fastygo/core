@@ -1,0 +1,125 @@
+{
+  "specVersion": 2,
+  "kind": "component",
+  "name": "TaxonomyTree",
+  "description": "Taxonomy tree derived from an Entity v3 collection with a self-referencing parent field and a position field. Children nest in lists; each item is a native disclosure without JavaScript, and Move up, Move down, Indent and Outdent are form buttons that submit parent and position (design/components/taxonomy-tree.json noJs). The server rejects self-parenting and cycles.",
+  "props": {
+    "items": {
+      "type": "array"
+    },
+    "parentField": {
+      "type": "string"
+    },
+    "positionField": {
+      "type": "string"
+    }
+  },
+  "events": [
+    "moveUp",
+    "moveDown",
+    "indent",
+    "outdent"
+  ],
+  "view": {
+    "use": "Box",
+    "design": "taxonomy-tree",
+    "as": "nav",
+    "aria": {
+      "attributes": {
+        "aria-label": {
+          "t": "taxonomy.title"
+        }
+      }
+    },
+    "children": [
+      {
+        "use": "Box",
+        "as": "ul",
+        "children": [
+          {
+            "each": {
+              "$": "props.items"
+            },
+            "as": "item",
+            "key": {
+              "$": "item.id"
+            },
+            "do": {
+              "use": "Box",
+              "as": "li",
+              "children": [
+                {
+                  "use": "Disclosure",
+                  "children": [
+                    {
+                      "use": "Summary",
+                      "children": [
+                        {
+                          "use": "Text",
+                          "as": "span",
+                          "text": {
+                            "$": "item.title"
+                          }
+                        },
+                        {
+                          "use": "Text",
+                          "as": "span",
+                          "text": {
+                            "$": "item.count"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "use": "Box",
+                      "children": [
+                        {
+                          "use": "Button",
+                          "text": {
+                            "t": "taxonomy.moveUp"
+                          },
+                          "icon": "arrow-up-right",
+                          "on": {
+                            "click": "moveUp"
+                          }
+                        },
+                        {
+                          "use": "Button",
+                          "text": {
+                            "t": "taxonomy.moveDown"
+                          },
+                          "icon": "arrow-down-right",
+                          "on": {
+                            "click": "moveDown"
+                          }
+                        },
+                        {
+                          "use": "Button",
+                          "text": {
+                            "t": "taxonomy.indent"
+                          },
+                          "on": {
+                            "click": "indent"
+                          }
+                        },
+                        {
+                          "use": "Button",
+                          "text": {
+                            "t": "taxonomy.outdent"
+                          },
+                          "on": {
+                            "click": "outdent"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

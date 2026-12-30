@@ -1,0 +1,83 @@
+{
+  "specVersion": 2,
+  "kind": "fixture",
+  "id": "nojs-menu",
+  "description": "Navigation sheet as an open native dialog and account menu as a native disclosure.",
+  "target": {
+    "kind": "screen",
+    "id": "topbar"
+  },
+  "locale": "en",
+  "data": {
+    "tree": {
+      "use": "Box",
+      "class": "shell",
+      "children": [
+        {
+          "use": "Dialog",
+          "open": true,
+          "class": "sheet",
+          "id": "nav-sheet",
+          "aria-label": "Menu",
+          "children": [
+            {
+              "use": "Box",
+              "as": "nav",
+              "aria-label": "Resources",
+              "children": [
+                {
+                  "use": "Link",
+                  "href": "/admin/r/sales/deals",
+                  "text": "Deals"
+                },
+                {
+                  "use": "Link",
+                  "href": "/admin/r/sales/contacts",
+                  "text": "Contacts"
+                }
+              ]
+            },
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals",
+              "text": "Close"
+            }
+          ]
+        },
+        {
+          "use": "Disclosure",
+          "class": "menu account-menu",
+          "children": [
+            {
+              "use": "Summary",
+              "text": "Account"
+            },
+            {
+              "use": "Link",
+              "href": "/admin/profile",
+              "text": "Profile"
+            },
+            {
+              "use": "Form",
+              "method": "post",
+              "action": "/admin/logout",
+              "children": [
+                {
+                  "use": "Input",
+                  "type": "hidden",
+                  "name": "csrf",
+                  "value": "token"
+                },
+                {
+                  "use": "Button",
+                  "type": "submit",
+                  "text": "Sign out"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

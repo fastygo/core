@@ -1,0 +1,112 @@
+{
+  "specVersion": 2,
+  "kind": "component",
+  "name": "RichTextEditor",
+  "description": "Shared RichText component backed by ui8kit/editory (EditorY Markdown editor) for Entity v3 text fields with format markdown. Toolbar buttons, the block tools and the link/image dialogs follow design/components/rich-text-editor.json; the image dialog opens the MediaLibrary picker and receives the selected URL and alt text. Without JavaScript it degrades to a plain textarea (see the design spec noJs).",
+  "props": {
+    "value": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "readOnly": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "events": [
+    "change",
+    "openMediaPicker"
+  ],
+  "view": {
+    "use": "Box",
+    "design": "rich-text-editor",
+    "children": [
+      {
+        "use": "Box",
+        "as": "header",
+        "aria": {
+          "role": "toolbar"
+        },
+        "children": [
+          {
+            "use": "Button",
+            "text": {
+              "t": "editor.paragraph"
+            }
+          },
+          {
+            "use": "Button",
+            "aria": {
+              "attributes": {
+                "aria-label": {
+                  "t": "editor.undo"
+                }
+              }
+            }
+          },
+          {
+            "use": "Button",
+            "aria": {
+              "attributes": {
+                "aria-label": {
+                  "t": "editor.redo"
+                }
+              }
+            },
+            "icon": "arrow-right"
+          }
+        ]
+      },
+      {
+        "use": "Box",
+        "children": [
+          {
+            "use": "Box",
+            "aria": {
+              "role": "textbox",
+              "attributes": {
+                "aria-multiline": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "use": "Textarea",
+        "name": "body"
+      },
+      {
+        "use": "Dialog",
+        "aria": {
+          "attributes": {
+            "aria-label": {
+              "t": "editor.imageDialog"
+            }
+          }
+        },
+        "children": [
+          {
+            "use": "Text",
+            "as": "h2",
+            "text": {
+              "t": "editor.insertImage"
+            }
+          },
+          {
+            "use": "Button",
+            "text": {
+              "t": "editor.chooseFromMedia"
+            },
+            "on": {
+              "click": "openMediaPicker"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "specVersion": 2,
+  "kind": "fixture",
+  "id": "list-toolbar",
+  "description": "List toolbar with tabs and pagination rendered as links (no-JS navigation).",
+  "target": {
+    "kind": "screen",
+    "id": "roles"
+  },
+  "locale": "en",
+  "data": {
+    "tree": {
+      "use": "Box",
+      "as": "section",
+      "children": [
+        {
+          "use": "Box",
+          "as": "nav",
+          "aria-label": "Tabs",
+          "class": "tabs",
+          "children": [
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals",
+              "aria-current": "page",
+              "text": "All"
+            },
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals?tab=open",
+              "text": "Open"
+            },
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals?tab=won",
+              "text": "Won"
+            }
+          ]
+        },
+        {
+          "use": "Box",
+          "as": "nav",
+          "aria-label": "Pagination",
+          "class": "pagination",
+          "children": [
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals?page=1",
+              "text": "Previous"
+            },
+            {
+              "use": "Link",
+              "href": "/admin/r/sales/deals?page=3",
+              "text": "Next"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

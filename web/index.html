@@ -13,6 +13,12 @@
           var t = localStorage.getItem("adminity.theme") || "system";
           var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.dataset.theme = t;
+          // Keep preference cookies in sync so the server can stamp them before the first paint.
+          for (var k of ["theme", "skin", "density", "locale"]) {
+            var v = localStorage.getItem("adminity." + k);
+            if (v && document.cookie.indexOf("adminity." + k + "=") === -1) document.cookie = "adminity." + k + "=" + encodeURIComponent(v) + "; Path=/; SameSite=Lax; Max-Age=31536000";
+          }
           document.documentElement.dataset.skin = localStorage.getItem("adminity.skin") || "sky";
           document.documentElement.dataset.density = localStorage.getItem("adminity.density") || "comfortable";
           var l = localStorage.getItem("adminity.locale");

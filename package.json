@@ -21,7 +21,8 @@
     "build:ui": "bun run --cwd web build",
     "check:ui": "bun run --cwd web check",
     "test:ui": "bun run --cwd web test",
-    "bundle:check": "bun scripts/check-bundle-size.ts"
+    "bundle:check": "bun scripts/check-bundle-size.ts",
+    "fixtures:dom": "bun scripts/fixture-dom.ts"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-sans": "6.0.1",

@@ -1,0 +1,52 @@
+{
+  "specVersion": 2,
+  "kind": "fixture",
+  "id": "media-grid",
+  "description": "Media library grid of images with captions, in Russian.",
+  "target": {
+    "kind": "screen",
+    "id": "media"
+  },
+  "locale": "ru",
+  "data": {
+    "tree": {
+      "use": "Box",
+      "as": "ul",
+      "class": "media-grid",
+      "children": [
+        {
+          "use": "Box",
+          "as": "li",
+          "children": [
+            {
+              "use": "Image",
+              "src": "/admin/media/logo.png",
+              "alt": "Логотип"
+            },
+            {
+              "use": "Text",
+              "as": "span",
+              "text": "Логотип"
+            }
+          ]
+        },
+        {
+          "use": "Box",
+          "as": "li",
+          "children": [
+            {
+              "use": "Image",
+              "src": "/admin/media/banner.png",
+              "alt": "Баннер"
+            },
+            {
+              "use": "Text",
+              "as": "span",
+              "text": "Баннер"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

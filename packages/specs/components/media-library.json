@@ -1,0 +1,134 @@
+{
+  "specVersion": 2,
+  "kind": "component",
+  "name": "MediaLibrary",
+  "description": "Media library grid and file picker built on Adminity's Media screen and the Entity v3 media collection. In picker mode the selected item's URL and alt text are returned to the caller, for example the EditorY image dialog. Without JavaScript the picker is a form that submits the selection and redirects back (design/components/media-library.json noJs).",
+  "props": {
+    "items": {
+      "type": "array"
+    },
+    "picker": {
+      "type": "boolean"
+    },
+    "returnUrl": {
+      "type": "string"
+    }
+  },
+  "events": [
+    "select",
+    "upload"
+  ],
+  "view": {
+    "use": "Box",
+    "design": "media-library",
+    "as": "section",
+    "children": [
+      {
+        "use": "Box",
+        "as": "header",
+        "children": [
+          {
+            "use": "Input",
+            "type": "search",
+            "name": "q",
+            "aria": {
+              "attributes": {
+                "aria-label": {
+                  "t": "media.search"
+                }
+              }
+            }
+          },
+          {
+            "use": "Button",
+            "text": {
+              "t": "media.upload"
+            },
+            "icon": "upload",
+            "on": {
+              "click": "upload"
+            }
+          }
+        ]
+      },
+      {
+        "use": "Box",
+        "text": {
+          "t": "media.dropzone"
+        }
+      },
+      {
+        "use": "Box",
+        "as": "ul",
+        "aria": {
+          "role": "list"
+        },
+        "children": [
+          {
+            "each": {
+              "$": "props.items"
+            },
+            "as": "item",
+            "key": {
+              "$": "item.id"
+            },
+            "do": {
+              "use": "Box",
+              "as": "li",
+              "children": [
+                {
+                  "use": "Image",
+                  "props": {
+                    "alt": {
+                      "$": "item.alt"
+                    }
+                  }
+                },
+                {
+                  "use": "Text",
+                  "as": "span",
+                  "text": {
+                    "$": "item.name"
+                  }
+                },
+                {
+                  "use": "Button",
+                  "text": {
+                    "t": "media.select"
+                  },
+                  "on": {
+                    "click": "select"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "use": "Dialog",
+        "aria": {
+          "attributes": {
+            "aria-label": {
+              "t": "media.picker"
+            }
+          }
+        },
+        "children": [
+          {
+            "use": "Box",
+            "children": [
+              {
+                "use": "Button",
+                "text": {
+                  "t": "media.insert"
+                },
+                "variant": "primary"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

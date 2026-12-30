@@ -6,7 +6,11 @@ export const skins: Skin[] = ["sky", "minimal", "grafite"];
 export const densities: Density[] = ["comfortable", "compact"];
 
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
+const write = (k: string, v: string) => {
+  try { localStorage.setItem(k, v); } catch {}
+  // Mirror into a cookie so the server can render the saved preference on the first paint (no flash, no JavaScript needed).
+  try { document.cookie = k + "=" + encodeURIComponent(v) + "; Path=/; SameSite=Lax; Max-Age=31536000"; } catch {}
+};
 
 export function getTheme(): Theme {
   const t = read("adminity.theme");
@@ -16,6 +20,7 @@ export function applyTheme(t: Theme) {
   write("adminity.theme", t);
   const dark = t === "dark" || (t === "system" && typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.dataset.theme = t;
 }
 export function getSkin(): Skin {
   const s = read("adminity.skin");

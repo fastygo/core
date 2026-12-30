@@ -1,0 +1,72 @@
+{
+  "specVersion": 2,
+  "kind": "fixture",
+  "id": "login-card",
+  "description": "Login card: heading, labelled inputs and a submit button.",
+  "target": {
+    "kind": "screen",
+    "id": "login"
+  },
+  "locale": "en",
+  "data": {
+    "tree": {
+      "use": "Box",
+      "as": "main",
+      "class": "login",
+      "children": [
+        {
+          "use": "Form",
+          "method": "post",
+          "action": "/admin/login",
+          "class": "card",
+          "children": [
+            {
+              "use": "Text",
+              "as": "h1",
+              "text": "Adminity"
+            },
+            {
+              "use": "Label",
+              "for": "username",
+              "children": [
+                {
+                  "text": "Username"
+                },
+                {
+                  "use": "Input",
+                  "id": "username",
+                  "name": "username",
+                  "autocomplete": "username",
+                  "required": true
+                }
+              ]
+            },
+            {
+              "use": "Label",
+              "for": "password",
+              "children": [
+                {
+                  "text": "Password"
+                },
+                {
+                  "use": "Input",
+                  "id": "password",
+                  "name": "password",
+                  "type": "password",
+                  "autocomplete": "current-password",
+                  "required": true
+                }
+              ]
+            },
+            {
+              "use": "Button",
+              "type": "submit",
+              "class": "primary",
+              "text": "Sign in"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

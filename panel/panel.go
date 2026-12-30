@@ -685,6 +685,7 @@ func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
 	page := strings.ReplaceAll(string(index), "__CSP_NONCE__", nonce)
 	// A <base> makes the relative asset URLs resolve under the panel path for both /admin and /admin/.
 	page = strings.Replace(page, "<head>", `<head><base href="`+p.cfg.Path+`/">`, 1)
+	page = stampPreferences(page, r)
 	if fallback := p.tenantFallback(r); fallback != "" {
 		marker := "<div id=\"app\"></div>"
 		page = strings.Replace(page, marker, marker+"<noscript>"+fallback+"</noscript>", 1)
@@ -692,4 +693,27 @@ func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte(page))
+}
+
+// stampPreferences writes the theme, skin, density and locale saved in cookies onto <html>, so the
+// Svelte shell paints the saved appearance before any script runs and keeps it when JavaScript is disabled.
+func stampPreferences(page string, r *http.Request) string {
+	pick := func(name, fallback string, allowed ...string) string {
+		v := cookieOr(r, name, fallback)
+		for _, a := range allowed {
+			if v == a {
+				return v
+			}
+		}
+		return fallback
+	}
+	theme := pick("adminity.theme", "system", "system", "light", "dark")
+	skin := pick("adminity.skin", "sky", "sky", "minimal", "grafite")
+	density := pick("adminity.density", "comfortable", "comfortable", "compact")
+	lang := pick("adminity.locale", "en", "en", "ru")
+	attrs := "<html lang=\"" + lang + "\" data-theme=\"" + theme + "\" data-skin=\"" + skin + "\" data-density=\"" + density
+	if theme == "dark" {
+		attrs = "<html class=\"dark\" lang=\"" + lang + "\" data-theme=\"dark\" data-skin=\"" + skin + "\" data-density=\"" + density
+	}
+	return strings.Replace(page, "<html lang=\"en\"", attrs, 1)
 }

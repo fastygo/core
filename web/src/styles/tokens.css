@@ -3,3 +3,5 @@
 @import "@fastygo/core-tokens/skins/sky.css";
 @import "@fastygo/core-tokens/skins/minimal.css";
 @import "@fastygo/core-tokens/skins/grafite.css";
+@import "@fastygo/core-tokens/skins/system-dark.css";
+@import "./editory-theme.css";

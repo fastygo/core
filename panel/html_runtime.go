@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,6 +48,21 @@ type htmlPage struct {
 	EditHref   string
 	NewHref    string
 	FormFields []htmlFormField
+	Tabs       []htmlLink
+	Pages      []htmlLink
+	PageInfo   string
+	Return     string
+	MenuOpen   bool
+	MenuHref   string
+	CloseHref  string
+}
+
+type htmlLink struct {
+	Label   string
+	Href    string
+	Current bool
+	Count   int
+	Badge   bool
 }
 
 type htmlNav struct {
@@ -74,7 +91,7 @@ type htmlFormField struct {
 }
 
 var htmlTemplates = template.Must(template.New("page").Parse(`<!doctype html>
-<html lang="{{.Lang}}"{{if .Dark}} class="dark"{{end}} data-skin="{{.Skin}}" data-density="{{.Density}}">
+<html lang="{{.Lang}}"{{if .Dark}} class="dark"{{end}} data-theme="{{.Theme}}" data-skin="{{.Skin}}" data-density="{{.Density}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -85,7 +102,30 @@ var htmlTemplates = template.Must(template.New("page").Parse(`<!doctype html>
 <body>
 {{template "body" .}}
 </body>
-</html>`))
+</html>
+{{define "chrome"}}
+<a class="button only-mobile" href="{{.MenuHref}}">Menu</a>
+<details class="nav-disclosure" open>
+<summary>Navigation</summary>
+<nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul>
+<details class="menu account-menu">
+<summary>Account</summary>
+<form method="post" action="{{.Base}}/prefs" class="prefs">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="return" value="{{.Return}}">
+<label>Theme <select name="theme"><option value="system"{{if eq .Theme "system"}} selected{{end}}>System</option><option value="light"{{if eq .Theme "light"}} selected{{end}}>Light</option><option value="dark"{{if eq .Theme "dark"}} selected{{end}}>Dark</option></select></label>
+<button type="submit">Apply</button>
+</form>
+<form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Sign out</button></form>
+</details>
+</nav>
+</details>
+<dialog class="sheet" id="nav-sheet"{{if .MenuOpen}} open{{end}} aria-label="Menu">
+<nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul></nav>
+<p><a href="{{.CloseHref}}">Close</a></p>
+</dialog>
+{{end}}
+`))
 
 var htmlLogin = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{define "body"}}
 <main class="login">
@@ -101,16 +141,16 @@ var htmlLogin = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defi
 
 var htmlList = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{define "body"}}
 <div class="shell">
-<nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul>
-<form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Sign out</button></form>
-</nav>
+{{template "chrome" .}}
 <main class="content">
 <div class="page-head"><h1>{{.Title}}</h1>{{if .NewHref}}<a class="button primary" href="{{.NewHref}}">New</a>{{end}}</div>
 {{if .Resource}}
 <form method="get" role="search"><label>Search <input type="search" name="q" value="{{.Query}}"></label><button type="submit">Search</button></form>
+{{if .Tabs}}<nav class="tabs" aria-label="Tabs">{{range .Tabs}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Badge}} <span class="badge pill">{{.Count}}</span>{{end}}</a>{{end}}</nav>{{end}}
 <table class="data"><thead><tr>{{range .Columns}}<th>{{.}}</th>{{end}}</tr></thead>
 <tbody>{{range .Rows}}<tr>{{$href := .Href}}{{range $i, $c := .Cells}}<td>{{if eq $i 0}}<a href="{{$href}}">{{$c}}</a>{{else}}{{$c}}{{end}}</td>{{end}}</tr>{{else}}<tr><td>No records</td></tr>{{end}}</tbody></table>
 <p>{{.Total}} records</p>
+{{if .Pages}}<nav class="pagination" aria-label="Pagination">{{range .Pages}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}<span>{{.PageInfo}}</span></nav>{{end}}
 {{else}}
 <ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul>
 {{end}}
@@ -120,7 +160,7 @@ var htmlList = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{defin
 
 var htmlDetail = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{define "body"}}
 <div class="shell">
-<nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul></nav>
+{{template "chrome" .}}
 <main class="content">
 <p><a href="{{.Resource}}">Back</a></p>
 <div class="page-head"><h1>{{.Title}}</h1>{{if .EditHref}}<a class="button primary" href="{{.EditHref}}">Edit</a>{{end}}</div>
@@ -131,7 +171,7 @@ var htmlDetail = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{def
 
 var htmlForm = template.Must(template.Must(htmlTemplates.Clone()).Parse(`{{define "body"}}
 <div class="shell">
-<nav aria-label="Resources"><ul>{{range .Nav}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul></nav>
+{{template "chrome" .}}
 <main class="content">
 <p><a href="{{.Resource}}">Back</a></p>
 <h1>{{.Title}}</h1>
@@ -172,6 +212,9 @@ func cookieOr(r *http.Request, name, fallback string) string {
 
 func (p *Panel) htmlBase(r *http.Request, title string) htmlPage {
 	theme := cookieOr(r, "adminity.theme", "system")
+	if theme != "light" && theme != "dark" {
+		theme = "system"
+	}
 	css := ""
 	if p.cfg.UI != nil {
 		if entries, err := fsGlobCSS(p); err == nil {
@@ -182,7 +225,65 @@ func (p *Panel) htmlBase(r *http.Request, title string) htmlPage {
 		Title: title, Brand: p.cfg.Brand, Base: p.cfg.Path, CSS: css,
 		Theme: theme, Skin: cookieOr(r, "adminity.skin", "sky"), Density: cookieOr(r, "adminity.density", "comfortable"),
 		Lang: cookieOr(r, "adminity.locale", "en"), Dark: theme == "dark",
+		Return: r.URL.RequestURI(), MenuOpen: r.URL.Query().Get("menu") == "1",
+		MenuHref: withQuery(r.URL, "menu", "1"), CloseHref: withQuery(r.URL, "menu", ""),
 	}
+}
+
+// withQuery returns the request URL with one query parameter set (or removed when value is empty).
+func withQuery(u *url.URL, key, value string) string {
+	q := u.Query()
+	if value == "" {
+		q.Del(key)
+	} else {
+		q.Set(key, value)
+	}
+	out := u.Path
+	if enc := q.Encode(); enc != "" {
+		out += "?" + enc
+	}
+	return out
+}
+
+// htmlPrefsPost stores appearance preferences in cookies so the server can render the saved
+// theme, skin and density on the first paint, without JavaScript and without a flash.
+func (p *Panel) htmlPrefsPost(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid request.", http.StatusBadRequest)
+		return
+	}
+	if s, ok := p.session(r); ok && !csrfMatch(r.PostForm.Get("csrf"), s.CSRF) {
+		http.Error(w, "Missing or invalid CSRF token.", http.StatusForbidden)
+		return
+	}
+	allowed := map[string][]string{
+		"adminity.theme":   {"system", "light", "dark"},
+		"adminity.skin":    {"sky", "minimal", "grafite"},
+		"adminity.density": {"comfortable", "compact"},
+		"adminity.locale":  {"en", "ru"},
+	}
+	for cookie, values := range allowed {
+		field := strings.TrimPrefix(cookie, "adminity.")
+		v := r.PostForm.Get(field)
+		if v == "" {
+			continue
+		}
+		ok := false
+		for _, a := range values {
+			ok = ok || a == v
+		}
+		if !ok {
+			http.Error(w, "Invalid preference.", http.StatusBadRequest)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: cookie, Value: v, Path: "/", SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, MaxAge: 365 * 24 * 3600})
+	}
+	back := r.PostForm.Get("return")
+	local := (back == p.cfg.Path || strings.HasPrefix(back, p.cfg.Path+"/")) && !strings.HasPrefix(back, "//") && !strings.Contains(back, "\\")
+	if !local {
+		back = p.cfg.Path + "/"
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 func fsGlobCSS(p *Panel) (string, error) {
@@ -230,6 +331,10 @@ func (p *Panel) serveHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	if rel == "login" && r.Method == http.MethodPost {
 		p.htmlLoginPost(w, r)
+		return
+	}
+	if rel == "prefs" && r.Method == http.MethodPost {
+		p.htmlPrefsPost(w, r)
 		return
 	}
 	if rel == "logout" && r.Method == http.MethodPost {
@@ -363,6 +468,11 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 	for _, f := range cols {
 		page.Columns = append(page.Columns, f.Label)
 	}
+	type tabbedRow struct {
+		row htmlRow
+		tab string
+	}
+	var all []tabbedRow
 	for _, rec := range recs {
 		if !recordInTenant(r.Context(), res, rec.Data) {
 			continue
@@ -384,9 +494,75 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 		for _, f := range cols {
 			row.Cells = append(row.Cells, cellText(data[f.Name]))
 		}
-		page.Rows = append(page.Rows, row)
+		tab := ""
+		if res.TabField != "" {
+			tab = cellText(data[res.TabField])
+		}
+		all = append(all, tabbedRow{row: row, tab: tab})
 	}
-	page.Total = len(page.Rows)
+	// Tabs are links (?tab=), so they work without JavaScript.
+	tab := r.URL.Query().Get("tab")
+	if res.TabField != "" {
+		counts := map[string]int{}
+		for _, tr := range all {
+			counts[tr.tab]++
+		}
+		keys := make([]string, 0, len(counts))
+		for k := range counts {
+			if k != "" {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		base := *r.URL
+		page.Tabs = append(page.Tabs, htmlLink{Label: "All", Href: withQuery(&base, "tab", ""), Current: tab == "", Count: len(all), Badge: true})
+		for _, k := range keys {
+			page.Tabs = append(page.Tabs, htmlLink{Label: k, Href: withQuery(&base, "tab", k), Current: tab == k, Count: counts[k], Badge: true})
+		}
+	}
+	var rows []htmlRow
+	for _, tr := range all {
+		if res.TabField != "" && tab != "" && tr.tab != tab {
+			continue
+		}
+		rows = append(rows, tr.row)
+	}
+	page.Total = len(rows)
+	// Pagination links (?page=) keep long lists usable without JavaScript.
+	const perPage = 25
+	pages := (len(rows) + perPage - 1) / perPage
+	current, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if current < 1 {
+		current = 1
+	}
+	if pages > 0 && current > pages {
+		current = pages
+	}
+	start := (current - 1) * perPage
+	end := start + perPage
+	if start > len(rows) {
+		start = len(rows)
+	}
+	if end > len(rows) {
+		end = len(rows)
+	}
+	page.Rows = rows[start:end]
+	if pages > 1 {
+		base := *r.URL
+		bq := base.Query()
+		bq.Del("menu")
+		base.RawQuery = bq.Encode()
+		if current > 1 {
+			page.Pages = append(page.Pages, htmlLink{Label: "Previous", Href: withQuery(&base, "page", strconv.Itoa(current-1))})
+		}
+		for i := 1; i <= pages; i++ {
+			page.Pages = append(page.Pages, htmlLink{Label: strconv.Itoa(i), Href: withQuery(&base, "page", strconv.Itoa(i)), Current: i == current})
+		}
+		if current < pages {
+			page.Pages = append(page.Pages, htmlLink{Label: "Next", Href: withQuery(&base, "page", strconv.Itoa(current+1))})
+		}
+		page.PageInfo = "Page " + strconv.Itoa(current) + " of " + strconv.Itoa(pages)
+	}
 	_ = filter
 	_ = domain.ErrNotFound
 	p.writeHTML(w, http.StatusOK, htmlList, page)
