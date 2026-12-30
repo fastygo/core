@@ -15,7 +15,9 @@ export function matchSpecRoute(
   path: string,
   routes: SpecRoute[],
 ): { route: SpecRoute; params: Record<string, string> } | null {
-  const clean = path.split("?")[0].replace(/\/+$/, "") || "/";
+  const [rawPath, qs = ""] = path.split("?");
+  if (new URLSearchParams(qs).get("trash") === "1") return null;
+  const clean = rawPath.replace(/\/+$/, "") || "/";
   const segs = clean.split("/").filter(Boolean).map(decodeURIComponent);
   for (const r of routes) {
     const rSegs = r.route.replace(/\/+$/, "").split("/").filter(Boolean);
