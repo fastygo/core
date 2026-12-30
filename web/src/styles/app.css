@@ -433,7 +433,7 @@ td.num .money { display: inline-block; text-align: right; }
   table.data.history tbody td { height: auto; min-height: 40px; white-space: normal; }
   table.data.history td.history-diff { flex-basis: 100%; }
   :root[data-density="compact"] table.data.history tbody tr { height: auto; min-height: 40px; }
-  :root[data-density="compact"] table.data.history tbody td { height: auto; min-height: 36px; }
+  :root[data-density="compact"] table.data.history tbody td { height: auto; min-height: 40px; }
 }
 @media (pointer: coarse) {
   .filters select, .filters input { min-height: 48px; }
@@ -443,3 +443,86 @@ td.num .money { display: inline-block; text-align: right; }
 [dir="rtl"] .sidebar { border-right: 0; border-left: 1px solid var(--border); }
 [dir="rtl"] .table-wrap th, [dir="rtl"] .table-wrap td { text-align: right; }
 [dir="rtl"] .crumbs span { direction: ltr; unicode-bidi: isolate; }
+
+/* Modal Dialog and bottom Sheet, from packages/specs/design/components/dialog.json and sheet.json.
+   Spacing, radius, width and colors are the spec tokens already exposed as CSS variables.
+   The specs name no overlayLayer or numeric backdrop opacity, so the dialog uses the browser
+   top layer and the existing ::backdrop. Below sm (640px, the existing sm media query) the
+   dialog becomes the sheet "bottom" variant: full width, auto height, radius.xl. */
+dialog.modal {
+  display: flex; flex-direction: column; gap: 16px;
+  width: 100%; max-width: min(560px, calc(100vw - 32px));
+  padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--popover); color: var(--popover-foreground); box-shadow: var(--shadow-lg);
+  margin: auto;
+}
+dialog.modal:not([open]) { display: none; }
+dialog.modal:focus { outline: none; }
+dialog.modal .modal-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+dialog.modal .modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+dialog.modal .modal-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+@media (min-width: 640px) {
+  dialog.modal { padding: 24px; }
+}
+@media (max-width: 639px) {
+  dialog.modal {
+    margin: auto auto 0; width: 100%; max-width: 100%;
+    max-height: calc(100dvh - 32px); overflow: auto;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+}
+.lightbox-head { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.lightbox-head .muted { margin-inline-end: auto; }
+.lightbox-stage { display: flex; align-items: center; justify-content: center; gap: 8px; touch-action: pan-y; }
+.lightbox-stage img { max-width: 100%; max-height: 76vh; display: block; border-radius: var(--radius); min-width: 0; object-fit: contain; }
+.step-error { margin-inline-start: 4px; }
+
+/* LTR isolates for phones, emails, codes and IDs inside RTL pages. */
+.ltr, bdi[dir="ltr"] { direction: ltr; unicode-bidi: isolate; }
+
+/* Arabic locale: IBM Plex Sans Arabic for Arabic glyphs; the font itself is loaded only for ar. */
+:root[lang="ar"] { --font-sans: 'IBM Plex Sans Arabic', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif; }
+
+/* Logical properties for RTL. */
+.nav .count { margin-left: 0; margin-inline-start: auto; }
+.tabs .pill { margin-left: 0; margin-inline-start: 4px; }
+.toolbar .search .icon-svg { left: auto; inset-inline-start: 12px; }
+.toolbar .search input, :root[data-density="compact"] .toolbar .search input,
+:root[data-density="compact"] .toolbar .search input[type="search"] { padding-left: 0; padding-inline-start: 40px; }
+table.data th, table.data td { text-align: start; }
+table.data td.num, table.data th.num { text-align: end; }
+table.data .check { padding-right: 0; padding-inline-end: 0; }
+.chart-legend .swatch { margin-right: 0; margin-inline-end: 8px; }
+.tenant-check { margin-left: 0; margin-inline-start: auto; }
+.matrix td:first-child, .matrix th:first-child { text-align: start; }
+td.num .money { text-align: end; }
+.toasts { right: auto; inset-inline-end: 16px; }
+[dir="rtl"] .icon-chevron-left, [dir="rtl"] .icon-chevron-right, [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+
+/* Markdown typography on the type scale (packages/specs/design/typography.json). */
+.markdown h1 { font-size: 24px; line-height: 32px; font-weight: 700; }
+.markdown h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.markdown h3 { font-size: 16px; line-height: 24px; font-weight: 600; }
+.markdown h1, .markdown h2, .markdown h3 { margin-block: 16px 8px; }
+.markdown code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; }
+.markdown a { text-decoration: underline; }
+.markdown ul, .markdown ol { padding-inline-start: 24px; margin-block: 8px; }
+.markdown blockquote { margin: 8px 0; padding-inline-start: 16px; border-inline-start: 4px solid var(--border); color: var(--muted-foreground); }
+.markdown table { border-collapse: collapse; margin-block: 8px; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 4px 8px; text-align: start; }
+
+/* Coarse pointers keep 48px targets even in compact density, including selects, dates and tabs. */
+@media (pointer: coarse) {
+  select,
+  input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"], input[type="week"],
+  .tabs button,
+  :root[data-density="compact"] select,
+  :root[data-density="compact"] input[type="date"],
+  :root[data-density="compact"] input[type="datetime-local"],
+  :root[data-density="compact"] input[type="time"],
+  :root[data-density="compact"] input[type="month"],
+  :root[data-density="compact"] input[type="week"],
+  :root[data-density="compact"] .tabs button {
+    height: 48px; min-height: 48px;
+  }
+}

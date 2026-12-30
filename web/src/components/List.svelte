@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
+  import { localizeValue } from "../lib/i18n";
+  import Dialog from "./Dialog.svelte";
   import { listFilterFields } from "../lib/filters";
   import { api, ApiError, base, download, key, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { formatMoneyTotal } from "../lib/money";
@@ -260,7 +262,7 @@
       <div class="tabs" role="tablist">
         {#each tabs as tab}
           <button role="tab" aria-selected={(params.get("tab") || "") === tab.value} onclick={() => setParam({ tab: tab.value || null })}>
-            {tab.value || t("all")}{#if tab.count !== undefined}<span class="badge pill">{tab.count}</span>{/if}
+            {tab.value ? localizeValue(app.locale, tab.value) : t("all")}{#if tab.count !== undefined}<span class="badge pill">{tab.count}</span>{/if}
           </button>
         {/each}
       </div>
@@ -371,7 +373,7 @@
               {#each visibleFields as f}
                 <td class={{ num: ["number", "money"].includes(f.column) || f.format === "money" }}>
                   {#if f.name === resource.titleField && !trash}
-                    <a href={href("/r/" + rk + "/" + row.id)}><strong>{row.data[f.name + "__label"] ?? row.data[f.name] ?? row.id}</strong></a>
+                    <a href={href("/r/" + rk + "/" + row.id)}><strong>{#if row.data[f.name + "__label"] ?? row.data[f.name]}{row.data[f.name + "__label"] ?? row.data[f.name]}{:else}<bdi dir="ltr" class="ltr">{row.id}</bdi>{/if}</strong></a>
                   {:else}
                     <Cell {row} field={f} {dataset} ontoggle={(v) => toggle(row, f.name, v)} editable={!trash && can(rk, "update")} />
                   {/if}
@@ -412,9 +414,9 @@
 {/if}
 
 {#if activeAction}
-  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 440px; width: 92vw; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
+  <Dialog open label={activeAction.label} onclose={() => (activeAction = null)}>
     <form onsubmit={(e) => { e.preventDefault(); runHeaderAction(activeAction!, actionInput); }}>
-      <h2 style="margin-top: 0">{activeAction.label}</h2>
+      <h2 class="modal-title">{activeAction.label}</h2>
       <div class="stack" style="gap: 10px">
         {#each activeAction.fields ?? [] as af}
           <div class="field">
@@ -435,5 +437,5 @@
         <button type="submit" class="primary" disabled={actionBusy}>{t("runAction")}</button>
       </div>
     </form>
-  </dialog>
+  </Dialog>
 {/if}

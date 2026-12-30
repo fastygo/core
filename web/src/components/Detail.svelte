@@ -1,9 +1,12 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
+  import Lightbox from "./Lightbox.svelte";
+  import Dialog from "./Dialog.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { api, base, localizedValue, ApiError, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
+  import { localizeLabel } from "../lib/i18n";
   import { navigate, href } from "../lib/router.svelte";
 
   let { dataset, collection, id }: { dataset: string; collection: string; id: string } = $props();
@@ -26,6 +29,7 @@
   });
   let editing = $state<string | null>(null);
   let lightbox = $state<string | null>(null);
+  let lightboxField = $state("");
   let activeAction = $state<ResourceAction | null>(null);
   let actionInput = $state<Record<string, any>>({});
   let actionBusy = $state(false);
@@ -100,7 +104,7 @@
   }
   function fieldLabel(k: string) {
     const f = resource?.fields.find((x) => x.name === k);
-    return f?.label || k;
+    return localizeLabel(app.locale, f?.label || k);
   }
   function historyDiff(h: { before?: Record<string, any>; after?: Record<string, any> }) {
     const keys = Array.from(new Set([...Object.keys(h.before ?? {}), ...Object.keys(h.after ?? {})]));
@@ -147,7 +151,7 @@
                 {:else if f.column === "gallery" && Array.isArray(record.data[f.name]) && record.data[f.name].length}
                   <div class="row" style="flex-wrap: wrap; gap: 8px">
                     {#each record.data[f.name] as d}
-                      <button type="button" class="ghost" style="padding: 0; border-radius: 6px; overflow: hidden" onclick={() => (lightbox = d)}>
+                      <button type="button" class="ghost" style="padding: 0; border-radius: 6px; overflow: hidden" onclick={() => { lightboxField = f.name; lightbox = d; }}>
                         <img src={base + "/api/uploads/" + d} alt="" style="width: 64px; height: 64px; object-fit: cover; display: block" />
                       </button>
                     {/each}
@@ -218,17 +222,12 @@
     {/if}
   </section>
 
-{#if lightbox}
-  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 90vw; max-height: 90vh; padding: 12px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
-    <div class="row" style="justify-content: flex-end; margin-bottom: 8px"><button type="button" class="sm" onclick={() => (lightbox = null)}>{t("close")}</button></div>
-    <img src={base + "/api/uploads/" + lightbox} alt="" style="max-width: 82vw; max-height: 76vh; display: block; border-radius: 6px" />
-  </dialog>
-{/if}
+<Lightbox items={record && Array.isArray(record.data[lightboxField]) ? record.data[lightboxField] : []} current={lightbox} onclose={() => (lightbox = null)} />
 
 {#if activeAction}
-  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 440px; width: 92vw; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
+  <Dialog open label={activeAction.label} onclose={() => (activeAction = null)}>
     <form onsubmit={(e) => { e.preventDefault(); runRowAction(activeAction!, actionInput); }}>
-      <h2 style="margin-top: 0">{activeAction.label}</h2>
+      <h2 class="modal-title">{activeAction.label}</h2>
       <div class="stack" style="gap: 10px">
         {#each activeAction.fields ?? [] as af}
           <div class="field">
@@ -249,5 +248,5 @@
         <button type="submit" class="primary" disabled={actionBusy}>{t("runAction")}</button>
       </div>
     </form>
-  </dialog>
+  </Dialog>
 {/if}

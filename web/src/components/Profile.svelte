@@ -129,7 +129,7 @@
         </div>
         <div class="field">
           <label for="prof-email">{t("email")}</label>
-          <input id="prof-email" type="email" bind:value={email} />
+          <input id="prof-email" type="email" dir="ltr" class="ltr" bind:value={email} />
         </div>
         <div class="field">
           <label for="prof-locale">{t("language")}</label>
@@ -141,7 +141,7 @@
         </div>
         <div class="field">
           <label for="prof-tz">{t("timezone")}</label>
-          <input id="prof-tz" bind:value={timezone} placeholder="Europe/Moscow" aria-invalid={tzError ? "true" : undefined} aria-describedby={tzError ? "prof-tz-err" : undefined} />
+          <input id="prof-tz" dir="ltr" class="ltr" bind:value={timezone} placeholder="Europe/Moscow" aria-invalid={tzError ? "true" : undefined} aria-describedby={tzError ? "prof-tz-err" : undefined} />
           {#if tzError}<span class="error" id="prof-tz-err" role="alert">{tzError}</span>{/if}
         </div>
         <div class="field full">

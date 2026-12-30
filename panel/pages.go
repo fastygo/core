@@ -73,11 +73,18 @@ func renderMarkdown(md string) string {
 	}
 	md = sanitize.MarkdownSource(md)
 	var b strings.Builder
-	inList := false
+	list := "" // "ul" or "ol" while a list is open
 	closeList := func() {
-		if inList {
-			b.WriteString("</ul>")
-			inList = false
+		if list != "" {
+			b.WriteString("</" + list + ">")
+			list = ""
+		}
+	}
+	openList := func(kind string) {
+		if list != kind {
+			closeList()
+			b.WriteString("<" + kind + ">")
+			list = kind
 		}
 	}
 	inline := func(s string) string {
@@ -88,10 +95,47 @@ func renderMarkdown(md string) string {
 		s = mdLinkRe.ReplaceAllString(s, `<a href="$2">$1</a>`)
 		return s
 	}
-	for _, raw := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
-		line := strings.TrimSpace(raw)
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	cells := func(line string) []string {
+		line = strings.TrimSpace(line)
+		line = strings.TrimPrefix(line, "|")
+		line = strings.TrimSuffix(line, "|")
+		parts := strings.Split(line, "|")
+		for i := range parts {
+			parts[i] = strings.TrimSpace(parts[i])
+		}
+		return parts
+	}
+	isDivider := func(line string) bool {
+		t := strings.TrimSpace(line)
+		if !strings.Contains(t, "|") || !strings.Contains(t, "-") {
+			return false
+		}
+		return strings.Trim(t, "|-: ") == ""
+	}
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
 		if line == "" {
 			closeList()
+			continue
+		}
+		if strings.Contains(line, "|") && i+1 < len(lines) && isDivider(lines[i+1]) {
+			closeList()
+			b.WriteString("<table><thead><tr>")
+			for _, c := range cells(line) {
+				b.WriteString("<th>" + inline(c) + "</th>")
+			}
+			b.WriteString("</tr></thead><tbody>")
+			i += 2
+			for ; i < len(lines) && strings.Contains(lines[i], "|") && strings.TrimSpace(lines[i]) != ""; i++ {
+				b.WriteString("<tr>")
+				for _, c := range cells(lines[i]) {
+					b.WriteString("<td>" + inline(c) + "</td>")
+				}
+				b.WriteString("</tr>")
+			}
+			i--
+			b.WriteString("</tbody></table>")
 			continue
 		}
 		switch {
@@ -104,12 +148,15 @@ func renderMarkdown(md string) string {
 		case strings.HasPrefix(line, "# "):
 			closeList()
 			b.WriteString("<h1>" + inline(line[2:]) + "</h1>")
+		case strings.HasPrefix(line, "> ") || line == ">":
+			closeList()
+			b.WriteString("<blockquote><p>" + inline(strings.TrimSpace(strings.TrimPrefix(line, ">"))) + "</p></blockquote>")
 		case strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* "):
-			if !inList {
-				b.WriteString("<ul>")
-				inList = true
-			}
+			openList("ul")
 			b.WriteString("<li>" + inline(line[2:]) + "</li>")
+		case mdOrderedRe.MatchString(line):
+			openList("ol")
+			b.WriteString("<li>" + inline(mdOrderedRe.ReplaceAllString(line, "")) + "</li>")
 		default:
 			closeList()
 			b.WriteString("<p>" + inline(line) + "</p>")
@@ -120,10 +167,11 @@ func renderMarkdown(md string) string {
 }
 
 var (
-	mdCodeRe   = regexp.MustCompile("\x60([^\x60]+)\x60")
-	mdBoldRe   = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	mdItalicRe = regexp.MustCompile(`\*([^*]+)\*`)
-	mdLinkRe   = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+|/[^)\s]*)\)`)
+	mdCodeRe    = regexp.MustCompile("\x60([^\x60]+)\x60")
+	mdBoldRe    = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	mdItalicRe  = regexp.MustCompile(`\*([^*]+)\*`)
+	mdOrderedRe = regexp.MustCompile(`^\d+[.)]\s+`)
+	mdLinkRe    = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^)\s]+|/[^)\s]*)\)`)
 )
 
 func (p *Panel) handlePagesList(w http.ResponseWriter, r *http.Request, s meta.Session) {

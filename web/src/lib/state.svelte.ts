@@ -31,7 +31,16 @@ export function applyDir(l: Locale) {
   if (typeof document !== "undefined") {
     document.documentElement.lang = l;
     document.documentElement.dir = isRTL(l) ? "rtl" : "ltr";
+    if (l === "ar") loadArabicFont();
   }
+}
+
+// IBM Plex Sans Arabic is fetched only for the Arabic locale.
+let arabicFontRequested = false;
+function loadArabicFont() {
+  if (arabicFontRequested || typeof document === "undefined") return;
+  arabicFontRequested = true;
+  void import("@fastygo/core-fonts/ibm-plex-sans-arabic.css");
 }
 applyDir(app.locale);
 

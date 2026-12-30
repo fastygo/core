@@ -58,9 +58,15 @@
       toast(err instanceof Error ? err.message : String(err), true);
     }
   }
+  let restoringBackup = $state("");
   async function restoreBackup(bname: string) {
     if (!confirm(t("restoreConfirm"))) return;
-    await act("/plugins/backups/" + encodeURIComponent(bname) + "/restore", "POST");
+    restoringBackup = bname;
+    try {
+      await act("/plugins/backups/" + encodeURIComponent(bname) + "/restore", "POST");
+    } finally {
+      restoringBackup = "";
+    }
   }
   async function runMcpTool() {
     mcpBusy = true;
@@ -143,7 +149,7 @@
       <thead><tr><th>ID</th><th>Dataset</th><th>Topic</th><th>Attempts</th><th>Error</th><th></th></tr></thead>
       <tbody>
         {#each data.failed ?? [] as j}
-          <tr><td>{j.id}</td><td>{j.datasetId}</td><td>{j.topic}</td><td>{j.attempts}</td><td>{j.lastError}</td><td><button class="sm" onclick={() => act("/plugins/queue/" + j.datasetId + "/" + j.id + "/retry")}>{t("retry")}</button></td></tr>
+          <tr><td><bdi dir="ltr" class="ltr">{j.id}</bdi></td><td><bdi dir="ltr" class="ltr">{j.datasetId}</bdi></td><td>{j.topic}</td><td>{j.attempts}</td><td>{j.lastError}</td><td><button class="sm" onclick={() => act("/plugins/queue/" + j.datasetId + "/" + j.id + "/retry")}>{t("retry")}</button></td></tr>
         {:else}<tr><td colspan="6" class="empty">{t("empty")}</td></tr>{/each}
       </tbody>
     </table></div>
@@ -179,7 +185,7 @@
     <tbody>
       {#each data.backups ?? [] as b}
         <tr><td>{b.name}</td><td>{formatDateTime(b.createdAt, app.locale)}</td><td>{bytes(b.size)}</td><td>{b.kind}</td>
-          <td class="row"><button class="sm" onclick={() => download("/plugins/backups/" + b.name, b.name)}>{t("download")}</button><button class="sm" onclick={() => restoreBackup(b.name)}>{t("restore")}</button><button class="sm danger" onclick={() => act("/plugins/backups/" + b.name, "DELETE")}>{t("delete")}</button></td></tr>
+          <td class="row"><button class="sm" onclick={() => download("/plugins/backups/" + b.name, b.name)}>{t("download")}</button><button class="sm danger" aria-busy={restoringBackup === b.name ? "true" : undefined} disabled={restoringBackup !== ""} onclick={() => restoreBackup(b.name)}>{restoringBackup === b.name ? t("restoring") : t("restore")}</button><button class="sm danger" onclick={() => act("/plugins/backups/" + b.name, "DELETE")}>{t("delete")}</button></td></tr>
       {:else}<tr><td colspan="5" class="empty">{t("empty")}</td></tr>{/each}
     </tbody>
   </table></div></section>
@@ -211,7 +217,7 @@
   <section class="card"><div class="card-body stack">
     <p style="margin: 0">{data.note}</p>
     <dl class="detail-grid" style="margin: 0">
-      <div class="detail-item"><dt>Endpoint</dt><dd><code>{data.endpoint}</code></dd></div>
+      <div class="detail-item"><dt>Endpoint</dt><dd><code dir="ltr" class="ltr">{data.endpoint}</code></dd></div>
       <div class="detail-item"><dt>Transport</dt><dd>{data.transport}</dd></div>
     </dl>
     <div class="row">{#each data.resources ?? [] as r}<span class="badge">{r}</span>{/each}</div>
@@ -232,7 +238,7 @@
         <div class="card" role="status" style="padding: 12px; background: var(--muted)">
           <strong>{t("keyCreatedOnce")}</strong>
           <div class="row" style="margin-top: 8px">
-            <code style="word-break: break-all">{createdToken}</code>
+            <code dir="ltr" class="ltr" style="word-break: break-all">{createdToken}</code>
             <button class="sm" type="button" onclick={() => { navigator.clipboard?.writeText(createdToken); toast(t("copiedKey")); }}>{t("copyKey")}</button>
           </div>
         </div>
@@ -246,12 +252,12 @@
         <button class="primary" type="submit" disabled={keyBusy}>{t("createKey")}</button>
       </form>
       <div class="table-wrap"><table class="data">
-        <thead><tr><th>{t("keyName")}</th><th>{t("keyEnding")}</th><th>{t("scopes")}</th><th>{t("expires")}</th><th></th></tr></thead>
+        <thead><tr><th>{t("keyName")}</th><th>{t("keyPrefix")}</th><th>{t("scopes")}</th><th>{t("expires")}</th><th></th></tr></thead>
         <tbody>
           {#each mcpKeys as k}
             <tr>
               <td>{k.name}</td>
-              <td><code>…{k.ending}</code></td>
+              <td><code dir="ltr" class="ltr">{k.prefix ? k.prefix + "…" : "…" + k.ending}</code></td>
               <td>{#each k.scopes ?? [] as sc}<span class="badge">{sc}</span> {/each}</td>
               <td class="muted">{formatDateTime(k.expiresAt, app.locale)}</td>
               <td>{#if k.revokedAt}<span class="badge danger">{t("revoked")}</span>{:else}<button class="sm danger" type="button" onclick={() => revokeMcpKey(k.id)}>{t("revoke")}</button>{/if}</td>

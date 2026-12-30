@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Combobox from "./Combobox.svelte";
+  import Lightbox from "./Lightbox.svelte";
   import { api, base, ApiError, type Field, type FormSection, type Resource, type Row } from "../lib/api";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { app, t, toast } from "../lib/state.svelte";
@@ -37,6 +38,7 @@
   });
   let editLocale = $state<Record<string, string>>({});
   let lightbox = $state<string | null>(null);
+  let lightboxField = $state("");
   const locales = ["en", "ru", "ar"];
 
   function initial(f: Field, v: any) {
@@ -127,6 +129,15 @@
 
   function changed() { dirty = true; }
 
+  function moveRepeater(name: string, idx: number, delta: number) {
+    const list = Array.isArray(values[name]) ? [...values[name]] : [];
+    const to = idx + delta;
+    if (to < 0 || to >= list.length) return;
+    [list[idx], list[to]] = [list[to], list[idx]];
+    values[name] = list;
+    changed();
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     busy = true;
@@ -157,12 +168,24 @@
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        errors = err.fields;
+        errors = err.fields ?? {};
         message = err.status === 409 ? t("conflict") : err.message;
+        revealFirstError();
       } else message = String(err);
     } finally {
       busy = false;
     }
+  }
+
+  // Wizard/tabs: after a failed submit, jump to the first step that has an error.
+  function sectionHasError(sec: { fields: Field[] }) {
+    const keys = Object.keys(errors);
+    return sec.fields.some((f) => keys.some((k) => k === f.name || k.startsWith(f.name + ".")));
+  }
+  function revealFirstError() {
+    if (layoutMode !== "wizard" && layoutMode !== "tabs") return;
+    const idx = sections.findIndex((sec) => sectionHasError(sec));
+    if (idx >= 0) activeSection = idx;
   }
 
   function beforeUnload(e: BeforeUnloadEvent) { if (dirty) e.preventDefault(); }
@@ -268,7 +291,7 @@
           <div class="row" style="flex-wrap: wrap; gap: 8px">
             {#each (Array.isArray(values[f.name]) ? values[f.name] : []) as d, idx}
               <div style="position: relative; width: 72px; height: 72px">
-                <button type="button" class="ghost" style="padding: 0; width: 72px; height: 72px; border-radius: 6px; overflow: hidden" onclick={() => (lightbox = d)}>
+                <button type="button" class="ghost" style="padding: 0; width: 72px; height: 72px; border-radius: 6px; overflow: hidden" onclick={() => { lightboxField = f.name; lightbox = d; }}>
                   <img src={base + "/api/uploads/" + d} alt="" style="width: 72px; height: 72px; object-fit: cover; display: block" />
                 </button>
                 {#if !f.readonly}
@@ -299,6 +322,8 @@
                 </div>
               {/each}
               {#if !f.readonly}
+                <button type="button" class="icon sm" aria-label={t("moveUp")} disabled={idx === 0} onclick={() => moveRepeater(f.name, idx, -1)}><span style="display: inline-flex; transform: rotate(180deg)"><Icon name="chevron-down" /></span></button>
+                <button type="button" class="icon sm" aria-label={t("moveDown")} disabled={idx === values[f.name].length - 1} onclick={() => moveRepeater(f.name, idx, 1)}><Icon name="chevron-down" /></button>
                 <button type="button" class="sm danger" onclick={() => { values[f.name] = values[f.name].filter((_: unknown, i: number) => i !== idx); changed(); }}>{t("remove")}</button>
               {/if}
             </div>
@@ -343,7 +368,7 @@
       {:else if tc(f) === "datetime"}
         <input id={"in-" + f.name} type="datetime-local" bind:value={values[f.name]} oninput={changed} />
       {:else}
-        <input id={"in-" + f.name} type={f.control === "email" ? "email" : f.control === "url" ? "url" : "text"} bind:value={values[f.name]} oninput={changed} aria-invalid={errors[f.name] ? "true" : undefined} />
+        <input id={"in-" + f.name} type={f.control === "email" ? "email" : f.control === "url" ? "url" : "text"} dir={f.control === "email" || f.control === "url" || /(phone|mobile|tel|email|code|uuid|sku)/i.test(f.name) || /id$/i.test(f.name) ? "ltr" : undefined} bind:value={values[f.name]} oninput={changed} aria-invalid={errors[f.name] ? "true" : undefined} />
       {/if}
       {#if errors[f.name]}<span class="error">{errText(errors[f.name])}</span>{/if}
     </fieldset>
@@ -357,7 +382,7 @@
     {#if layoutMode === "tabs" || layoutMode === "wizard"}
       <div class="card-head row" style="gap: 6px; flex-wrap: wrap">
         {#each sections as sec, idx}
-          <button type="button" class={["sm", { primary: activeSection === idx }]} onclick={() => (activeSection = idx)}>{layoutMode === "wizard" ? (idx + 1) + ". " : ""}{sec.title}</button>
+          <button type="button" class={["sm", { primary: activeSection === idx }]} onclick={() => (activeSection = idx)}>{layoutMode === "wizard" ? (idx + 1) + ". " : ""}{sec.title}{#if sectionHasError(sec)}<span class="badge danger step-error">!</span>{/if}</button>
         {/each}
       </div>
       {#if sections[activeSection]?.description}<div class="card-body muted" style="padding-bottom: 0">{sections[activeSection].description}</div>{/if}
@@ -391,9 +416,4 @@
   </form>
 {/if}
 
-{#if lightbox}
-  <dialog open style="position: fixed; inset: 0; margin: auto; max-width: 90vw; max-height: 90vh; padding: 12px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--card); z-index: 60">
-    <div class="row" style="justify-content: flex-end; margin-bottom: 8px"><button type="button" class="sm" onclick={() => (lightbox = null)}>{t("close")}</button></div>
-    <img src={base + "/api/uploads/" + lightbox} alt="" style="max-width: 82vw; max-height: 76vh; display: block; border-radius: 6px" />
-  </dialog>
-{/if}
+<Lightbox items={Array.isArray(values[lightboxField]) ? values[lightboxField] : []} current={lightbox} onclose={() => (lightbox = null)} />

@@ -92,3 +92,4 @@ go test ./...
 - Feature parity target: [Tungsten](https://github.com/tungstengo/tungsten).
 - Icons: [Iconoir](https://iconoir.com) by Luca Burgio, MIT license (`packages/icons/LICENSE-iconoir`). `drag-handle` is an original fastygo icon.
 - Font: IBM Plex Sans, SIL Open Font License 1.1 (`packages/fonts/LICENSE-OFL.txt`).
+- Arabic font: IBM Plex Sans Arabic, SIL Open Font License 1.1 (`packages/fonts/LICENSE-OFL-arabic.txt`), loaded only for the Arabic locale.

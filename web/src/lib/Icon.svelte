@@ -42,7 +42,7 @@
 
 <script lang="ts">
   let { name, small = false }: { name: string; small?: boolean } = $props();
-  const svg = $derived(resolveIcon(name).replace('class="icon-svg"', small ? 'class="icon-svg sm"' : 'class="icon-svg"'));
+  const svg = $derived(resolveIcon(name).replace('class="icon-svg"', (small ? 'class="icon-svg sm icon-' : 'class="icon-svg icon-') + name + '"'));
 </script>
 
 {@html svg}
