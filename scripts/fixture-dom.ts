@@ -81,7 +81,12 @@ function fixtures(): { file: string; id: string; tree: Node }[] {
 }
 
 // ---------- normalization (parse5) ----------
-const { parseFragment } = await import(pathToFileURL(join(root, "tools/codegen/node_modules/parse5/dist/index.js")).href) as any;
+const parse5Path = [
+  join(root, "node_modules/.bun/parse5@7.3.0/node_modules/parse5/dist/index.js"),
+  join(root, "tools/codegen/node_modules/parse5/dist/index.js"),
+].find((p) => existsSync(p));
+if (!parse5Path) throw new Error("parse5 not found; run bun install");
+const { parseFragment } = (await import(pathToFileURL(parse5Path).href)) as any;
 type N = { tag: string; attrs: Record<string, string>; children: (N | string)[] };
 function normalize(html: string): (N | string)[] {
   const walk = (node: any): (N | string)[] => {
