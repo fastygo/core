@@ -10,6 +10,7 @@ export interface CompileScreenOptions {
   spec: Json;
   i18n?: Record<string, Record<string, string>>;
   runtimeImport?: string;
+  inlineList?: boolean;
 }
 
 export interface CompiledScreen {
@@ -55,6 +56,9 @@ function compileExpr(expr: any, locals: Set<string>): string {
     }
     if ("not" in expr) {
       return `!(${compileExpr(expr.not, locals)})`;
+    }
+    if ("exists" in expr) {
+      return `((v) => v !== undefined && v !== null && v !== "")(${compileExpr(expr.exists, locals)})`;
     }
     if ("equals" in expr && Array.isArray(expr.equals) && expr.equals.length === 2) {
       return `(${compileExpr(expr.equals[0], locals)} === ${compileExpr(expr.equals[1], locals)})`;
@@ -191,6 +195,9 @@ function compileNode(node: any, locals: Set<string>, indent = "  "): string {
 
   if (!node.use) return "";
 
+  if (node.use === "Dialog" || node.use === "Sheet") {
+    return compileComponent(node, locals, indent);
+  }
   const vis = compileVisible(node.visible, locals);
   const inner = compileComponent(node, locals, vis ? indent + "  " : indent);
   if (vis) {
@@ -210,9 +217,15 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       const tag = typeof node.as === "string" && /^[a-z][a-z0-9-]*$/.test(node.as) ? node.as : "div";
       const cls = [...extras];
       const styles: string[] = [];
-      if (node.props?.columns === 2) cls.push("spec-grid-2");
-      else if (typeof node.props?.columns === "number" && node.props.columns > 1) {
-        styles.push(`display: grid; grid-template-columns: repeat(${node.props.columns}, minmax(0, 1fr))`);
+      const hasCols = node.columns !== undefined;
+      if (typeof node.columns === "number" && node.columns >= 1) {
+        cls.push("spec-grid");
+        styles.push(`--cols-base: ${node.columns}`);
+      } else if (node.columns && typeof node.columns === "object") {
+        cls.push("spec-grid");
+        for (const bp of ["base", "sm", "md", "lg", "xl"] as const) {
+          if (typeof node.columns[bp] === "number") styles.push(`--cols-${bp}: ${node.columns[bp]}`);
+        }
       }
       if (node.overflowX === "auto" || node.scrollSnap) {
         cls.push("spec-kanban-board");
@@ -220,9 +233,9 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
         cls.push("row");
       } else if (node.name === "filters") {
         cls.push("card", "card-body");
-      } else if (!node.props?.columns && tag === "section") {
+      } else if (!hasCols && tag === "section") {
         cls.push("spec-screen");
-      } else if (!node.props?.columns && !["table", "thead", "tbody", "tfoot", "tr", "td", "th"].includes(tag)) {
+      } else if (!hasCols && !["table", "thead", "tbody", "tfoot", "tr", "td", "th"].includes(tag)) {
         cls.push("row");
       }
       if (typeof node.props?.gap === "number") styles.push(`gap: ${node.props.gap}px`);
@@ -271,7 +284,24 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
 
     case "KanbanColumn": {
       const cls = ["card", "spec-kanban-column", ...extras];
-      const body = children();
+      const emptyExpr = node.flags?.empty ? compileExpr(node.flags.empty, locals) : null;
+      const kids: any[] = Array.isArray(node.children) ? node.children : [];
+      const eachIdx = kids.findIndex((c) => c && typeof c === "object" && "each" in c);
+      let loadingExpr = "false";
+      if (eachIdx >= 0 && typeof kids[eachIdx]?.each?.$ === "string") {
+        const srcName = kids[eachIdx].each.$.split(".")[0];
+        loadingExpr = `Boolean(getPath(ctx(), ${jsStr(srcName + ".loading")}))`;
+      }
+      const body = kids
+        .map((c, idx) => {
+          const rendered = compileNode(c, locals, indent + "    ");
+          if (emptyExpr && eachIdx >= 0 && idx > eachIdx && (c?.use === "Text" || c?.use === "EmptyState")) {
+            return `${indent}    {#if ${emptyExpr} && !(${loadingExpr})}\n${rendered}\n${indent}    {/if}`;
+          }
+          return rendered;
+        })
+        .filter(Boolean)
+        .join("\n");
       return `${indent}<section class="${cls.join(" ")}"${aria}>\n${indent}  <div class="card-body stack" style="gap: 8px">\n${body}\n${indent}  </div>\n${indent}</section>`;
     }
 
@@ -308,6 +338,13 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
 
     case "Input": {
       const idAttr = node.name ? ` id=${jsStr("f-" + node.name)}` : "";
+      const rawType = typeof node.type === "string" ? node.type : typeof node.props?.type === "string" ? node.props.type : node.name === "csvFile" ? "file" : "text";
+      const rawAccept = typeof node.accept === "string" ? node.accept : typeof node.props?.accept === "string" ? node.props.accept : node.name === "csvFile" ? ".csv,text/csv" : "";
+      const acceptAttr = rawAccept ? ` accept=${jsStr(rawAccept)}` : "";
+      if (rawType === "file") {
+        const stateKey = node.name || "file";
+        return `${indent}<input type="file"${idAttr}${acceptAttr} onchange={(e) => { uiState = { ...uiState, [${jsStr(stateKey)}]: (e.currentTarget as HTMLInputElement).files?.[0] ?? null }; }}${aria} />`;
+      }
       const ph = node.label ? ` placeholder={${compileExpr(node.label, locals)}}` : "";
       const valPath = node.bind?.value?.$;
       const valAttr = valPath ? ` value={getFilter(${jsStr(valPath)})}` : "";
@@ -318,7 +355,7 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
         : "";
       const changeHandler = onChange ? ` onchange={() => { ${onChange}; }}` : "";
       const keyHandler = onSubmit ? ` onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); ${onSubmit}; } }}` : "";
-      return `${indent}<input type="text"${idAttr}${ph}${valAttr}${inputHandler}${changeHandler}${keyHandler}${aria} />`;
+      return `${indent}<input type=${jsStr(rawType)}${idAttr}${acceptAttr}${ph}${valAttr}${inputHandler}${changeHandler}${keyHandler}${aria} />`;
     }
 
     case "DateInput": {
@@ -450,8 +487,78 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       return `${indent}<div class="table-wrap"${aria}>\n${indent}  <table class="data">\n${headHtml}\n${bodySection}\n${indent}  </table>\n${indent}</div>`;
     }
 
+    case "History": {
+      const bindEnt = node.bind?.entries;
+      const src = bindEnt?.source ?? "history";
+      const field = bindEnt?.field ?? "history";
+      const labelObj = node.aria?.attributes?.["aria-label"];
+      const titleProp = labelObj ? ` title={${compileExpr(labelObj, locals)}}` : "";
+      return `${indent}<History entries={asList(getPath(ctx(), ${jsStr(src + "." + field)}))} state={getPath(ctx(), ${jsStr(src + ".loading")}) ? "loading" : getPath(ctx(), ${jsStr(src + ".error")}) ? "error" : "ready"}${titleProp} onretry={() => rt.loadSource(${jsStr(src)})} />`;
+    }
+
+    case "Chart": {
+      const labelObj = node.aria?.attributes?.["aria-label"];
+      const labelExpr = labelObj ? compileExpr(labelObj, locals) : '""';
+      const plotBox = (node.children ?? []).find((c: any) => c?.name === "plot");
+      const eachNode = (plotBox?.children ?? []).find((c: any) => c && "each" in c);
+      const listExpr = eachNode ? `asList(${compileExpr(eachNode.each, locals)})` : "[]";
+      const rowKids: any[] = eachNode?.do?.children ?? [];
+      const valNode = rowKids[1] ?? rowKids[0];
+      const lblNode = rowKids[0];
+      const valPath = typeof valNode?.text?.$ === "string" ? valNode.text.$.replace(/^[^.]+\./, "") : "value";
+      const lblPath = typeof lblNode?.text?.$ === "string" ? lblNode.text.$.replace(/^[^.]+\./, "") : "key";
+      const valFmt = valNode?.format ? jsStr(valNode.format) : "undefined";
+      const curPath = typeof valNode?.currencyField === "string" ? valNode.currencyField.replace(/^[^.]+\./, "") : "";
+      const valTextExpr = curPath
+        ? `fmtSpecValue(getPath(b, ${jsStr(valPath)}), ${valFmt}, getPath(b, ${jsStr(curPath)}))`
+        : `fmtSpecValue(getPath(b, ${jsStr(valPath)}), ${valFmt})`;
+      const lblFmt = lblNode?.format ? jsStr(lblNode.format) : "undefined";
+      const lblTextExpr = `fmtSpecValue(getPath(b, ${jsStr(lblPath)}), ${lblFmt})`;
+      return [
+        `${indent}<figure class="spec-chart" role="figure" aria-label={${labelExpr}} style="margin: 0">`,
+        `${indent}  <div class="chart-plot">`,
+        `${indent}    <svg viewBox="0 0 480 240" role="img" aria-label={${labelExpr}}>`,
+        `${indent}      <line x1="32" x2="464" y1="208" y2="208" stroke="var(--border)" />`,
+        `${indent}      {#each ${listExpr} as b, i}`,
+        `${indent}        <rect x={32 + i * (432 / Math.max(1, ${listExpr}.length)) + ((432 / Math.max(1, ${listExpr}.length)) - Math.max(12, Math.min(48, 380 / Math.max(1, ${listExpr}.length) - 8))) / 2} y={208 - (Math.abs(Number(getPath(b, ${jsStr(valPath)}) ?? 0)) * 176) / Math.max(1, ...${listExpr}.map((x: any) => Math.abs(Number(getPath(x, ${jsStr(valPath)}) ?? 0))))} width={Math.max(12, Math.min(48, 380 / Math.max(1, ${listExpr}.length) - 8))} height={Math.max(2, (Math.abs(Number(getPath(b, ${jsStr(valPath)}) ?? 0)) * 176) / Math.max(1, ...${listExpr}.map((x: any) => Math.abs(Number(getPath(x, ${jsStr(valPath)}) ?? 0)))))} rx="4" fill={"var(--chart-" + ((i % 5) + 1) + ")"} />`,
+        `${indent}      {/each}`,
+        `${indent}    </svg>`,
+        `${indent}  </div>`,
+        `${indent}  <div class="chart-legend">`,
+        `${indent}    {#each ${listExpr} as b, i}`,
+        `${indent}      <span class="legend-item"><span class={"swatch swatch-" + ((i % 5) + 1)} aria-hidden="true"></span><span>{${lblTextExpr}}: {${valTextExpr}}</span></span>`,
+        `${indent}    {/each}`,
+        `${indent}  </div>`,
+        `${indent}</figure>`,
+      ].join("\n");
+    }
+
+    case "Dialog":
+    case "Sheet": {
+      const openExpr = node.visible ? compileVisible(node.visible, locals) : "false";
+      const labelObj = node.aria?.attributes?.["aria-label"];
+      const labelExpr = labelObj ? compileExpr(labelObj, locals) : '""';
+      const stateKey = typeof node.visible?.$ === "string" && node.visible.$.startsWith("state.")
+        ? node.visible.$.slice("state.".length)
+        : node.name ?? "open";
+      const isSheet = use === "Sheet" ? " sheet" : "";
+      const body = children();
+      return `${indent}<Dialog open={Boolean(${openExpr})} label={${labelExpr}}${isSheet} onclose={() => { uiState = { ...uiState, [${jsStr(stateKey)}]: false }; }}>\n${body}\n${indent}</Dialog>`;
+    }
+
     case "Pagination": {
-      return `${indent}<div class="pager row" style="justify-content: flex-end; gap: 8px"${aria}></div>`;
+      const nextSrc = node.bind?.nextCursor;
+      const nextExpr = nextSrc ? `Boolean(getPath(ctx(), ${jsStr(nextSrc.source + "." + (nextSrc.field ?? "nextCursor"))}))` : "false";
+      const nextVal = nextSrc ? `getPath(ctx(), ${jsStr(nextSrc.source + "." + (nextSrc.field ?? "nextCursor"))})` : '""';
+      const pagePath = node.bind?.page?.$ ?? "filters.page";
+      const cursorPath = node.bind?.cursor?.$ ?? "filters.cursor";
+      return [
+        `${indent}<div class="pager row" style="justify-content: flex-end; gap: 8px"${aria}>`,
+        `${indent}  <button type="button" class="sm" disabled={(Number(getFilter(${jsStr(pagePath)})) || 1) <= 1} onclick={() => { const p = Math.max(1, (Number(getFilter(${jsStr(pagePath)})) || 1) - 1); setFilter(${jsStr(pagePath)}, p); setFilter(${jsStr(cursorPath)}, ""); rt.loadAll(); }}>{t("previous")}</button>`,
+        `${indent}  <span class="muted">{Number(getFilter(${jsStr(pagePath)})) || 1}</span>`,
+        `${indent}  <button type="button" class="sm" disabled={!(${nextExpr})} onclick={() => { const p = (Number(getFilter(${jsStr(pagePath)})) || 1) + 1; setFilter(${jsStr(pagePath)}, p); setFilter(${jsStr(cursorPath)}, ${nextVal} ?? ""); rt.loadAll(); }}>{t("next")}</button>`,
+        `${indent}</div>`,
+      ].join("\n");
     }
 
     default: {
@@ -463,7 +570,7 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
 
 export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
   widgetCounter = 0;
-  const { spec, i18n = {}, runtimeImport = "@adminity/core-web/lib/compose" } = opts;
+  const { spec, i18n = {}, runtimeImport = "@adminity/core-web/lib/compose", inlineList = false } = opts;
   const id = String(spec.id ?? basename(opts.specPath, ".json"));
   const componentName = toPascal(id) + "Screen";
   const fileName = componentName + ".svelte";
@@ -471,12 +578,41 @@ export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
 
   const dataDef = spec.data ?? {};
   const actionsDef = spec.actions ?? {};
+
+  // Resource list screens (/r/:dataset/:collection) compose the real List component so
+  // relation display resolution, selection, pager, breadcrumbs, tabs, saved views, column
+  // picker, sorting, inline edit, CSV import dialog and Trash sheet stay at 100% parity.
+  const listRouteMatch = /^\/r\/([^/:]+)\/([^/:]+)$/.exec(route);
+  const hasRecordsOp = Object.values(dataDef).some(
+    (d: any) => d?.operation === "get_api_resources_dataset_collection_records",
+  );
+  const viewJson = JSON.stringify(spec.view ?? {});
+  const isResourceList = !inlineList && Boolean(listRouteMatch) && hasRecordsOp && viewJson.includes('"use":"Table"') && !viewJson.includes('"use":"KanbanColumn"');
+  if (isResourceList && listRouteMatch) {
+    const [, dataset, collection] = listRouteMatch;
+    const code = `<!-- Generated by tools/compose from ${basename(opts.specPath)}. Do not edit by hand. -->
+<script lang="ts">
+  import List from "@adminity/core-web/components/List.svelte";
+
+  let { routeParams = {} }: { routeParams?: Record<string, string> } = $props();
+  const dataset = $derived(routeParams.dataset || ${jsStr(dataset)});
+  const collection = $derived(routeParams.collection || ${jsStr(collection)});
+</script>
+
+<List {dataset} {collection} />
+`;
+    return { id, route, componentName, fileName, code };
+  }
+
   const viewHtml = compileNode(spec.view, new Set<string>(), "  ");
+  const extraImports: string[] = [];
+  if (viewHtml.includes("<History ")) extraImports.push('  import History from "@adminity/core-web/components/History.svelte";');
+  if (viewHtml.includes("<Dialog ")) extraImports.push('  import Dialog from "@adminity/core-web/components/Dialog.svelte";');
 
   const code = `<!-- Generated by tools/compose from ${basename(opts.specPath)}. Do not edit by hand. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import Icon from "@adminity/core-web/lib/Icon.svelte";
+  import Icon from "@adminity/core-web/lib/Icon.svelte";${extraImports.length ? "\n" + extraImports.join("\n") : ""}
   import { app, t, can } from "@adminity/core-web/lib/state.svelte";
   import { localizeValue } from "@adminity/core-web/lib/i18n";
   import { navigate } from "@adminity/core-web/lib/router.svelte";

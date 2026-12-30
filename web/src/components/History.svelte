@@ -18,11 +18,13 @@
     entries = [],
     state = "ready",
     fields = [],
+    title,
     onretry,
   }: {
     entries?: HistoryEntry[];
     state?: "loading" | "ready" | "error";
     fields?: Field[];
+    title?: string;
     onretry?: () => void;
   } = $props();
 
@@ -84,7 +86,7 @@
 
 <section class="card" role="region" aria-labelledby={titleId}>
   <div class="card-head">
-    <h2 id={titleId}>{t("history")}</h2>
+    <h2 id={titleId}>{title || t("history")}</h2>
     {#if state === "ready"}<span class="badge">{entries.length}</span>{/if}
   </div>
   {#if state === "loading"}

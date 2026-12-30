@@ -110,12 +110,15 @@ func manifestExtensions(m map[string]any) []error {
 			errs = append(errs, fmt.Errorf("i18n must be an object with en and ru paths"))
 		} else {
 			for _, k := range sortedKeys(o) {
-				if k != "en" && k != "ru" {
+				if k != "en" && k != "ru" && k != "ar" {
 					errs = append(errs, fmt.Errorf("i18n: unknown locale %q", k))
 				}
 			}
 			check("i18n.en", o["en"])
 			check("i18n.ru", o["ru"])
+			if ar, ok := o["ar"]; ok {
+				check("i18n.ar", ar)
+			}
 		}
 	}
 	if v, ok := m["icons"]; ok {
@@ -160,12 +163,18 @@ func validateModule(doc []byte, root string) []error {
 		return v
 	}
 
-	dict := map[string]map[string]string{"en": {}, "ru": {}}
+	locales := []string{"en", "ru"}
+	if m.I18n["ar"] != "" {
+		locales = append(locales, "ar")
+	}
+	dict := map[string]map[string]string{"en": {}, "ru": {}, "ar": {}}
 	own := map[string]map[string]string{}
-	for _, loc := range []string{"en", "ru"} {
+	for _, loc := range locales {
 		core := b.EN
 		if loc == "ru" {
 			core = b.RU
+		} else if loc == "ar" {
+			core = map[string]string{}
 		}
 		for k, v := range core {
 			dict[loc][k] = v
@@ -183,8 +192,11 @@ func validateModule(doc []byte, root string) []error {
 			}
 		}
 	}
-	if own["en"] != nil && own["ru"] != nil {
-		for _, pair := range [][2]string{{"en", "ru"}, {"ru", "en"}} {
+	for _, loc := range locales {
+		if loc == "en" || own["en"] == nil || own[loc] == nil {
+			continue
+		}
+		for _, pair := range [][2]string{{"en", loc}, {loc, "en"}} {
 			from, to := pair[0], pair[1]
 			keys := make([]string, 0, len(own[from]))
 			for k := range own[from] {
@@ -196,7 +208,7 @@ func validateModule(doc []byte, root string) []error {
 				if !ok {
 					errs = append(errs, fmt.Errorf("%s: missing translation for %q", m.I18n[to], k))
 				} else if from == "en" && placeholders(own[from][k]) != placeholders(other) {
-					errs = append(errs, fmt.Errorf("%s: placeholders differ between en and ru for %q", m.I18n[to], k))
+					errs = append(errs, fmt.Errorf("%s: placeholders differ between en and %s for %q", m.I18n[to], to, k))
 				}
 			}
 		}

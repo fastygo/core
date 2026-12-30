@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { resolve } from "node:path";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
-import { compileScreen } from "./svelte-emitter";
+import { compileManifestScreens, compileScreen } from "./svelte-emitter";
 
 const specsDir = resolve(import.meta.dir, "../../packages/specs");
 
@@ -13,12 +15,25 @@ describe("tools/compose design-css", () => {
     expect(css).toContain("background: var(--overlay);");
   });
 
-  test("emits page padding 32/16 and card padding 24/16 per density.json", () => {
+  test("emits page padding 32/16, mobile card padding 16, and md+ card padding 24", () => {
     expect(css).toContain("--density-page-padding-desktop: 32px;");
     expect(css).toContain("--density-page-padding: 16px;");
     expect(css).toContain("--density-card-padding: 24px;");
-    expect(css).toContain("--density-card-padding: 16px;");
+    expect(css).toContain(".card-head, .card-body, .card-foot, .card.stat, .spec-kpi-tile {");
+    expect(css).toContain("padding: 16px;");
+  });
+
+  test("emits exact compact control height (32px) and compact table row height (40px)", () => {
     expect(css).toContain(':root[data-density="compact"]');
+    expect(css).toContain("height: var(--density-control-height);");
+    expect(css).toContain("height: var(--density-table-row-height);");
+    expect(css).toContain("line-height: 20px;");
+  });
+
+  test("emits responsive per-breakpoint .spec-grid CSS", () => {
+    expect(css).toContain("--cols-base");
+    expect(css).toContain("--cols-lg");
+    expect(css).toContain(".spec-grid");
   });
 
   test("emits body typography 14/24", () => {
@@ -49,58 +64,177 @@ describe("tools/compose design-css", () => {
 });
 
 describe("tools/compose svelte-emitter", () => {
-  test("compiles a v2 screen spec with when, each, Table, and money formatting", () => {
+  test("P1: compiles exists expression as boolean check, never as an object literal", () => {
+    const out = compileScreen({
+      specPath: "dash.json",
+      spec: {
+        id: "demo-dash",
+        route: "/d/demo",
+        view: {
+          when: { all: [{ not: { $: "w.loading" } }, { exists: { $: "w.error" } }] },
+          then: { use: "Text", text: { t: "err" } },
+        },
+      },
+    });
+    expect(out.code).not.toContain('"exists":');
+    expect(out.code).toContain('v !== undefined && v !== null && v !== ""');
+  });
+
+  test("P1: resource list screens compose the real List component", () => {
     const out = compileScreen({
       specPath: "sample-list.json",
       spec: {
-        specVersion: 2,
-        kind: "screen",
         id: "sample-list",
         route: "/r/demo/items",
-        title: { t: "sample.title" },
         data: {
           items: {
             operation: "get_api_resources_dataset_collection_records",
             params: { dataset: { $: "demo.dataset" }, collection: "items" },
           },
         },
-        actions: {
-          openItem: { type: "navigate", route: "/r/demo/items/:id", params: { id: { $: "item.id" } } },
-        },
+        view: { use: "Table", slots: { header: [], body: [] } },
+      },
+    });
+    expect(out.code).toContain('import List from "@adminity/core-web/components/List.svelte"');
+    expect(out.code).toContain("<List {dataset} {collection} />");
+  });
+
+  test("P1 + P3: maps History, Chart, Dialog, Sheet, and Pagination to real runtime components with resolved i18n", () => {
+    const out = compileScreen({
+      specPath: "full.json",
+      inlineList: true,
+      spec: {
+        id: "full-demo",
+        route: "/d/full",
         view: {
           use: "Box",
-          props: { direction: "column", gap: 4 },
+          columns: { base: 1, lg: 2 },
           children: [
             {
-              when: { $: "items.loading" },
-              then: { use: "Skeleton", variant: "table" },
-              else: {
-                use: "Table",
-                slots: {
-                  header: [{ use: "Text", text: { t: "col.amount" }, align: "right" }],
-                  body: {
-                    each: { $: "items.records" },
-                    as: "item",
-                    key: "id",
-                    do: {
-                      use: "Link",
-                      label: { $: "item.data.amount" }, format: "money", currencyField: "item.data.currency",
-                      on: { click: "openItem" },
+              use: "History",
+              bind: { entries: { source: "history", field: "history", mode: "read" } },
+              aria: { role: "region", attributes: { "aria-label": { t: "history.title" } } },
+            },
+            {
+              use: "Chart",
+              aria: { role: "figure", attributes: { "aria-label": { t: "chart.title" } } },
+              children: [
+                {
+                  use: "Box",
+                  name: "plot",
+                  children: [
+                    {
+                      each: { $: "stats.result.buckets" },
+                      as: "bucket",
+                      key: { $: "bucket.key" },
+                      do: {
+                        use: "Box",
+                        children: [
+                          { use: "Text", text: { $: "bucket.key" } },
+                          { use: "Text", text: { $: "bucket.value" }, format: "money", currencyField: "bucket.key" },
+                        ],
+                      },
                     },
-                  },
+                  ],
                 },
+              ],
+            },
+            {
+              use: "Dialog",
+              name: "importCsv",
+              visible: { $: "state.importCsv" },
+              aria: { attributes: { "aria-label": { t: "import.title" } } },
+              children: [{ use: "Input", name: "csvFile", type: "file", accept: ".csv,text/csv" }],
+            },
+            {
+              use: "Sheet",
+              name: "trash",
+              visible: { $: "state.trash" },
+              aria: { attributes: { "aria-label": { t: "trash.title" } } },
+              children: [{ use: "Text", text: { t: "trash.title" } }],
+            },
+            {
+              use: "Pagination",
+              bind: {
+                page: { $: "filters.page", mode: "two-way" },
+                cursor: { $: "filters.cursor", mode: "two-way" },
+                nextCursor: { source: "items", field: "nextCursor", mode: "read" },
               },
             },
           ],
         },
       },
-      i18n: { en: { "sample.title": "Items", "col.title": "Title", "col.amount": "Amount" } },
+      i18n: { en: { "chart.title": "Stats", "import.title": "Import", "trash.title": "Trash" } },
     });
-    expect(out.fileName).toBe("SampleListScreen.svelte");
-    expect(out.componentName).toBe("SampleListScreen");
-    expect(out.code).toContain("createScreenRuntime");
-    expect(out.code).toContain("fmtSpecValue");
-    expect(out.code).toContain("skeleton-table");
-    expect(out.code).toContain("openItem");
+    expect(out.code).toContain('import History from "@adminity/core-web/components/History.svelte"');
+    expect(out.code).toContain('import Dialog from "@adminity/core-web/components/Dialog.svelte"');
+    expect(out.code).toContain('title={tr("history.title")}');
+    expect(out.code).not.toContain('aria-label="history.title"');
+    expect(out.code).toContain('class="chart-plot"');
+    expect(out.code).toContain('viewBox="0 0 480 240"');
+    expect(out.code).toContain('class="chart-legend"');
+    expect(out.code).toContain("<Dialog open={Boolean(");
+    expect(out.code).toContain(" sheet onclose=");
+    expect(out.code).toContain('type="file"');
+    expect(out.code).toContain('accept=".csv,text/csv"');
+    expect(out.code).toContain('t("previous")');
+    expect(out.code).toContain('t("next")');
+    expect(out.code).toContain("spec-grid");
+    expect(out.code).toContain("--cols-base: 1");
+    expect(out.code).toContain("--cols-lg: 2");
+  });
+
+  test("P2: KanbanColumn guards trailing empty-state text with flags.empty", () => {
+    const out = compileScreen({
+      specPath: "board.json",
+      spec: {
+        id: "demo-board",
+        route: "/r/demo/board",
+        data: { stageNew: { operation: "get_api_resources_dataset_collection_records", params: {} } },
+        view: {
+          use: "KanbanColumn",
+          flags: { empty: { equals: [{ $: "stageNew.total" }, 0] } },
+          children: [
+            { each: { $: "stageNew.records" }, as: "item", key: { $: "item.id" }, do: { use: "KanbanCard", children: [] } },
+            { use: "Text", text: { t: "board.empty" } },
+          ],
+        },
+      },
+    });
+    expect(out.code).toContain('{#if (getPath(ctx(), "stageNew.total") === 0) && !(Boolean(getPath(ctx(), "stageNew.loading")))}');
+  });
+
+  test("P2: compileManifestScreens includes every locale declared in manifest.i18n (including ar)", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "compose-ar-"));
+    try {
+      const modDir = join(tmp, "design/modules/demo");
+      mkdirSync(join(modDir, "i18n"), { recursive: true });
+      writeFileSync(join(modDir, "i18n/en.json"), JSON.stringify({ "demo.title": "Demo" }));
+      writeFileSync(join(modDir, "i18n/ru.json"), JSON.stringify({ "demo.title": "Демо" }));
+      writeFileSync(join(modDir, "i18n/ar.json"), JSON.stringify({ "demo.title": "تجريبي" }));
+      writeFileSync(
+        join(modDir, "screen.json"),
+        JSON.stringify({ id: "demo-home", route: "/d/demo", view: { use: "Text", text: { t: "demo.title" } } }),
+      );
+      writeFileSync(
+        join(modDir, "manifest.json"),
+        JSON.stringify({
+          name: "demo",
+          screens: ["design/modules/demo/screen.json"],
+          i18n: {
+            en: "design/modules/demo/i18n/en.json",
+            ru: "design/modules/demo/i18n/ru.json",
+            ar: "design/modules/demo/i18n/ar.json",
+          },
+        }),
+      );
+      const outDir = join(tmp, "out");
+      compileManifestScreens(join(modDir, "manifest.json"), outDir);
+      const generated = Bun.file(join(outDir, "DemoHomeScreen.svelte")).text();
+      expect(generated).resolves.toContain('"ar"');
+      expect(generated).resolves.toContain("تجريبي");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

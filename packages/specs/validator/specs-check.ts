@@ -364,8 +364,9 @@ function loadModule(
     return { file: full, data };
   };
 
+  const modLocales = manifest.i18n ? Object.keys(manifest.i18n).filter((l) => ["en", "ru", "ar"].includes(l)) : ["en", "ru"];
   if (manifest.i18n) {
-    for (const loc of ["en", "ru"] as const) {
+    for (const loc of modLocales) {
       const a = resolveAsset(manifest.i18n[loc], "/i18n/" + loc, null);
       if (!a) continue;
       const f = resolve(coreRoot, "packages/specs/schema/i18n.schema.json");
@@ -388,13 +389,14 @@ function loadModule(
     try { return JSON.parse(readFileSync(join(coreRoot, "packages/specs", p), "utf8")); }
     catch { return null; }
   };
-  for (const loc of ["en", "ru"] as const) {
+  for (const loc of modLocales) {
     const core = readCore("i18n/" + loc + ".json") ?? {};
     const own = mod[loc] ?? {};
     for (const k of Object.keys(own)) if (has(core, k))
       add(shown(join(repo, manifest.i18n[loc])), ptr(k), 'translation key "' + k + '" is already defined by core');
     if (loc === "en") mod.mergedEn = Object.assign(Object.create(null), core, own);
-    else mod.mergedRu = Object.assign(Object.create(null), core, own);
+    else if (loc === "ru") mod.mergedRu = Object.assign(Object.create(null), core, own);
+    else mod["merged_" + loc] = Object.assign(Object.create(null), core, own);
   }
 
   if (manifest.icons) {

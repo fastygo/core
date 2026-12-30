@@ -131,6 +131,53 @@ function enrichCurrencyTotals(res: any): any {
   return res;
 }
 
+const relationCache = new Map<string, Map<string, string>>();
+
+async function enrichRelationLabels(dataset: string, collection: string, records: any[]): Promise<void> {
+  if (!records.length) return;
+  const res = app.resources.find((r) => r.dataset === dataset && r.collection === collection);
+  if (!res) return;
+  const relFields = res.fields.filter((f) => f.target);
+  if (!relFields.length) return;
+  await Promise.all(
+    relFields.map(async (f) => {
+      const target = f.target!;
+      const cacheKey = `${app.tenantSeq}:${dataset}:${target}`;
+      let map = relationCache.get(cacheKey);
+      if (!map) {
+        map = new Map<string, string>();
+        try {
+          const out = await api(`/resources/${encodeURIComponent(dataset)}/${encodeURIComponent(target)}/options`);
+          for (const opt of out?.options ?? []) {
+            if (opt?.value !== undefined) map.set(String(opt.value), String(opt.label ?? opt.value));
+          }
+          relationCache.set(cacheKey, map);
+        } catch {}
+      }
+      for (const rec of records) {
+        const val = rec?.data?.[f.name];
+        if (val !== undefined && val !== null && val !== "" && !rec.data[f.name + "__label"]) {
+          const lbl = map.get(String(val));
+          if (lbl) rec.data[f.name + "__label"] = lbl;
+        }
+      }
+    }),
+  );
+}
+
+const CORE_I18N_FALLBACK: Record<string, string> = {
+  "history.title": "history",
+  "history.empty": "historyEmpty",
+  "history.error": "historyError",
+  "common.retry": "retry",
+  "common.close": "close",
+  "common.cancel": "cancel",
+  "common.save": "save",
+  "common.delete": "delete",
+  "common.previous": "previous",
+  "common.next": "next",
+};
+
 export async function runOperation(operation: string, params: Record<string, any>): Promise<any> {
   const ds = encodeURIComponent(String(params.dataset ?? ""));
   const col = encodeURIComponent(String(params.collection ?? ""));
@@ -140,10 +187,29 @@ export async function runOperation(operation: string, params: Record<string, any
     case "get_api_resources_dataset_collection_records": {
       const q = buildQuery(params, ["dataset", "collection"]);
       const res = await api(`/resources/${ds}/${col}/records${q}`);
+      if (Array.isArray(res?.records)) {
+        await enrichRelationLabels(String(params.dataset ?? ""), String(params.collection ?? ""), res.records);
+      }
       return enrichCurrencyTotals(res);
     }
-    case "get_api_resources_dataset_collection_records_id":
-      return api(`/resources/${ds}/${col}/records/${id}`);
+    case "get_api_resources_dataset_collection_records_id": {
+      const res = await api(`/resources/${ds}/${col}/records/${id}`);
+      if (res?.record) {
+        await enrichRelationLabels(String(params.dataset ?? ""), String(params.collection ?? ""), [res.record]);
+      }
+      return res;
+    }
+    case "get_api_resources_dataset_collection_records_id_history":
+      return api(`/resources/${ds}/${col}/records/${id}/history`);
+    case "post_api_resources_dataset_collection_bulk": {
+      const { dataset: _d, collection: _c, ...body } = params;
+      return api(`/resources/${ds}/${col}/bulk`, { method: "POST", json: body });
+    }
+    case "post_api_resources_dataset_collection_import": {
+      const fd = new FormData();
+      if (params.file instanceof File) fd.append("file", params.file);
+      return api(`/resources/${ds}/${col}/import`, { method: "POST", body: fd });
+    }
     case "patch_api_resources_dataset_collection_records_id": {
       const { dataset: _d, collection: _c, id: _i, ...body } = params;
       return api(`/resources/${ds}/${col}/records/${id}`, { method: "PATCH", json: body });
@@ -249,7 +315,8 @@ export function createScreenRuntime(cfg: ScreenRuntimeConfig) {
   }
 
   function tr(key: string, locale: string): string {
-    return cfg.i18n[locale]?.[key] ?? cfg.i18n.en?.[key] ?? t(key);
+    const mapped = CORE_I18N_FALLBACK[key];
+    return cfg.i18n[locale]?.[key] ?? cfg.i18n.en?.[key] ?? (mapped ? t(mapped) : t(key));
   }
 
   async function loadSource(name: string) {
@@ -366,8 +433,46 @@ export function createScreenRuntime(cfg: ScreenRuntimeConfig) {
           return;
         }
         case "openTrash": {
-          const baseRoute = cfg.route.split("?")[0];
-          cfg.navigate(baseRoute + "?trash=1");
+          const cur = cfg.getUiState();
+          cfg.setUiState({ ...cur, trash: true });
+          if (cfg.dataDef.trash) await loadSource("trash");
+          return;
+        }
+        case "closeTrash": {
+          const cur = cfg.getUiState();
+          cfg.setUiState({ ...cur, trash: false });
+          return;
+        }
+        case "importCsv": {
+          const cur = cfg.getUiState();
+          cfg.setUiState({ ...cur, importCsv: true, importError: "" });
+          return;
+        }
+        case "cancelImportCsv": {
+          const cur = cfg.getUiState();
+          cfg.setUiState({ ...cur, importCsv: false, importError: "" });
+          return;
+        }
+        case "submitImportCsv": {
+          const cur = cfg.getUiState();
+          const file = cur.csvFile;
+          if (!(file instanceof File)) {
+            cfg.setUiState({ ...cur, importError: t("required") });
+            return;
+          }
+          try {
+            const m = /^\/r\/([^/]+)\/([^/]+)/.exec(cfg.route);
+            await runOperation("post_api_resources_dataset_collection_import", {
+              dataset: activeDataset(),
+              collection: m?.[2] ?? "",
+              file,
+            });
+            cfg.setUiState({ ...cur, importCsv: false, importError: "", csvFile: null });
+            toast(t("saved"));
+            loadAll();
+          } catch (e) {
+            cfg.setUiState({ ...cur, importError: e instanceof Error ? e.message : String(e) });
+          }
           return;
         }
       }

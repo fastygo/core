@@ -117,6 +117,10 @@
         "ru": {
           "type": "string",
           "pattern": "^design/modules/[a-z][a-z0-9-]*/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json$"
+        },
+        "ar": {
+          "type": "string",
+          "pattern": "^design/modules/[a-z][a-z0-9-]*/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json$"
         }
       },
       "required": [

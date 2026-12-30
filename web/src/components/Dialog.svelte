@@ -7,6 +7,7 @@
 
   let {
     open = false,
+    sheet = false,
     label,
     labelledby,
     onclose,
@@ -14,6 +15,7 @@
     footer,
   }: {
     open?: boolean;
+    sheet?: boolean;
     label?: string;
     labelledby?: string;
     onclose: () => void;
@@ -82,7 +84,7 @@
 {#if open}
   <dialog
     bind:this={el}
-    class="modal"
+    class={sheet ? "modal sheet" : "modal"}
     tabindex="-1"
     aria-modal="true"
     aria-label={labelledby ? undefined : label}

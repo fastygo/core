@@ -1300,6 +1300,16 @@
           "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$",
           "description": "Path to the currency code used by format money."
         },
+        "type": {
+          "type": "string",
+          "enum": ["text", "email", "password", "number", "search", "url", "tel", "date", "datetime-local", "time", "file", "hidden"],
+          "description": "HTML input type for Input and field controls."
+        },
+        "accept": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accepted file MIME types or extensions for file inputs (e.g. .csv,text/csv)."
+        },
         "align": {
           "enum": [
             "start",

@@ -116,21 +116,36 @@ label, .spec-label {
     gap: var(--density-section-gap);
   }
 }
-.card-head, .card-body, .card-foot {
-  padding: 16px;
-}
-.card-body {
+.card-head, .card-body, .card-foot, .card.stat, .spec-kpi-tile {
   padding: 16px;
 }
 @media (min-width: 768px) {
-  .card-head, .card-body, .card-foot {
+  .card-head, .card-body, .card-foot, .card.stat, .spec-kpi-tile {
     padding: var(--density-card-padding);
   }
 }
 :root[data-density="compact"] .card-head,
 :root[data-density="compact"] .card-body,
-:root[data-density="compact"] .card-foot {
-  padding: var(--density-card-padding);
+:root[data-density="compact"] .card-foot,
+:root[data-density="compact"] .card.stat,
+:root[data-density="compact"] .spec-kpi-tile {
+}
+
+/* Compact control height (32px) and compact table row height (40px) */
+:root[data-density="compact"] button:not([role="switch"]):not(.tenant-trigger):not(.tenant-item),
+:root[data-density="compact"] input:not([type="checkbox"]):not([type="radio"]):not(.tenant-search),
+:root[data-density="compact"] select {
+  height: var(--density-control-height);
+  min-height: var(--density-control-height);
+  padding: 4px 8px;
+  line-height: 20px;
+}
+:root[data-density="compact"] table.data tbody tr,
+:root[data-density="compact"] table.data tbody td,
+:root[data-density="compact"] table.data tfoot td {
+  height: var(--density-table-row-height);
+  padding: 4px 8px;
+  line-height: 20px;
 }
 
 /* Small buttons (packages/specs/design/components/button.json) */
@@ -230,15 +245,23 @@ table.data.history thead {
   gap: var(--density-card-gap);
   min-width: 0;
 }
-.spec-grid-2 {
+.spec-grid, .spec-grid-2 {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(var(--cols-base, 1), minmax(0, 1fr));
   gap: var(--density-card-gap);
 }
+@media (min-width: 640px) {
+  .spec-grid { grid-template-columns: repeat(var(--cols-sm, var(--cols-base, 1)), minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .spec-grid { grid-template-columns: repeat(var(--cols-md, var(--cols-sm, var(--cols-base, 1))), minmax(0, 1fr)); }
+}
 @media (min-width: 1024px) {
-  .spec-grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .spec-grid { grid-template-columns: repeat(var(--cols-lg, var(--cols-md, var(--cols-sm, var(--cols-base, 1)))), minmax(0, 1fr)); }
+  .spec-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .spec-grid { grid-template-columns: repeat(var(--cols-xl, var(--cols-lg, var(--cols-md, var(--cols-sm, var(--cols-base, 1))))), minmax(0, 1fr)); }
 }
 .spec-kpi-tile {
   display: flex;
