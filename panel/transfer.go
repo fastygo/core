@@ -100,7 +100,7 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 			}
 		}
 		stampTenant(r.Context(), res, data)
-		created, err := p.svc.CreateRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, rawID, data)
+		created, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, rawID, data)
 		if err != nil {
 			failed++
 			rowErrors = append(rowErrors, map[string]any{"row": rowNum, "error": err.Error()})
@@ -255,7 +255,7 @@ func (p *Panel) handleViewsList(w http.ResponseWriter, r *http.Request, s meta.S
 	if ds, col, ok := strings.Cut(resource, "/"); !ok {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid resource.")
 		return
-	} else if _, err := p.resource(r.Context(), ds, col); err != nil {
+	} else if _, err := p.Resource(r.Context(), ds, col); err != nil {
 		coreErr(w, err)
 		return
 	}
@@ -285,7 +285,7 @@ func (p *Panel) handleViewCreate(w http.ResponseWriter, r *http.Request, s meta.
 	if ds, col, ok := strings.Cut(resKey, "/"); !ok {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid resource.")
 		return
-	} else if _, err := p.resource(r.Context(), ds, col); err != nil {
+	} else if _, err := p.Resource(r.Context(), ds, col); err != nil {
 		coreErr(w, err)
 		return
 	}

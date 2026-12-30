@@ -58,7 +58,7 @@ func (p *Panel) handleExtPlugin(w http.ResponseWriter, r *http.Request, s meta.S
 		writeErr(w, http.StatusNotFound, "not_found", "Plugin not found.")
 		return
 	}
-	if (pl.SuperOnly && s.Role != "admin") || !p.can(r.Context(), s.Role, "plugin:"+name, "read") {
+	if (pl.SuperOnly && s.Role != "admin") || !p.Can(r.Context(), s.Role, "plugin:"+name, "read") {
 		writeErr(w, http.StatusForbidden, "forbidden", "You may not open this plugin.")
 		return
 	}
@@ -157,7 +157,7 @@ func (p *Panel) handleProfilePatch(w http.ResponseWriter, r *http.Request, s met
 
 // handleMCPCall executes RBAC-checked read tools for AI assistants over MCP.
 func (p *Panel) handleMCPCall(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "plugin:mcp", "read") {
+	if !p.Can(r.Context(), s.Role, "plugin:mcp", "read") {
 		writeErr(w, http.StatusForbidden, "forbidden", "MCP plugin not allowed.")
 		return
 	}
@@ -178,7 +178,7 @@ func (p *Panel) handleMCPCall(w http.ResponseWriter, r *http.Request, s meta.Ses
 		}
 		allowed := []map[string]any{}
 		for _, res := range rs {
-			if p.can(r.Context(), s.Role, res.Key(), "read") {
+			if p.Can(r.Context(), s.Role, res.Key(), "read") {
 				allowed = append(allowed, map[string]any{
 					"dataset": res.Dataset, "collection": res.Collection, "label": res.Label,
 					"readonly": res.Readonly, "fields": len(res.Fields),
@@ -189,12 +189,12 @@ func (p *Panel) handleMCPCall(w http.ResponseWriter, r *http.Request, s meta.Ses
 	case "query_records":
 		ds := str(body.Args["dataset"])
 		col := str(body.Args["collection"])
-		res, err := p.resource(r.Context(), ds, col)
+		res, err := p.Resource(r.Context(), ds, col)
 		if err != nil {
 			coreErr(w, err)
 			return
 		}
-		if !p.can(r.Context(), s.Role, res.Key(), "read") {
+		if !p.Can(r.Context(), s.Role, res.Key(), "read") {
 			writeErr(w, http.StatusForbidden, "forbidden", "Role cannot read this resource.")
 			return
 		}
@@ -206,7 +206,7 @@ func (p *Panel) handleMCPCall(w http.ResponseWriter, r *http.Request, s meta.Ses
 		if res.TenantField != "" {
 			filter = map[string]string{res.TenantField: activeTenantID(r.Context())}
 		}
-		page, err := p.svc.QueryRecords(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, domain.Query{
+		page, err := p.svc.QueryRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, domain.Query{
 			Filter: filter,
 			Limit:  limit,
 			Cursor: str(body.Args["cursor"]),

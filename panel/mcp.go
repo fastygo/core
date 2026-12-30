@@ -48,7 +48,7 @@ func (p *Panel) MCPHandler() http.Handler {
 		if !ok {
 			return nil
 		}
-		return p.principal(r.Context(), s)
+		return p.Principal(r.Context(), s)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -66,7 +66,7 @@ func (p *Panel) MCPHandler() http.Handler {
 			writeErr(w, http.StatusForbidden, "csrf", "Missing or invalid CSRF token.")
 			return
 		}
-		if !p.can(r.Context(), s.Role, "plugin:mcp", "read") {
+		if !p.Can(r.Context(), s.Role, "plugin:mcp", "read") {
 			writeErr(w, http.StatusForbidden, "forbidden", "MCP plugin not allowed.")
 			return
 		}
@@ -119,7 +119,7 @@ func (p *Panel) mcpResource(ctx context.Context, args map[string]any) (schema.Re
 	if ds == "" || col == "" {
 		return schema.Resource{}, false
 	}
-	res, err := p.resource(ctx, ds, col)
+	res, err := p.Resource(ctx, ds, col)
 	if err != nil {
 		return schema.Resource{}, false
 	}
@@ -148,7 +148,7 @@ func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([
 		if name == "records.create" {
 			op = "create"
 		}
-		if !p.can(ctx, s.Role, res.Key(), op) {
+		if !p.Can(ctx, s.Role, res.Key(), op) {
 			return body, "forbidden"
 		}
 		if res.TenantField != "" {
@@ -224,8 +224,8 @@ func (p *Panel) scopeMCPResponse(r *http.Request, s meta.Session, body []byte) [
 			rm, _ := item.(map[string]any)
 			ds, _ := rm["datasetId"].(string)
 			col, _ := rm["collection"].(string)
-			res, err := p.resource(ctx, ds, col)
-			if err != nil || !p.can(ctx, s.Role, res.Key(), "read") {
+			res, err := p.Resource(ctx, ds, col)
+			if err != nil || !p.Can(ctx, s.Role, res.Key(), "read") {
 				continue
 			}
 			data, _ := rm["data"].(map[string]any)

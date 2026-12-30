@@ -59,7 +59,7 @@ func (p *Panel) role(ctx context.Context, name string) (meta.Role, bool) {
 }
 
 // can reports whether role may perform op on resource key "dataset/collection".
-func (p *Panel) can(ctx context.Context, role, key, op string) bool {
+func (p *Panel) Can(ctx context.Context, role, key, op string) bool {
 	if role == "admin" {
 		return true
 	}
@@ -84,7 +84,7 @@ func (p *Panel) grantsFor(ctx context.Context, role string) map[string][]string 
 	for _, res := range rs {
 		ops := []string{}
 		for _, op := range Operations {
-			if p.can(ctx, role, res.Key(), op) {
+			if p.Can(ctx, role, res.Key(), op) {
 				ops = append(ops, op)
 			}
 		}

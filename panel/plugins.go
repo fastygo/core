@@ -34,10 +34,10 @@ func (p *Panel) handleDashboard(w http.ResponseWriter, r *http.Request, s meta.S
 	}
 	breakdown := []map[string]any{}
 	for _, res := range rs {
-		if !p.can(ctx, s.Role, res.Key(), "read") {
+		if !p.Can(ctx, s.Role, res.Key(), "read") {
 			continue
 		}
-		allRecs, err := p.svc.ListRecords(ctx, p.principal(ctx, s), res.Dataset, res.Collection)
+		allRecs, err := p.svc.ListRecords(ctx, p.Principal(ctx, s), res.Dataset, res.Collection)
 		if err != nil {
 			continue
 		}
@@ -166,7 +166,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 			if !p.datasetAllowed(r.Context(), d.ID) {
 				continue
 			}
-			jobs, err := p.svc.DeadJobs(r.Context(), p.principal(r.Context(), s), d.ID)
+			jobs, err := p.svc.DeadJobs(r.Context(), p.Principal(r.Context(), s), d.ID)
 			if err == nil {
 				dead = append(dead, jobs...)
 			}
@@ -185,7 +185,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 			writeErr(w, http.StatusNotFound, "not_found", "Dataset not found.")
 			return
 		}
-		if err := p.svc.RetryDeadJob(r.Context(), p.principal(r.Context(), s), r.PathValue("dataset"), r.PathValue("id")); err != nil {
+		if err := p.svc.RetryDeadJob(r.Context(), p.Principal(r.Context(), s), r.PathValue("dataset"), r.PathValue("id")); err != nil {
 			coreErr(w, err)
 			return
 		}
@@ -364,7 +364,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 		events := []map[string]any{}
 		sources := []map[string]any{}
 		for _, res := range rs {
-			if !p.can(r.Context(), s.Role, res.Key(), "read") {
+			if !p.Can(r.Context(), s.Role, res.Key(), "read") {
 				continue
 			}
 			dateFields := []string{}
@@ -385,7 +385,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 			if f := r.URL.Query().Get("field"); f != "" && contains(dateFields, f) {
 				field = f
 			}
-			recs, err := p.svc.ListRecords(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection)
+			recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection)
 			if err != nil {
 				continue
 			}

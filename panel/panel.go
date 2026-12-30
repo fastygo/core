@@ -279,10 +279,10 @@ func decode(r *http.Request, v any) error {
 	return dec.Decode(v)
 }
 
-// principal builds a real dataset-scoped core principal for the signed-in session.
+// Principal builds a real dataset-scoped core principal for the signed-in session.
 // Dataset access is narrowed to Config.Datasets and the active tenant's Datasets;
 // PII access requires the role to hold the "pii" (or "*") grant.
-func (p *Panel) principal(ctx context.Context, s meta.Session) domain.Principal {
+func (p *Panel) Principal(ctx context.Context, s meta.Session) domain.Principal {
 	id := s.UserID
 	if id == "" {
 		id = s.Username
@@ -501,7 +501,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 	return out, nil
 }
 
-func (p *Panel) resource(ctx context.Context, dataset, collection string) (schema.Resource, error) {
+func (p *Panel) Resource(ctx context.Context, dataset, collection string) (schema.Resource, error) {
 	rs, err := p.resources(ctx)
 	if err != nil {
 		return schema.Resource{}, err
@@ -531,7 +531,7 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	}
 	visible := []schema.Resource{}
 	for _, res := range rs {
-		if p.can(r.Context(), s.Role, res.Key(), "read") {
+		if p.Can(r.Context(), s.Role, res.Key(), "read") {
 			visible = append(visible, res)
 		}
 	}

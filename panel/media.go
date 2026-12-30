@@ -178,7 +178,7 @@ func tooLargeMessage(limit int64) string {
 }
 
 func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "create") {
+	if !p.Can(r.Context(), s.Role, "media", "create") {
 		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot upload files.")
 		return
 	}
@@ -283,7 +283,7 @@ func (p *Panel) tenantMedia(ctx context.Context, digest string, withTrashed bool
 }
 
 func (p *Panel) handleUploadGet(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "read") {
+	if !p.Can(r.Context(), s.Role, "media", "read") {
 		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot read files.")
 		return
 	}
@@ -317,7 +317,7 @@ func (p *Panel) handleUploadGet(w http.ResponseWriter, r *http.Request, s meta.S
 }
 
 func (p *Panel) handleUploadsList(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "read") {
+	if !p.Can(r.Context(), s.Role, "media", "read") {
 		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot list files.")
 		return
 	}
@@ -353,7 +353,7 @@ func (p *Panel) handleUploadsList(w http.ResponseWriter, r *http.Request, s meta
 // handleUploadDelete moves the tenant's media record to the trash state. The blob stays:
 // it is removed only by garbage collection, and only when no media record references it.
 func (p *Panel) handleUploadDelete(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.can(r.Context(), s.Role, "media", "delete") {
+	if !p.Can(r.Context(), s.Role, "media", "delete") {
 		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot delete files.")
 		return
 	}

@@ -37,12 +37,12 @@ func rowOf(r domain.Record) Row {
 }
 
 func (p *Panel) guard(w http.ResponseWriter, r *http.Request, s meta.Session, op string) (schema.Resource, bool) {
-	res, err := p.resource(r.Context(), r.PathValue("dataset"), r.PathValue("collection"))
+	res, err := p.Resource(r.Context(), r.PathValue("dataset"), r.PathValue("collection"))
 	if err != nil {
 		coreErr(w, err)
 		return res, false
 	}
-	if !p.can(r.Context(), s.Role, res.Key(), op) {
+	if !p.Can(r.Context(), s.Role, res.Key(), op) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Your role may not "+op+" this resource.")
 		return res, false
 	}
@@ -215,7 +215,7 @@ func (p *Panel) queryAllPushed(ctx context.Context, s meta.Session, res schema.R
 	out := []Row{}
 	cursor := ""
 	for {
-		page, err := p.svc.QueryRecords(ctx, p.principal(ctx, s), res.Dataset, res.Collection, domain.Query{
+		page, err := p.svc.QueryRecords(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, domain.Query{
 			Filter: filter,
 			Limit:  domain.MaxPageSize,
 			Cursor: cursor,
@@ -390,7 +390,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 			}
 			coreFilter[res.TenantField] = activeTenantID(r.Context())
 		}
-		page, err := p.svc.QueryRecords(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, domain.Query{
+		page, err := p.svc.QueryRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, domain.Query{
 			Filter: coreFilter,
 			Limit:  lq.PerPage,
 			Cursor: lq.Cursor,
@@ -522,8 +522,8 @@ func (p *Panel) resolveRelationsDepth(ctx context.Context, s meta.Session, res s
 			return m
 		}
 		m := map[string]string{}
-		if tr, err := p.resource(ctx, res.Dataset, target); err == nil && p.can(ctx, s.Role, tr.Key(), "read") {
-			if recs, err := p.svc.ListRecords(ctx, p.principal(ctx, s), res.Dataset, target); err == nil {
+		if tr, err := p.Resource(ctx, res.Dataset, target); err == nil && p.Can(ctx, s.Role, tr.Key(), "read") {
+			if recs, err := p.svc.ListRecords(ctx, p.Principal(ctx, s), res.Dataset, target); err == nil {
 				targets := make([]Row, 0, len(recs))
 				for _, rec := range recs {
 					if !recordInTenant(ctx, tr, rec.Data) {
@@ -697,7 +697,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		}
 	}
 	stampTenant(r.Context(), res, data)
-	rec, err := p.svc.CreateRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, body.ID, data)
+	rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, body.ID, data)
 	if err != nil {
 		coreErr(w, err)
 		return
@@ -712,7 +712,7 @@ func (p *Panel) handleGet(w http.ResponseWriter, r *http.Request, s meta.Session
 		return
 	}
 	id := r.PathValue("id")
-	rec, err := p.svc.GetRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, id)
+	rec, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, id)
 	if err != nil {
 		coreErr(w, err)
 		return
@@ -729,14 +729,14 @@ func (p *Panel) handleGet(w http.ResponseWriter, r *http.Request, s meta.Session
 	related := []map[string]any{}
 	all, _ := p.resources(r.Context())
 	for _, other := range all {
-		if other.Dataset != res.Dataset || !p.can(r.Context(), s.Role, other.Key(), "read") {
+		if other.Dataset != res.Dataset || !p.Can(r.Context(), s.Role, other.Key(), "read") {
 			continue
 		}
 		for _, f := range other.Fields {
 			if f.Target != res.Collection || (f.Control != "belongsTo" && f.Control != "manyToMany") {
 				continue
 			}
-			recs, err := p.svc.ListRecords(r.Context(), p.principal(r.Context(), s), other.Dataset, other.Collection)
+			recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), other.Dataset, other.Collection)
 			if err != nil {
 				continue
 			}
@@ -789,7 +789,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 	}
 	if res.TenantField != "" {
 		delete(data, res.TenantField)
-		cur, err := p.svc.GetRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"))
+		cur, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"))
 		if err != nil {
 			coreErr(w, err)
 			return
@@ -799,7 +799,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 			return
 		}
 	}
-	rec, err := p.svc.PatchRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"), data, body.Version)
+	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"), data, body.Version)
 	if err != nil {
 		coreErr(w, err)
 		return
@@ -814,7 +814,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 func (p *Panel) softDelete(ctx context.Context, s meta.Session, res schema.Resource, id string) error {
 	p.trashMu.Lock()
 	defer p.trashMu.Unlock()
-	rec, err := p.svc.GetRecord(ctx, p.principal(ctx, s), res.Dataset, res.Collection, id)
+	rec, err := p.svc.GetRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id)
 	if err != nil {
 		return err
 	}
@@ -826,7 +826,7 @@ func (p *Panel) softDelete(ctx context.Context, s meta.Session, res schema.Resou
 	if err != nil {
 		return fmt.Errorf("save record to trash: %w", err)
 	}
-	if _, err := p.svc.DeleteRecord(ctx, p.principal(ctx, s), res.Dataset, res.Collection, id); err != nil {
+	if _, err := p.svc.DeleteRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id); err != nil {
 		// The request may have been canceled; compensation must still run.
 		cleanup := context.WithoutCancel(ctx)
 		// Keep the trash copy unless the core record is confirmed to still exist.
@@ -858,7 +858,7 @@ func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource
 	if err != nil {
 		return fmt.Errorf("%w: not in trash", domain.ErrNotFound)
 	}
-	if _, err := p.svc.CreateRecord(ctx, p.principal(ctx, s), res.Dataset, res.Collection, id, t.Data); err != nil {
+	if _, err := p.svc.CreateRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id, t.Data); err != nil {
 		return err
 	}
 	if err := p.meta.DropTrash(ctx, tid, res.Dataset, res.Collection, id); err != nil {
@@ -945,7 +945,7 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 				delete(patch, res.TenantField)
 			}
 			var cur domain.Record
-			cur, err = p.svc.GetRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, id)
+			cur, err = p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, id)
 			if err != nil {
 				failed[id] = err.Error()
 				continue
@@ -954,7 +954,7 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 				failed[id] = domain.ErrNotFound.Error()
 				continue
 			}
-			_, err = p.svc.PatchRecord(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection, id, patch, cur.Version)
+			_, err = p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, id, patch, cur.Version)
 			if err == nil {
 				p.activity(r.Context(), s, res, id, "updated")
 			}
@@ -1032,7 +1032,7 @@ func (p *Panel) handleOptions(w http.ResponseWriter, r *http.Request, s meta.Ses
 	if !ok {
 		return
 	}
-	recs, err := p.svc.ListRecords(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection)
+	recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection)
 	if err != nil {
 		coreErr(w, err)
 		return
@@ -1069,13 +1069,13 @@ func (p *Panel) handleSearch(w http.ResponseWriter, r *http.Request, s meta.Sess
 	}
 	groups := []map[string]any{}
 	for _, res := range rs {
-		if !p.can(r.Context(), s.Role, res.Key(), "read") {
+		if !p.Can(r.Context(), s.Role, res.Key(), "read") {
 			continue
 		}
 		hit := q != "" && strings.Contains(strings.ToLower(res.Label), q)
 		items := []map[string]string{}
 		if q != "" {
-			recs, err := p.svc.ListRecords(r.Context(), p.principal(r.Context(), s), res.Dataset, res.Collection)
+			recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection)
 			if err == nil {
 				rows := make([]Row, 0, len(recs))
 				for _, rec := range recs {
@@ -1122,7 +1122,7 @@ func (p *Panel) filterActivity(ctx context.Context, s meta.Session, items []meta
 		if !p.datasetAllowed(ctx, a.Dataset) {
 			continue
 		}
-		if !p.can(ctx, s.Role, a.Dataset+"/"+a.Collection, "read") {
+		if !p.Can(ctx, s.Role, a.Dataset+"/"+a.Collection, "read") {
 			continue
 		}
 		out = append(out, a)
@@ -1131,7 +1131,7 @@ func (p *Panel) filterActivity(ctx context.Context, s meta.Session, items []meta
 }
 
 func (p *Panel) stripPII(ctx context.Context, s meta.Session, res schema.Resource, data map[string]any) map[string]any {
-	if data == nil || p.can(ctx, s.Role, res.Key(), "pii") {
+	if data == nil || p.Can(ctx, s.Role, res.Key(), "pii") {
 		return data
 	}
 	hasPII := false
