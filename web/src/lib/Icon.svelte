@@ -1,8 +1,8 @@
 <script lang="ts" module>
-  // Iconoir icons resolved via @fastygo/core-icons mapping.json (MIT, see packages/icons/LICENSE-iconoir).
+  // Icons resolved via @fastygo/core-icons mapping.json: Iconoir (MIT, see packages/icons/LICENSE-iconoir) and original fastygo icons.
   import mappingJson from "@fastygo/core-icons/mapping.json";
 
-  type MapEntry = { iconoir: string; variant: string; path: string; aliases?: string[] };
+  type MapEntry = { iconoir?: string; source?: string; variant: string; path: string; aliases?: string[] };
   const mapping = mappingJson as Record<string, MapEntry>;
 
   const solidFiles = import.meta.glob("../../node_modules/@fastygo/core-icons/solid/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;

@@ -363,7 +363,7 @@
     "path": "solid/download.svg"
   },
   "drag-handle": {
-    "iconoir": "drag",
+    "source": "fastygo",
     "variant": "solid",
     "lucide": "GripVertical",
     "path": "solid/drag-handle.svg"

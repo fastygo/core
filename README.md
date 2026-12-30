@@ -36,7 +36,7 @@ npm workspace packages (not published yet):
 | Package | Path | Content |
 | --- | --- | --- |
 | `@fastygo/core-tokens` | `packages/tokens` | Design tokens and skins Sky, Minimal, Grafite, each light and dark |
-| `@fastygo/core-icons` | `packages/icons` | Iconoir solid icons, regular fallbacks, semantic mapping |
+| `@fastygo/core-icons` | `packages/icons` | Iconoir solid icons, regular fallbacks, original fastygo icons, semantic mapping |
 | `@fastygo/core-fonts` | `packages/fonts` | Bundled IBM Plex Sans |
 | `@fastygo/core-specs` | `packages/specs` | JSON Schemas, validator and its tests (`validator/`), shared design component specs in `design/components/`, fields, screens, layouts, icons, i18n |
 | `@fastygo/core-ui` | `packages/ui` | Generated UI8Kit primitives for Svelte 5 |
@@ -90,5 +90,5 @@ go test ./...
 ## Credits
 
 - Feature parity target: [Tungsten](https://github.com/tungstengo/tungsten).
-- Icons: [Iconoir](https://iconoir.com) by Luca Burgio, MIT license (`packages/icons/LICENSE-iconoir`).
+- Icons: [Iconoir](https://iconoir.com) by Luca Burgio, MIT license (`packages/icons/LICENSE-iconoir`). `drag-handle` is an original fastygo icon.
 - Font: IBM Plex Sans, SIL Open Font License 1.1 (`packages/fonts/LICENSE-OFL.txt`).
