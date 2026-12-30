@@ -728,6 +728,58 @@
         ]
       }
     },
+    "/admin/api/plugins/backups/{name}/restore": {
+      "post": {
+        "operationId": "post_api_plugins_backups_name_restore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Panel API route",
+        "tags": [
+          "panel"
+        ]
+      }
+    },
     "/admin/api/plugins/calendar": {
       "get": {
         "operationId": "get_api_plugins_calendar",

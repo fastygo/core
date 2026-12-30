@@ -302,6 +302,16 @@ func (p *Panel) registerPluginRoutes(base string) {
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 		_, _ = w.Write(data)
 	})
+	p.api("POST "+b+"backups/{name}/restore", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.pluginGuard(w, r, s, "backups") {
+			return
+		}
+		if err := p.RestoreBackup(r.Context(), r.PathValue("name")); err != nil {
+			coreErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
 	p.api("DELETE "+b+"backups/{name}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.pluginGuard(w, r, s, "backups") {
 			return
@@ -511,6 +521,15 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 		}
 	}
 	panelMeta["uploads"] = uploads
+	if views, err := p.meta.AllViews(ctx, tid); err == nil {
+		panelMeta["views"] = views
+	}
+	if notes, err := p.meta.AllNotifications(ctx, tid); err == nil {
+		panelMeta["notifications"] = notes
+	}
+	if profiles, err := p.meta.Profiles(ctx); err == nil {
+		panelMeta["profiles"] = profiles
+	}
 	out["panel"] = panelMeta
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
