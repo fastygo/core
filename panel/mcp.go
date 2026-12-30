@@ -1,0 +1,248 @@
+package panel
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+
+	"github.com/fastygo/server/pkg/domain"
+	"github.com/fastygo/server/pkg/mcp"
+
+	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/schema"
+)
+
+// MCP serves JSON-RPC 2.0 MCP at POST /mcp through fastygo/server's mcp.Handler.
+// This wrapper only applies the panel session, CSRF, role, tenant and PII rules;
+// protocol handling and tool dispatch stay in fastygo/server. Module tools, such as
+// CRM workflow actions, are registered by their modules through ports.Module.MCPTools.
+
+// MCPPath is the stable MCP endpoint.
+const MCPPath = "/mcp"
+
+type mcpSessionKey struct{}
+
+type capture struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (c *capture) Header() http.Header { return c.header }
+func (c *capture) Write(b []byte) (int, error) {
+	return c.body.Write(b)
+}
+func (c *capture) WriteHeader(status int) { c.status = status }
+
+func rpcErrorBody(id any, code int, msg string) []byte {
+	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": msg}})
+	return append(b, '\n')
+}
+
+// MCPHandler returns the MCP endpoint handler.
+func (p *Panel) MCPHandler() http.Handler {
+	server := mcp.NewHandler(p.svc, func(r *http.Request) domain.Principal {
+		s, ok := r.Context().Value(mcpSessionKey{}).(meta.Session)
+		if !ok {
+			return nil
+		}
+		return p.principal(r.Context(), s)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			server.ServeHTTP(w, r)
+			return
+		}
+		s, ok := p.session(r)
+		if !ok {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
+			return
+		}
+		if r.Header.Get("X-CSRF-Token") != s.CSRF {
+			writeErr(w, http.StatusForbidden, "csrf", "Missing or invalid CSRF token.")
+			return
+		}
+		if !p.can(r.Context(), s.Role, "plugin:mcp", "read") {
+			writeErr(w, http.StatusForbidden, "forbidden", "MCP plugin not allowed.")
+			return
+		}
+		ctx, status, code, msg := p.resolveTenant(r, s)
+		if status != 0 {
+			writeErr(w, status, code, msg)
+			return
+		}
+		ctx = context.WithValue(ctx, mcpSessionKey{}, s)
+		r = r.WithContext(ctx)
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Could not read the request.")
+			return
+		}
+		body, denied := p.scopeMCPRequest(r, s, body)
+		if denied != "" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(rpcErrorBody(nil, -32000, denied))
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		r.ContentLength = int64(len(body))
+		rec := &capture{header: http.Header{}}
+		server.ServeHTTP(rec, r)
+		out := p.scopeMCPResponse(r, s, rec.body.Bytes())
+		for k, v := range rec.header {
+			w.Header()[k] = v
+		}
+		if rec.status == 0 {
+			rec.status = http.StatusOK
+		}
+		w.WriteHeader(rec.status)
+		_, _ = w.Write(out)
+	})
+}
+
+type rpcCall struct {
+	ID     any    `json:"id"`
+	Method string `json:"method"`
+	Params struct {
+		Name      string         `json:"name"`
+		Arguments map[string]any `json:"arguments"`
+	} `json:"params"`
+}
+
+func (p *Panel) mcpResource(ctx context.Context, args map[string]any) (schema.Resource, bool) {
+	ds, _ := args["datasetId"].(string)
+	col, _ := args["collection"].(string)
+	if ds == "" || col == "" {
+		return schema.Resource{}, false
+	}
+	res, err := p.resource(ctx, ds, col)
+	if err != nil {
+		return schema.Resource{}, false
+	}
+	return res, true
+}
+
+// scopeMCPRequest enforces panel RBAC and tenant scoping on a tools/call request.
+func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([]byte, string) {
+	var call rpcCall
+	if err := json.Unmarshal(body, &call); err != nil || call.Method != "tools/call" {
+		return body, ""
+	}
+	ctx := r.Context()
+	name := call.Params.Name
+	args := call.Params.Arguments
+	if args == nil {
+		args = map[string]any{}
+	}
+	switch name {
+	case "records.list", "records.query", "records.create":
+		res, ok := p.mcpResource(ctx, args)
+		if !ok {
+			return body, "forbidden"
+		}
+		op := "read"
+		if name == "records.create" {
+			op = "create"
+		}
+		if !p.can(ctx, s.Role, res.Key(), op) {
+			return body, "forbidden"
+		}
+		if res.TenantField != "" {
+			if name == "records.query" {
+				filter, _ := args["filter"].(map[string]any)
+				if filter == nil {
+					filter = map[string]any{}
+				}
+				filter[res.TenantField] = activeTenantID(ctx)
+				args["filter"] = filter
+			}
+			if name == "records.create" {
+				data, _ := args["data"].(map[string]any)
+				if data == nil {
+					data = map[string]any{}
+				}
+				data[res.TenantField] = activeTenantID(ctx)
+				args["data"] = data
+			}
+		}
+	default:
+		// Module tools act on a dataset; the dataset must belong to the active tenant.
+		if ds, _ := args["datasetId"].(string); ds != "" {
+			if allowed := p.allowedDatasets(ctx); allowed != nil && !contains(allowed, ds) {
+				return body, "forbidden"
+			}
+		}
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return body, ""
+	}
+	params, _ := raw["params"].(map[string]any)
+	if params == nil {
+		return body, ""
+	}
+	params["arguments"] = args
+	out, err := json.Marshal(raw)
+	if err != nil {
+		return body, ""
+	}
+	return out, ""
+}
+
+// scopeMCPResponse removes records outside the active tenant and resources the role cannot read.
+func (p *Panel) scopeMCPResponse(r *http.Request, s meta.Session, body []byte) []byte {
+	var resp map[string]any
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return body
+	}
+	result, ok := resp["result"].(map[string]any)
+	if !ok {
+		return body
+	}
+	ctx := r.Context()
+	changed := false
+	if list, ok := result["datasets"].([]any); ok {
+		allowed := p.allowedDatasets(ctx)
+		kept := []any{}
+		for _, d := range list {
+			dm, _ := d.(map[string]any)
+			id, _ := dm["id"].(string)
+			if allowed == nil || contains(allowed, id) {
+				kept = append(kept, d)
+			}
+		}
+		result["datasets"] = kept
+		changed = true
+	}
+	if list, ok := result["records"].([]any); ok {
+		kept := []any{}
+		for _, item := range list {
+			rm, _ := item.(map[string]any)
+			ds, _ := rm["datasetId"].(string)
+			col, _ := rm["collection"].(string)
+			res, err := p.resource(ctx, ds, col)
+			if err != nil || !p.can(ctx, s.Role, res.Key(), "read") {
+				continue
+			}
+			data, _ := rm["data"].(map[string]any)
+			if !recordInTenant(ctx, res, data) {
+				continue
+			}
+			kept = append(kept, item)
+		}
+		result["records"] = kept
+		changed = true
+	}
+	if !changed {
+		return body
+	}
+	out, err := json.Marshal(resp)
+	if err != nil {
+		return body
+	}
+	return append(out, '\n')
+}

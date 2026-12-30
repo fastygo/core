@@ -90,6 +90,8 @@ type Panel struct {
 	mediaReady bool
 
 	policies []FieldPolicy
+
+	apiRoutes []apiRoute
 }
 
 const sessionCookie = "adminity_session"
@@ -128,6 +130,9 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 func (p *Panel) Path() string { return p.cfg.Path }
 
 func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Request, s meta.Session)) {
+	if !p.routeRecorded(pattern) {
+		p.recordRoute(pattern, true, "")
+	}
 	p.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		s, ok := p.session(r)
 		if !ok {
@@ -167,11 +172,15 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 func (p *Panel) routes() {
 	base := p.cfg.Path
 	m := p.mux
+	for _, rt := range []string{"POST " + base + "/api/auth/login", "POST " + base + "/api/auth/logout", "GET " + base + "/api/auth/me", "GET " + base + "/api/auth/options"} {
+		p.recordRoute(rt, false, "")
+	}
 	m.HandleFunc("POST "+base+"/api/auth/login", p.handleLogin)
 	m.HandleFunc("POST "+base+"/api/auth/logout", p.handleLogout)
 	m.HandleFunc("GET "+base+"/api/auth/me", p.handleMe)
 	m.HandleFunc("GET "+base+"/api/auth/options", p.handleAuthOptions)
 
+	p.api("GET "+base+"/api/openapi.json", p.handleOpenAPI)
 	p.api("GET "+base+"/api/meta", p.handleMeta)
 	p.api("POST "+base+"/api/tenant", p.handleSwitchTenant)
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records", p.handleList)
@@ -428,7 +437,7 @@ func (p *Panel) handleLogin(w http.ResponseWriter, r *http.Request) {
 		coreErr(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: p.cfg.Path, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, Expires: s.ExpiresAt})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, Expires: s.ExpiresAt})
 	writeJSON(w, http.StatusOK, p.me(r.Context(), s))
 }
 
@@ -436,7 +445,7 @@ func (p *Panel) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		_ = p.meta.DeleteSession(r.Context(), hashToken(c.Value))
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: p.cfg.Path, HttpOnly: true, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

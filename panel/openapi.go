@@ -1,0 +1,161 @@
+package panel
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/fastygo/core/meta"
+)
+
+// OpenAPI 3.1 document for the panel API, generated from the routes registered by the panel
+// and by modules through HandleAPI. It is served at <panel path>/api/openapi.json.
+
+type apiRoute struct {
+	method string
+	path   string // pattern path without the method, including the panel base path
+	auth   bool
+	module string
+}
+
+func (p *Panel) recordRoute(pattern string, auth bool, module string) {
+	method, path, ok := strings.Cut(pattern, " ")
+	if !ok {
+		method, path = http.MethodGet, pattern
+	}
+	p.apiRoutes = append(p.apiRoutes, apiRoute{method: method, path: path, auth: auth, module: module})
+}
+
+// HandleAPI registers a module route under the panel path with the same session, CSRF, role and
+// tenant checks as the built-in API. pattern is like "POST /api/modules/example/{id}".
+// module names the module in the generated OpenAPI document.
+func (p *Panel) HandleAPI(module, pattern string, h func(w http.ResponseWriter, r *http.Request, s Session)) {
+	method, path, ok := strings.Cut(pattern, " ")
+	if !ok {
+		method, path = http.MethodGet, pattern
+	}
+	full := method + " " + p.cfg.Path + path
+	p.recordRoute(full, true, module)
+	p.api(full, h)
+}
+
+// Session is the signed-in panel session, passed to module route handlers.
+type Session = meta.Session
+
+// OpenAPI returns the generated OpenAPI 3.1 document.
+func (p *Panel) OpenAPI() []byte {
+	routes := append([]apiRoute(nil), p.apiRoutes...)
+	sort.Slice(routes, func(i, j int) bool {
+		if routes[i].path != routes[j].path {
+			return routes[i].path < routes[j].path
+		}
+		return routes[i].method < routes[j].method
+	})
+	paths := map[string]map[string]any{}
+	for _, rt := range routes {
+		if !strings.Contains(rt.path, "/api/") || strings.HasSuffix(rt.path, "/api/openapi.json") {
+			continue
+		}
+		item := paths[rt.path]
+		if item == nil {
+			item = map[string]any{}
+			paths[rt.path] = item
+		}
+		op := map[string]any{
+			"operationId": operationID(rt.method, rt.path, p.cfg.Path),
+			"summary":     routeSummary(rt),
+			"responses": map[string]any{
+				"200":     map[string]any{"description": "Success", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{}}}},
+				"default": map[string]any{"description": "Error", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/Error"}}}},
+			},
+		}
+		var params []map[string]any
+		for _, seg := range strings.Split(rt.path, "/") {
+			if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
+				name := strings.TrimSuffix(strings.TrimPrefix(seg, "{"), "}")
+				if name == "path" {
+					continue
+				}
+				params = append(params, map[string]any{"name": name, "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
+			}
+		}
+		if len(params) > 0 {
+			op["parameters"] = params
+		}
+		if rt.auth {
+			op["security"] = []map[string]any{{"sessionCookie": []string{}}}
+			if rt.method != http.MethodGet && rt.method != http.MethodHead {
+				op["parameters"] = append(params, map[string]any{"name": "X-CSRF-Token", "in": "header", "required": true, "schema": map[string]any{"type": "string"}})
+			}
+		} else {
+			op["security"] = []map[string]any{}
+		}
+		if rt.module != "" {
+			op["tags"] = []string{"module:" + rt.module}
+			op["x-module"] = rt.module
+		} else {
+			op["tags"] = []string{"panel"}
+		}
+		item[strings.ToLower(rt.method)] = op
+	}
+	doc := map[string]any{
+		"openapi": "3.1.0",
+		"info": map[string]any{
+			"title":       "Admin panel API",
+			"version":     p.cfg.Version,
+			"description": "Generated from the registered panel and module routes. Do not edit by hand.",
+		},
+		"servers": []map[string]any{{"url": "/"}},
+		"paths":   paths,
+		"components": map[string]any{
+			"securitySchemes": map[string]any{
+				"sessionCookie": map[string]any{"type": "apiKey", "in": "cookie", "name": sessionCookie},
+			},
+			"schemas": map[string]any{
+				"Error": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"error": map[string]any{"type": "object", "properties": map[string]any{
+							"code": map[string]any{"type": "string"}, "message": map[string]any{"type": "string"},
+						}},
+					},
+				},
+			},
+		},
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(doc)
+	return buf.Bytes()
+}
+
+func operationID(method, path, base string) string {
+	s := strings.TrimPrefix(path, base)
+	s = strings.NewReplacer("/", "_", "{", "", "}", "", ".", "_", "-", "_").Replace(s)
+	return strings.ToLower(method) + s
+}
+
+func routeSummary(rt apiRoute) string {
+	if rt.module != "" {
+		return rt.module + " module route"
+	}
+	return "Panel API route"
+}
+
+func (p *Panel) handleOpenAPI(w http.ResponseWriter, r *http.Request, s Session) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(p.OpenAPI())
+}
+
+func (p *Panel) routeRecorded(pattern string) bool {
+	for _, rt := range p.apiRoutes {
+		if rt.method+" "+rt.path == pattern {
+			return true
+		}
+	}
+	return false
+}
