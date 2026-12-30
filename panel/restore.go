@@ -64,6 +64,18 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	tombstones, err := p.meta.ErasureTombstones(ctx, tid)
+	if err != nil {
+		return err
+	}
+	isErased := func(ds, col, id string) bool {
+		for _, tb := range tombstones {
+			if tb.Dataset == ds && tb.RecordID == id && (tb.Collection == "" || tb.Collection == col) {
+				return true
+			}
+		}
+		return false
+	}
 	for dsID, raw := range bk.Datasets {
 		if !p.datasetAllowed(ctx, dsID) {
 			continue
@@ -77,7 +89,7 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 				if res.Dataset != dsID {
 					continue
 				}
-				if err := p.restoreRows(ctx, res, cols[res.Collection], true); err != nil {
+				if err := p.restoreRows(ctx, res, cols[res.Collection], true, isErased); err != nil {
 					return err
 				}
 			}
@@ -98,7 +110,7 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 			for _, rec := range snap.Collections[res.Collection] {
 				rows = append(rows, rowOf(rec))
 			}
-			if err := p.restoreRows(ctx, res, rows, false); err != nil {
+			if err := p.restoreRows(ctx, res, rows, false, isErased); err != nil {
 				return err
 			}
 		}
@@ -143,12 +155,20 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 			return err
 		}
 	}
+	for _, tb := range tombstones {
+		if err := p.meta.DeleteHistoryForRecord(ctx, tid, tb.Dataset, tb.Collection, tb.RecordID); err != nil {
+			return err
+		}
+	}
+	if err := p.scrubHistoryPIINow(ctx); err != nil {
+		return err
+	}
 	return nil
 }
 
 // restoreRows writes the backed-up rows back and deletes records that are not in the backup.
 // With tenantOnly, records of other tenants in a column-split dataset are left alone.
-func (p *Panel) restoreRows(ctx context.Context, res schema.Resource, rows []Row, tenantOnly bool) error {
+func (p *Panel) restoreRows(ctx context.Context, res schema.Resource, rows []Row, tenantOnly bool, isErased func(ds, col, id string) bool) error {
 	admin := domain.OfflinePrincipal{}
 	keep := map[string]bool{}
 	current, err := p.svc.ListRecords(ctx, admin, res.Dataset, res.Collection)
@@ -160,6 +180,9 @@ func (p *Panel) restoreRows(ctx context.Context, res schema.Resource, rows []Row
 		exists[rec.ID] = rec
 	}
 	for _, row := range rows {
+		if isErased != nil && isErased(res.Dataset, res.Collection, row.ID) {
+			continue
+		}
 		if tenantOnly && !recordInTenant(ctx, res, row.Data) {
 			continue
 		}

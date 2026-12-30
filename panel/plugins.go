@@ -544,12 +544,32 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 	if err := p.meta.PutBackup(ctx, bk); err != nil {
 		return bk, err
 	}
-	list, _ := p.meta.Backups(ctx, tid)
-	for i := 7; i < len(list); i++ {
-		_ = p.meta.DeleteBackup(ctx, tid, list[i].Name)
-		_ = p.cfg.Backups.Delete(ctx, "backups/"+list[i].Name)
-	}
+	_ = p.PruneBackups(ctx)
 	return bk, nil
+}
+
+// PruneBackups deletes backups older than BackupRetentionDays (when positive) and keeps at most the newest seven per tenant.
+func (p *Panel) PruneBackups(ctx context.Context) error {
+	tid := activeTenantID(ctx)
+	list, err := p.meta.Backups(ctx, tid)
+	if err != nil {
+		return err
+	}
+	cutoff := time.Time{}
+	if p.cfg.BackupRetentionDays > 0 {
+		cutoff = time.Now().UTC().AddDate(0, 0, -p.cfg.BackupRetentionDays)
+	}
+	kept := 0
+	for _, item := range list {
+		expired := !cutoff.IsZero() && item.CreatedAt.Before(cutoff)
+		if expired || kept >= 7 {
+			_ = p.meta.DeleteBackup(ctx, tid, item.Name)
+			_ = p.cfg.Backups.Delete(ctx, "backups/"+item.Name)
+			continue
+		}
+		kept++
+	}
+	return nil
 }
 
 func (p *Panel) backupData(name string) ([]byte, error) {

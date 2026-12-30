@@ -50,6 +50,8 @@ type Config struct {
 	DataDir string
 	// Backups stores backup files. When nil, files go to DataDir/backups, or to memory if DataDir is empty.
 	Backups storage.Blobs
+	// BackupRetentionDays deletes backups older than this many days when positive. 0 disables age-based deletion.
+	BackupRetentionDays int
 	// Media stores upload bytes in fastygo/server's content-addressed blob store (ADR-0002).
 	Media ports.MediaStore
 	// MediaDataset is the dataset holding media metadata records. Default "panel-media".

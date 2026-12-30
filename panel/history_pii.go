@@ -85,6 +85,13 @@ func (p *Panel) ScrubHistoryPII(ctx context.Context) error {
 	if err != nil || done {
 		return err
 	}
+	if err := p.scrubHistoryPIINow(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (p *Panel) scrubHistoryPIINow(ctx context.Context) error {
 	rs, err := p.resources(ctx)
 	if err != nil {
 		return err

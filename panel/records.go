@@ -918,7 +918,23 @@ func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource
 func (p *Panel) forceDelete(ctx context.Context, res schema.Resource, id string) error {
 	p.trashMu.Lock()
 	defer p.trashMu.Unlock()
-	return p.meta.DropTrash(ctx, activeTenantID(ctx), res.Dataset, res.Collection, id)
+	tid := activeTenantID(ctx)
+	if err := p.meta.DropTrash(ctx, tid, res.Dataset, res.Collection, id); err != nil {
+		return err
+	}
+	if err := p.meta.PutErasureTombstone(ctx, tid, res.Dataset, res.Collection, id); err != nil {
+		return err
+	}
+	return p.meta.DeleteHistoryForRecord(ctx, tid, res.Dataset, res.Collection, id)
+}
+
+// RecordErasure writes an erasure tombstone and removes history for a permanently erased or anonymized record.
+func (p *Panel) RecordErasure(ctx context.Context, dataset, collection, id string) error {
+	tid := activeTenantID(ctx)
+	if err := p.meta.PutErasureTombstone(ctx, tid, dataset, collection, id); err != nil {
+		return err
+	}
+	return p.meta.DeleteHistoryForRecord(ctx, tid, dataset, collection, id)
 }
 
 func (p *Panel) handleDelete(w http.ResponseWriter, r *http.Request, s meta.Session) {
