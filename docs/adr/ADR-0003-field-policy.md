@@ -16,7 +16,9 @@ Date: 2026-12-30
   policies with `Panel.AddFieldPolicy`.
 - fastygo/crm registers its rule from its `WorkflowProfile`: the workflow-owned fields of its deals collection
   and its audit log collection. Until it does, Adminity registers the same policy during the switch-over.
-- CI runs `scripts/check-domain-neutral.sh`, which fails when `deal(s)`, `pipeline`, `stage`, `crm`,
-  `markManaged` or `fastygo/crm` appear in core production code. Tests and fixtures are excluded.
+- CI runs `scripts/check-domain-neutral.sh`. It uses `go list -deps ./...` to fail on dependencies on
+  fastygo/crm, fastygo/cms or adminity. It also fails on the identifiers `deals.`, `crm.`, `pipeline_id`
+  and `markManaged`, and on `deal` or `deals` in Go string literals. Generic words such as `stage` are allowed
+  because core also uses them for upload staging, builds and migrations. Tests and fixtures are excluded.
 
 The list filter heuristic and tab and badge inference no longer special-case CRM field names.
