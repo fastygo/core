@@ -3,7 +3,7 @@
   import { t, loadMeta } from "../lib/state.svelte";
   import { navigate } from "../lib/router.svelte";
   import Icon from "../lib/Icon.svelte";
-  import { Button, Input, Label, Form } from "../../../packages/ui/ui/index.svelte";
+  import { Button, Input, Label, Form } from "@fastygo/core-ui";
 
   let username = $state("");
   let password = $state("");

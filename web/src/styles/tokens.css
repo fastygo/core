@@ -1,5 +1,5 @@
-@import "../../../packages/fonts/ibm-plex-sans.css";
-@import "../../../packages/tokens/tokens.css";
-@import "../../../packages/tokens/skins/sky.css";
-@import "../../../packages/tokens/skins/minimal.css";
-@import "../../../packages/tokens/skins/grafite.css";
+@import "@fastygo/core-fonts/ibm-plex-sans.css";
+@import "@fastygo/core-tokens/tokens.css";
+@import "@fastygo/core-tokens/skins/sky.css";
+@import "@fastygo/core-tokens/skins/minimal.css";
+@import "@fastygo/core-tokens/skins/grafite.css";

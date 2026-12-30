@@ -51,7 +51,7 @@ func TestBundledFont(t *testing.T) {
 	if !strings.Contains(read(t, "packages", "fonts", "LICENSE-OFL.txt"), "SIL Open Font License") {
 		t.Error("OFL license file is missing")
 	}
-	if !strings.Contains(read(t, "web", "src", "styles", "tokens.css"), "packages/fonts/ibm-plex-sans.css") {
+	if !strings.Contains(read(t, "web", "src", "styles", "tokens.css"), "@fastygo/core-fonts/ibm-plex-sans.css") {
 		t.Error("tokens.css should import the bundled font")
 	}
 	files, _ := filepath.Glob(filepath.Join("..", "packages", "fonts", "files", "*.woff2"))

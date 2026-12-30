@@ -1,12 +1,12 @@
 <script lang="ts" module>
-  // Iconoir icons resolved via packages/icons/mapping.json (MIT, see packages/icons/LICENSE-iconoir).
-  import mappingJson from "../../../packages/icons/mapping.json";
+  // Iconoir icons resolved via @fastygo/core-icons mapping.json (MIT, see packages/icons/LICENSE-iconoir).
+  import mappingJson from "@fastygo/core-icons/mapping.json";
 
   type MapEntry = { iconoir: string; variant: string; path: string; aliases?: string[] };
   const mapping = mappingJson as Record<string, MapEntry>;
 
-  const solidFiles = import.meta.glob("../../../packages/icons/solid/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-  const regularFiles = import.meta.glob("../../../packages/icons/regular/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const solidFiles = import.meta.glob("../../node_modules/@fastygo/core-icons/solid/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const regularFiles = import.meta.glob("../../node_modules/@fastygo/core-icons/regular/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
   const byRelPath: Record<string, string> = {};
   function index(prefix: string, files: Record<string, string>) {

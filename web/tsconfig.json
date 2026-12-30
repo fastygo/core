@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "../packages/ui/**/*.ts", "../packages/ui/**/*.svelte"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "../node_modules/@fastygo/core-ui/ui/**/*.ts", "../node_modules/@fastygo/core-ui/ui/**/*.svelte"]
 }

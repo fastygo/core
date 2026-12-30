@@ -40,6 +40,10 @@
     "web": {
       "name": "@fastygo/core-panel",
       "dependencies": {
+        "@fastygo/core-fonts": "workspace:*",
+        "@fastygo/core-icons": "workspace:*",
+        "@fastygo/core-tokens": "workspace:*",
+        "@fastygo/core-ui": "workspace:*",
         "clsx": "^2.1.1",
         "svelte": "^5.19.0",
         "tailwind-merge": "^3.7.3",

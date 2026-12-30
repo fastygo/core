@@ -941,6 +941,29 @@ func (s *Store) ListUploads(ctx context.Context, tenantID string) ([]UploadMeta,
 	return out, rows.Err()
 }
 
+// AllUploads returns every legacy upload row of every tenant, without the list limit.
+// Starters use it to migrate file-based uploads into the media store.
+func (s *Store) AllUploads(ctx context.Context) ([]UploadMeta, error) {
+	rows, err := s.query(ctx, `SELECT tenant_id, digest, name, mime, image, size, uploaded_by, created_at FROM uploads ORDER BY tenant_id, created_at, digest`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []UploadMeta
+	for rows.Next() {
+		var u UploadMeta
+		var img int
+		var at int64
+		if err := rows.Scan(&u.TenantID, &u.Digest, &u.Name, &u.MIME, &img, &u.Size, &u.UploadedBy, &at); err != nil {
+			return nil, err
+		}
+		u.Image = img == 1
+		u.CreatedAt = time.Unix(at, 0).UTC()
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
 // HasUpload reports whether a tenant owns an upload with this digest.
 func (s *Store) HasUpload(ctx context.Context, tenantID, digest string) (bool, error) {
 	var n int
