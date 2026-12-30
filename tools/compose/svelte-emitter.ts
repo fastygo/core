@@ -222,7 +222,7 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
         cls.push("card", "card-body");
       } else if (!node.props?.columns && tag === "section") {
         cls.push("spec-screen");
-      } else if (!node.props?.columns) {
+      } else if (!node.props?.columns && !["table", "thead", "tbody", "tfoot", "tr", "td", "th"].includes(tag)) {
         cls.push("row");
       }
       if (typeof node.props?.gap === "number") styles.push(`gap: ${node.props.gap}px`);
@@ -400,26 +400,38 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
     case "Table": {
       const headNodes = node.slots?.header ?? [];
       const bodyNodes = node.slots?.body ?? [];
-      const headCells = (Array.isArray(headNodes) ? headNodes : [headNodes])
-        .map((c: any) => `${indent}        <th${c.align === "end" ? ' class="num"' : ""}>${compileNode(c, locals, "").trim()}</th>`)
-        .join("\n");
-      const rowSrc = node.bind?.rows;
-      let bodyHtml: string;
-      if (rowSrc && !Array.isArray(bodyNodes) && bodyNodes && "each" in bodyNodes) {
-        bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
-      } else if (Array.isArray(bodyNodes) && bodyNodes.some((n: any) => n && "each" in n)) {
-        bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
-      } else if (rowSrc) {
-        const nextLocals = new Set(locals);
-        nextLocals.add("row");
-        const cells = (Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes])
-          .map((c: any) => `${indent}          <td${c.align === "end" ? ' class="num"' : ""}>${compileNode(c, nextLocals, "").trim()}</td>`)
-          .join("\n");
-        bodyHtml = `${indent}      {#each asList(getPath(ctx(), ${jsStr(rowSrc.source + "." + (rowSrc.field ?? "records"))})) as row, i (row.id ?? i)}\n${indent}        <tr>\n${cells}\n${indent}        </tr>\n${indent}      {/each}`;
+      let headHtml: string;
+      if (!Array.isArray(headNodes) && headNodes && headNodes.as === "thead") {
+        headHtml = compileNode(headNodes, locals, indent + "    ");
       } else {
-        bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+        const headCells = (Array.isArray(headNodes) ? headNodes : [headNodes])
+          .map((c: any) => `${indent}        <th${c.align === "end" ? ' class="num"' : ""}>${compileNode(c, locals, "").trim()}</th>`)
+          .join("\n");
+        headHtml = `${indent}    <thead><tr>\n${headCells}\n${indent}    </tr></thead>`;
       }
-      return `${indent}<div class="table-wrap"${aria}>\n${indent}  <table class="data">\n${indent}    <thead><tr>\n${headCells}\n${indent}    </tr></thead>\n${indent}    <tbody>\n${bodyHtml}\n${indent}    </tbody>\n${indent}  </table>\n${indent}</div>`;
+      let bodySection: string;
+      if (!Array.isArray(bodyNodes) && bodyNodes && bodyNodes.as === "tbody") {
+        bodySection = compileNode(bodyNodes, locals, indent + "    ");
+      } else {
+        const rowSrc = node.bind?.rows;
+        let bodyHtml: string;
+        if (rowSrc && !Array.isArray(bodyNodes) && bodyNodes && "each" in bodyNodes) {
+          bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+        } else if (Array.isArray(bodyNodes) && bodyNodes.some((n: any) => n && "each" in n)) {
+          bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+        } else if (rowSrc) {
+          const nextLocals = new Set(locals);
+          nextLocals.add("row");
+          const cells = (Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes])
+            .map((c: any) => `${indent}          <td${c.align === "end" ? ' class="num"' : ""}>${compileNode(c, nextLocals, "").trim()}</td>`)
+            .join("\n");
+          bodyHtml = `${indent}      {#each asList(getPath(ctx(), ${jsStr(rowSrc.source + "." + (rowSrc.field ?? "records"))})) as row, i (row.id ?? i)}\n${indent}        <tr>\n${cells}\n${indent}        </tr>\n${indent}      {/each}`;
+        } else {
+          bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+        }
+        bodySection = `${indent}    <tbody>\n${bodyHtml}\n${indent}    </tbody>`;
+      }
+      return `${indent}<div class="table-wrap"${aria}>\n${indent}  <table class="data">\n${headHtml}\n${bodySection}\n${indent}  </table>\n${indent}</div>`;
     }
 
     case "Pagination": {
