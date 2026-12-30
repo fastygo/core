@@ -104,9 +104,10 @@ type Panel struct {
 
 	erasureHooks []ErasureHook
 
-	tenantFieldsMu   sync.Mutex
-	tenantFieldsDone map[string]bool
-	restoreHooks     []func(context.Context) error
+	tenantFieldsMu    sync.Mutex
+	tenantFieldsDone  map[string]bool
+	tenantDefaultDone bool
+	restoreHooks      []func(context.Context) error
 
 	policies      []FieldPolicy
 	presentations []FieldPresentation

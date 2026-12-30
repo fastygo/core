@@ -28,9 +28,6 @@ func TestSnapshotCapsDeniedToTenantPrincipals(t *testing.T) {
 		if !pr.Has(domain.CapRecordsRead) {
 			t.Errorf("column %q: tenant admin lost records.read", col)
 		}
-		if col != "" && domain.PrincipalTenant(pr) != "alpha" {
-			t.Errorf("column tenancy: principal tenant = %q, want alpha", domain.PrincipalTenant(pr))
-		}
 		// Without an active tenant the principal is not a tenant principal.
 		if plain := p.Principal(context.Background(), admin); !plain.Has(domain.CapSnapshotRead) {
 			t.Errorf("column %q: principal outside a tenant lost snapshot.read", col)

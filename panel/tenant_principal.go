@@ -28,14 +28,17 @@ func (p tenantPrincipal) HasOn(datasetID string, cap domain.Capability) bool {
 
 func (p tenantPrincipal) TenantID() string { return domain.PrincipalTenant(p.Principal) }
 
-// bindTenant wraps pr for the tenant of ctx. With column tenancy the principal is also bound to
-// the active tenant ID, so the store filters records by the tenant field.
+// bindTenant wraps pr for the tenant of ctx and denies snapshot capabilities.
+//
+// The principal is deliberately NOT bound with domain.WithTenant. Store-level tenancy applies
+// the tenant field to every collection, while panel column tenancy splits only collections that
+// have Tenancy.Column and treats the others (contacts, audit_log, ...) as shared. Binding the
+// principal hid shared records and made module writes to collections without the column fail
+// (unknown field tenant_id in audit_log). Store binding needs a per-collection opt-out in
+// fastygo/server first.
 func (p *Panel) bindTenant(ctx context.Context, pr domain.Principal) domain.Principal {
 	if p.cfg.Tenancy == nil || tenantOf(ctx) == nil || pr == nil {
 		return pr
-	}
-	if col := p.cfg.Tenancy.Column; col != "" {
-		pr = domain.WithTenant(pr, activeTenantID(ctx))
 	}
 	return tenantPrincipal{Principal: pr}
 }
@@ -54,6 +57,13 @@ func (p *Panel) registerTenantField(_ context.Context, res schema.Resource) {
 	defer p.tenantFieldsMu.Unlock()
 	if p.tenantFieldsDone[key] {
 		return
+	}
+	if !p.tenantDefaultDone {
+		if err := p.svc.SetTenantField(p.cfg.Tenancy.Column); err != nil {
+			p.log.Warn("tenant field not registered", "err", err)
+			return
+		}
+		p.tenantDefaultDone = true
 	}
 	if err := p.svc.SetCollectionTenantField(res.Dataset, res.Collection, p.cfg.Tenancy.Column); err != nil {
 		p.log.Warn("tenant field not registered", "resource", key, "err", err)
