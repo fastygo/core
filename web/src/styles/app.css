@@ -389,20 +389,35 @@ dialog#nav-sheet { background: var(--sidebar); color: var(--sidebar-foreground);
   .tenant-fallback select, .tenant-fallback button { height: 48px; min-height: 48px; }
 }
 
-:root[data-density="compact"] .nav a,
-:root[data-density="compact"] .nav button.navlink {
-  min-height: 32px; height: 32px; padding: 0 8px; line-height: 20px;
-}
-
-/* Touch devices: keep the compact visual size, with separate 48px hit areas. */
-@media (pointer: coarse) {
-  :root[data-density="compact"] .nav { gap: 16px; }
+@media (pointer: fine) {
   :root[data-density="compact"] .nav a,
   :root[data-density="compact"] .nav button.navlink {
-    position: relative; flex: none;
+    min-height: 32px; height: 32px; padding: 0 8px; line-height: 20px;
   }
-  :root[data-density="compact"] .nav a::after,
-  :root[data-density="compact"] .nav button.navlink::after {
-    content: ""; position: absolute; inset: -8px 0;
+}
+
+/* Touch devices use full-size navigation and switcher controls in either density. */
+@media (pointer: coarse) {
+  .nav a, .nav button.navlink,
+  :root[data-density="compact"] .nav a,
+  :root[data-density="compact"] .nav button.navlink {
+    height: 48px; min-height: 48px; padding: 4px 8px; flex: none;
+  }
+  .tenant-switch button.tenant-trigger, .tenant-switch .tenant-single,
+  :root[data-density="compact"] .tenant-switch button.tenant-trigger,
+  :root[data-density="compact"] .tenant-switch .tenant-single,
+  .tenant-switch input.tenant-search,
+  :root[data-density="compact"] .tenant-switch input.tenant-search,
+  .tenant-switch .menu-list button.tenant-item,
+  .tenant-fallback select, .tenant-fallback button,
+  :root[data-density="compact"] .tenant-fallback select,
+  :root[data-density="compact"] .tenant-fallback button {
+    height: 48px; min-height: 48px; flex: none;
+  }
+  #nav-sheet > .row > button.icon,
+  .topbar button[aria-controls="nav-sheet"],
+  :root[data-density="compact"] #nav-sheet > .row > button.icon,
+  :root[data-density="compact"] .topbar button[aria-controls="nav-sheet"] {
+    width: 48px; height: 48px; min-height: 48px; flex: none;
   }
 }
