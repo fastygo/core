@@ -923,6 +923,9 @@ func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource
 func (p *Panel) forceDelete(ctx context.Context, res schema.Resource, id string) error {
 	p.trashMu.Lock()
 	defer p.trashMu.Unlock()
+	if err := p.runErasureHooks(ctx, res, id); err != nil {
+		return err
+	}
 	tid := activeTenantID(ctx)
 	if err := p.meta.DropTrash(ctx, tid, res.Dataset, res.Collection, id); err != nil {
 		return err

@@ -96,6 +96,9 @@ type Panel struct {
 	mediaMu    sync.Mutex
 	mediaReady bool
 
+	erasureHooks []ErasureHook
+	restoreHooks []func(context.Context) error
+
 	policies      []FieldPolicy
 	presentations []FieldPresentation
 

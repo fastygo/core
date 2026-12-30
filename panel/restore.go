@@ -163,7 +163,7 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 	if err := p.scrubHistoryPIINow(ctx); err != nil {
 		return err
 	}
-	return nil
+	return p.runRestoreHooks(ctx)
 }
 
 // restoreRows writes the backed-up rows back and deletes records that are not in the backup.
