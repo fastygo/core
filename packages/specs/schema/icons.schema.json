@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity spec: icons",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "icons"
+    },
+    "description": {
+      "type": "string"
+    },
+    "fallback": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "x-icon": true
+    },
+    "icons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^(solid|regular)/[a-z0-9]+(?:-[a-z0-9]+)*\\.svg$",
+            "description": "Path relative to packages/icons."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "kind",
+    "fallback",
+    "icons"
+  ]
+}

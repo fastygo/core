@@ -1,0 +1,13 @@
+{
+  "name": "@fastygo/core-icons",
+  "version": "0.0.0",
+  "description": "Admin core icons: Iconoir solid set, regular fallbacks and the semantic name mapping.",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/fastygo/core.git", "directory": "packages/icons" },
+  "files": ["solid", "regular", "mapping.json", "README.md", "LICENSE-iconoir"],
+  "exports": {
+    "./mapping.json": "./mapping.json",
+    "./solid/*": "./solid/*",
+    "./regular/*": "./regular/*"
+  }
+}

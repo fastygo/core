@@ -1,0 +1,149 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Pagination",
+  "description": "Cursor pagination with First, Previous and Next, a range summary and an optional page-size select.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "wrap": true,
+        "padding": 16
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "button": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "gap": 8,
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "padding": {
+          "$token": "density.controlPadding"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "loading": {
+          "opacity": "muted"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "summary": {
+      "base": {
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "typography": {
+          "$token": "typography.small"
+        },
+        "grow": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "limit": {
+      "base": {
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "noJs": {
+        "element": "select",
+        "serverParam": "limit",
+        "fallback": {
+          "behavior": "submit"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "serverParam": [
+      "cursor",
+      "limit"
+    ],
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

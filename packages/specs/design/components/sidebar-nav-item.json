@@ -1,0 +1,170 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "SidebarNavItem",
+  "description": "Sidebar navigation item; selected is the current page.",
+  "primitive": "Link",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "width": "full",
+        "justify": "start",
+        "minHeight": {
+          "$token": "density.controlHeight"
+        },
+        "padding": {
+          "block": 8,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 0,
+        "background": {
+          "$token": "color.sidebar"
+        },
+        "foreground": {
+          "$token": "color.sidebar-foreground"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": {
+            "block": 4,
+            "inline": 8
+          }
+        }
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.sidebar-accent"
+          },
+          "foreground": {
+            "$token": "color.sidebar-accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 0
+        },
+        "active": {
+          "background": {
+            "$token": "color.sidebar-accent"
+          },
+          "foreground": {
+            "$token": "color.sidebar-accent-foreground"
+          }
+        },
+        "selected": {
+          "background": {
+            "$token": "color.sidebar-accent"
+          },
+          "foreground": {
+            "$token": "color.sidebar-accent-foreground"
+          },
+          "typography": {
+            "$token": "typography.body-strong"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "icon": {
+      "base": {
+        "width": {
+          "$token": "density.iconSizeLarge"
+        },
+        "height": {
+          "$token": "density.iconSizeLarge"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "database",
+        "position": "start"
+      }
+    },
+    "label": {
+      "base": {
+        "grow": true,
+        "typography": {
+          "$token": "typography.body"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "count": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "group": {
+      "base": {
+        "padding": {
+          "blockStart": 16,
+          "blockEnd": 8,
+          "inline": 8
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

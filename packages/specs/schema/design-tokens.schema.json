@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity spec: design-tokens",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "tokens"
+    },
+    "description": {
+      "type": "string"
+    },
+    "skins": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "sky",
+          "minimal",
+          "grafite"
+        ]
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "color",
+              "font",
+              "radius",
+              "shadow",
+              "spacing",
+              "dimension"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "$skin": {
+                    "type": "string",
+                    "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                    "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "$skin"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "$token": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z0-9-]+)+$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "$token"
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          },
+          "overrides": {
+            "type": "object",
+            "properties": {
+              "sky": {
+                "type": "object",
+                "properties": {
+                  "light": {
+                    "type": "object",
+                    "properties": {
+                      "$skin": {
+                        "type": "string",
+                        "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                        "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "$skin"
+                    ]
+                  },
+                  "dark": {
+                    "type": "object",
+                    "properties": {
+                      "$skin": {
+                        "type": "string",
+                        "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                        "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "$skin"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "minimal": {
+                "type": "object",
+                "properties": {
+                  "light": {
+                    "type": "object",
+                    "properties": {
+                      "$skin": {
+                        "type": "string",
+                        "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                        "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "$skin"
+                    ]
+                  },
+                  "dark": {
+                    "type": "object",
+                    "properties": {
+                      "$skin": {
+                        "type": "string",
+                        "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                        "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "$skin"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "grafite": {
+                "type": "object",
+                "properties": {
+                  "light": {
+                    "type": "object",
+                    "properties": {
+                      "$skin": {
+                        "type": "string",
+                        "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                        "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "$skin"
+                    ]
+                  },
+                  "dark": {
+                    "type": "object",
+                    "properties": {
+                      "$skin": {
+                        "type": "string",
+                        "pattern": "^--[a-zA-Z][a-zA-Z0-9-]*$",
+                        "description": "Custom property declared by every skin in packages/tokens/skins, for example --primary."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "$skin"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "value"
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z0-9-]+)+$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "kind",
+    "tokens"
+  ]
+}

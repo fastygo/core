@@ -1,0 +1,319 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "TaxonomyTree",
+  "description": "Tree for hierarchical Entity v3 collections. Nesting uses the self-referencing belongsTo parent (parentId); siblings are ordered by the integer position (order in fastygo/cms). Move up and Move down update position; Indent and Outdent update parent. The server rejects moves that create cycles. Each level indents by 24px.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 0,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "tree-item": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "width": "full",
+        "minHeight": {
+          "$token": "density.controlHeight"
+        },
+        "padding": {
+          "block": 4,
+          "inline": 8
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 0
+        },
+        "selected": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          },
+          "typography": {
+            "$token": "typography.body-strong"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "loading": {
+          "opacity": "muted"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "expand-toggle": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "width": {
+          "$token": "density.smallControlHeight"
+        },
+        "height": {
+          "$token": "density.smallControlHeight"
+        },
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "selected": {
+          "icon": {
+            "name": "chevron-down",
+            "position": "start"
+          }
+        }
+      },
+      "icon": {
+        "name": "chevron-right",
+        "position": "start"
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      }
+    },
+    "drag-handle": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "width": {
+          "$token": "density.smallControlHeight"
+        },
+        "height": {
+          "$token": "density.smallControlHeight"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "active": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      },
+      "icon": {
+        "name": "more",
+        "position": "start"
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      }
+    },
+    "label": {
+      "base": {
+        "grow": true,
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "count": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "children": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "padding": {
+          "inlineStart": 24
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "drop-indicator": {
+      "base": {
+        "indicator": {
+          "thickness": 1,
+          "position": "top",
+          "color": {
+            "$token": "color.primary"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "move-actions": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "noJs": {
+        "element": "form",
+        "serverParam": [
+          "parent",
+          "position"
+        ],
+        "fallback": {
+          "behavior": "submit"
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "details",
+    "serverParam": [
+      "parent",
+      "position"
+    ],
+    "fallback": {
+      "behavior": "submit"
+    }
+  }
+}

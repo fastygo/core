@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - run: bun install --frozen-lockfile
+      - name: Generated primitives are current
+        run: bun run generate:check
+      - name: Other runtimes generate
+        run: bun run verify:runtimes
+      - name: Specs are valid
+        run: bun run specs:check && bun run specs:test
+      - name: Skin contrast
+        run: python3 packages/tokens/scripts/check-contrast.py
+      - run: bun run check:ui
+      - run: bun run test:ui
+      - name: Build panel UI
+        run: bun run build:ui
+      - run: go vet ./...
+      - run: go test ./...
+      - name: No dependency on domain modules
+        run: '! go list -m all | grep -E "github.com/fastygo/(crm|cms|adminity)"'

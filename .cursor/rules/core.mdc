@@ -1,0 +1,6 @@
+---
+description: fastygo/core repository rules
+alwaysApply: true
+---
+
+Follow AGENTS.md. fastygo/core is the admin core on top of fastygo/server; never import domain modules or starters and never duplicate fastygo/server storage, migrations, MCP, jobs or media backend. Design-owned paths are listed in AGENTS.md. Regenerate packages/ui instead of editing it.

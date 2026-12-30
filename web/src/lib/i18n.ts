@@ -1,0 +1,68 @@
+// Minimal i18n: English and Russian dictionaries, locale kept in localStorage.
+export type Locale = "en" | "ru";
+
+const en: Record<string, string> = {
+  dashboard: "Dashboard", resources: "Resources", plugins: "Plugins", roles: "Roles", appearance: "Appearance",
+  signIn: "Sign in", signOut: "Sign out", username: "Username", password: "Password",
+  devHint: "Development mode: sign in with admin / admin@123.", prodHint: "Production sign-in is not available until Authfly is connected. Only the development login exists.",
+  search: "Search", searchAll: "Search… (Ctrl+K)", filters: "Filters", clear: "Clear", columns: "Columns", export: "Export CSV",
+  new: "New", create: "Create", save: "Save", cancel: "Cancel", edit: "Edit", delete: "Delete", restore: "Restore",
+  deleteForever: "Delete forever", trash: "Trash", back: "Back", actions: "Actions", selected: "selected",
+  all: "All", empty: "No records", emptyTrash: "The trash is empty", loading: "Loading…",
+  page: "Page", of: "of", perPage: "Per page", first: "First", previous: "Previous", next: "Next", total: "Total",
+  confirmDelete: "Move the selected records to the trash?", confirmForce: "Delete forever? This cannot be undone.",
+  saved: "Saved", deleted: "Moved to trash", restored: "Restored", conflict: "This record was changed by someone else.",
+  required: "Required", details: "Details", related: "Related", createdAt: "Created", updatedAt: "Updated", deletedAt: "Deleted",
+  theme: "Theme", light: "Light", dark: "Dark", system: "System", skin: "Skin", density: "Density", comfortable: "Comfortable", compact: "Compact", language: "Language",
+  menu: "Menu", close: "Close", records: "records", recentActivity: "Recent activity", noActivity: "No activity yet", byDay: "Records created per day",
+  yes: "Yes", no: "No", none: "—", apply: "Apply", from: "From", to: "To", retry: "Retry", download: "Download",
+  impersonating: "You are signed in as", leaveImpersonation: "Back to my account", signInAs: "Sign in as",
+  users: "Users", role: "Role", addRole: "Add role", noAccess: "You may not view this page.",
+  shortcuts: "Keyboard shortcuts", unsaved: "You have unsaved changes. Leave this page?",
+  exportExcel: "Export Excel", importCsv: "Import CSV", savedViews: "Saved views", saveView: "Save view", viewName: "View name",
+  media: "Media", uploadFile: "Upload file", copyLink: "Copy link", copied: "Copied",
+  profile: "Profile", displayName: "Display name", email: "Email", timezone: "Timezone",
+  twoFactorStub: "Two-factor sign-in is stubbed behind the auth port and will be enabled with Authfly OIDC.",
+  notifications: "Notifications", unread: "unread", moreThan99Unread: "more than 99 unread", markAllRead: "Mark all read", noNotifications: "No notifications",
+  workspace: "Workspace", workspaceSwitchFailed: "Could not switch workspace.",
+};
+
+const ru: Record<string, string> = {
+  dashboard: "Дашборд", resources: "Ресурсы", plugins: "Плагины", roles: "Роли", appearance: "Внешний вид",
+  signIn: "Войти", signOut: "Выйти", username: "Логин", password: "Пароль",
+  devHint: "Режим разработки: войдите как admin / admin@123.", prodHint: "Вход в рабочем режиме будет доступен после подключения Authfly. Сейчас есть только вход для разработки.",
+  search: "Поиск", searchAll: "Поиск… (Ctrl+K)", filters: "Фильтры", clear: "Сбросить", columns: "Столбцы", export: "Экспорт CSV",
+  new: "Создать", create: "Создать", save: "Сохранить", cancel: "Отмена", edit: "Изменить", delete: "Удалить", restore: "Восстановить",
+  deleteForever: "Удалить навсегда", trash: "Корзина", back: "Назад", actions: "Действия", selected: "выбрано",
+  all: "Все", empty: "Нет записей", emptyTrash: "Корзина пуста", loading: "Загрузка…",
+  page: "Страница", of: "из", perPage: "На странице", first: "В начало", previous: "Назад", next: "Далее", total: "Итого",
+  confirmDelete: "Переместить выбранные записи в корзину?", confirmForce: "Удалить навсегда? Это нельзя отменить.",
+  saved: "Сохранено", deleted: "Перемещено в корзину", restored: "Восстановлено", conflict: "Запись изменена другим пользователем.",
+  required: "Обязательное поле", details: "Детали", related: "Связанные", createdAt: "Создано", updatedAt: "Изменено", deletedAt: "Удалено",
+  theme: "Тема", light: "Светлая", dark: "Тёмная", system: "Системная", skin: "Скин", density: "Плотность", comfortable: "Обычная", compact: "Компактная", language: "Язык",
+  menu: "Меню", close: "Закрыть", records: "записей", recentActivity: "Последние действия", noActivity: "Действий пока нет", byDay: "Записи по дням",
+  yes: "Да", no: "Нет", none: "—", apply: "Применить", from: "С", to: "По", retry: "Повторить", download: "Скачать",
+  impersonating: "Вы вошли как", leaveImpersonation: "Вернуться в свой аккаунт", signInAs: "Войти как",
+  users: "Пользователи", role: "Роль", addRole: "Добавить роль", noAccess: "У вас нет доступа к этой странице.",
+  shortcuts: "Горячие клавиши", unsaved: "Есть несохранённые изменения. Покинуть страницу?",
+  exportExcel: "Экспорт Excel", importCsv: "Импорт CSV", savedViews: "Сохранённые виды", saveView: "Сохранить вид", viewName: "Название вида",
+  media: "Медиа", uploadFile: "Загрузить файл", copyLink: "Копировать ссылку", copied: "Скопировано",
+  profile: "Профиль", displayName: "Имя", email: "Эл. почта", timezone: "Часовой пояс",
+  twoFactorStub: "Двухфакторный вход заглушён за портом аутентификации и будет включён с Authfly OIDC.",
+  notifications: "Уведомления", unread: "непрочитанных", moreThan99Unread: "более 99 непрочитанных", markAllRead: "Прочитать все", noNotifications: "Нет уведомлений",
+  workspace: "Пространство", workspaceSwitchFailed: "Не удалось переключить пространство.",
+};
+
+const dicts: Record<Locale, Record<string, string>> = { en, ru };
+
+export function detectLocale(): Locale {
+  try {
+    const saved = localStorage.getItem("adminity.locale");
+    if (saved === "ru" || saved === "en") return saved;
+  } catch {}
+  return navigator.language?.toLowerCase().startsWith("ru") ? "ru" : "en";
+}
+
+export function translate(locale: Locale, k: string): string {
+  return dicts[locale][k] ?? en[k] ?? k;
+}

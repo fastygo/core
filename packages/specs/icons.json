@@ -1,0 +1,19 @@
+{
+  "specVersion": 1,
+  "kind": "icons",
+  "fallback": "database",
+  "icons": {
+    "database": {
+      "source": "solid/database.svg"
+    },
+    "list": {
+      "source": "regular/list.svg"
+    },
+    "search": {
+      "source": "regular/search.svg"
+    },
+    "bell": {
+      "source": "solid/bell.svg"
+    }
+  }
+}

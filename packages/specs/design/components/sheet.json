@@ -1,0 +1,107 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Sheet",
+  "description": "Side sheet used for navigation below 1024px, mobile filters and mobile option lists.",
+  "primitive": "Dialog",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 8,
+        "position": "fixed",
+        "width": {
+          "$token": "size.sheet-width"
+        },
+        "height": "full",
+        "padding": 16,
+        "radius": 0,
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.sidebar"
+        },
+        "foreground": {
+          "$token": "color.sidebar-foreground"
+        },
+        "shadow": {
+          "$token": "shadow.lg"
+        },
+        "overflow": "auto"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "backdrop": {
+      "base": {
+        "position": "fixed",
+        "background": {
+          "$token": "color.foreground"
+        },
+        "opacity": "muted"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "header": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "justify": "between",
+        "gap": 8,
+        "height": {
+          "$token": "density.topbarHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "body": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 8,
+        "grow": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "variants": {
+    "navigation": {},
+    "bottom": {
+      "root": {
+        "base": {
+          "width": "full",
+          "height": "auto",
+          "radius": {
+            "$token": "radius.xl"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "dialog",
+    "serverParam": [
+      "menu",
+      "filters"
+    ],
+    "fallback": {
+      "behavior": "server-render"
+    }
+  }
+}

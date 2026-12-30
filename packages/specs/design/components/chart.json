@@ -1,0 +1,165 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Chart",
+  "description": "Chart with a 240px plot and a legend; series use color.chart-1 to color.chart-5 in order.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 8,
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "opacity": "muted"
+        }
+      }
+    },
+    "plot": {
+      "base": {
+        "width": "full",
+        "height": {
+          "$token": "size.chart-height"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "legend": {
+      "base": {
+        "display": "flex",
+        "wrap": true,
+        "gap": 16,
+        "padding": {
+          "inline": 16,
+          "blockEnd": 16
+        },
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "legend-item": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        },
+        "selected": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        },
+        "disabled": {
+          "opacity": "muted"
+        }
+      }
+    },
+    "swatch": {
+      "base": {
+        "display": "inline-block",
+        "width": {
+          "$token": "size.legend-swatch-width"
+        },
+        "height": {
+          "$token": "size.legend-swatch-height"
+        },
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "background": {
+          "$token": "color.chart-1"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "axis-label": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "variants": {
+    "series-1": {},
+    "series-2": {
+      "swatch": {
+        "base": {
+          "background": {
+            "$token": "color.chart-2"
+          }
+        }
+      }
+    },
+    "series-3": {
+      "swatch": {
+        "base": {
+          "background": {
+            "$token": "color.chart-3"
+          }
+        }
+      }
+    },
+    "series-4": {
+      "swatch": {
+        "base": {
+          "background": {
+            "$token": "color.chart-4"
+          }
+        }
+      }
+    },
+    "series-5": {
+      "swatch": {
+        "base": {
+          "background": {
+            "$token": "color.chart-5"
+          }
+        }
+      }
+    }
+  }
+}

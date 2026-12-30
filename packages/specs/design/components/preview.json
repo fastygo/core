@@ -1,0 +1,196 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Preview",
+  "description": "Desktop and mobile preview of an Entity v3 page or post, showing its slug and publication status. Draft preview requires edit permission.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 16
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "toolbar": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "justify": "between",
+        "wrap": true,
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "device-switch": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "gap": 0,
+        "padding": 4,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.muted"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "device-option": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "gap": 8,
+        "height": {
+          "$token": "density.smallControlHeight"
+        },
+        "padding": {
+          "block": 4,
+          "inline": 12
+        },
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "selected": {
+          "background": {
+            "$token": "color.card"
+          },
+          "foreground": {
+            "$token": "color.foreground"
+          },
+          "shadow": {
+            "$token": "shadow.sm"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      }
+    },
+    "frame": {
+      "base": {
+        "display": "block",
+        "width": "full",
+        "minHeight": 480,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.background"
+        },
+        "overflow": "hidden",
+        "shadow": {
+          "$token": "shadow.sm"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "opacity": "muted"
+        }
+      }
+    }
+  },
+  "variants": {
+    "desktop": {
+      "device-option": {
+        "base": {
+          "icon": {
+            "name": "monitor",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "mobile": {
+      "frame": {
+        "base": {
+          "width": 376,
+          "margin": {
+            "inline": 0
+          }
+        }
+      },
+      "device-option": {
+        "base": {
+          "icon": {
+            "name": "phone",
+            "position": "start"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "serverParam": "device",
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

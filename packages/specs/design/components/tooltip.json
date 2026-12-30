@@ -1,0 +1,47 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Tooltip",
+  "description": "Short inverted tooltip shown on hover and keyboard focus.",
+  "primitive": "Text",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "position": "absolute",
+        "padding": {
+          "block": 4,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "background": {
+          "$token": "color.foreground"
+        },
+        "foreground": {
+          "$token": "color.background"
+        },
+        "typography": {
+          "$token": "typography.small"
+        },
+        "shadow": {
+          "$token": "shadow.md"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "details",
+    "fallback": {
+      "behavior": "accessible-text"
+    }
+  }
+}

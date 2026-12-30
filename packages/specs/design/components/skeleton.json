@@ -1,0 +1,66 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Skeleton",
+  "description": "Decorative placeholder matching the final content size.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "block",
+        "height": 16,
+        "width": "full",
+        "radius": {
+          "$token": "radius.default"
+        },
+        "background": {
+          "$token": "color.muted"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "opacity": "muted"
+        }
+      }
+    }
+  },
+  "variants": {
+    "line": {},
+    "block": {
+      "root": {
+        "base": {
+          "height": 48
+        }
+      }
+    },
+    "circle": {
+      "root": {
+        "base": {
+          "width": {
+            "$token": "size.avatar"
+          },
+          "height": {
+            "$token": "size.avatar"
+          },
+          "radius": {
+            "$token": "radius.full"
+          }
+        }
+      }
+    },
+    "table": {
+      "root": {
+        "base": {
+          "height": {
+            "$token": "density.tableRowHeight"
+          }
+        }
+      }
+    }
+  }
+}

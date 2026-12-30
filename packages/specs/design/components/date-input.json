@@ -1,0 +1,110 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "DateInput",
+  "description": "Date, datetime-local and time input with the standard control height.",
+  "primitive": "Input",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "width": "full",
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "padding": {
+          "block": 0,
+          "inline": 12
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.input"
+        },
+        "background": {
+          "$token": "color.background"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "typography": {
+          "$token": "typography.mobile.input"
+        },
+        "cursor": "text",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "typography": {
+            "$token": "typography.label"
+          },
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "borderColor": {
+            "$token": "color.ring"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed",
+          "background": {
+            "$token": "color.muted"
+          }
+        },
+        "error": {
+          "borderColor": {
+            "$token": "color.destructive"
+          }
+        },
+        "loading": {
+          "opacity": "muted"
+        }
+      },
+      "icon": {
+        "name": "calendar",
+        "position": "end"
+      }
+    },
+    "placeholder": {
+      "base": {
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "form",
+    "fallback": {
+      "behavior": "native"
+    }
+  }
+}

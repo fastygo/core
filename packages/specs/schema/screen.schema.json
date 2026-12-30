@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity spec: screen",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "screen"
+    },
+    "description": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "route": {
+      "type": "string",
+      "pattern": "^/[A-Za-z0-9_./:-]*$"
+    },
+    "layout": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "title": {
+      "$ref": "../spec.schema.json#/$defs/translation"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "../spec.schema.json#/$defs/dataSource"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      }
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "../spec.schema.json#/$defs/action"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      }
+    },
+    "view": {
+      "$ref": "../spec.schema.json#/$defs/node"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "kind",
+    "id",
+    "view"
+  ]
+}

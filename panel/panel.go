@@ -1,0 +1,558 @@
+// Package panel serves the Adminity admin API and the embedded Svelte panel.
+//
+// It is a layer over fastygo/server's CoreService and the domain modules mounted on its datasets:
+// every read and write goes through the core with the signed-in person's principal, so dataset RBAC and
+// PII rules of the core still apply.
+package panel
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fastygo/server/pkg/domain"
+	"github.com/fastygo/server/pkg/service"
+
+	"github.com/fastygo/core/auth"
+	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/schema"
+)
+
+// Config configures the panel.
+type Config struct {
+	// Path is where the panel lives, "/admin" by default.
+	Path string
+	// Brand is the name in the sidebar.
+	Brand string
+	// Dev turns on development mode: the test login admin / admin@123 and demo helpers.
+	Dev bool
+	// Auth lists password providers. When nil, development mode adds the dev provider and production adds none.
+	Auth auth.Chain
+	// UI is the built Svelte app (index.html at its root).
+	UI fs.FS
+	// DataDir holds backups; empty keeps backups in memory only.
+	DataDir string
+	// Datasets limits the panel to these datasets; empty means every dataset.
+	Datasets []string
+	// Tenancy enables multi-tenancy (workspace switching and strict isolation).
+	Tenancy *Tenancy
+	// Plugins enabled by name; nil enables every built-in plugin.
+	Plugins []string
+	// ExternalPlugins registers additional host plugins.
+	ExternalPlugins []ExternalPlugin
+	// Logger receives panel warnings and errors (also copied to the log viewer).
+	Logger *slog.Logger
+	// Version is shown by the health plugin.
+	Version string
+}
+
+// Panel is the HTTP handler of the admin panel.
+type Panel struct {
+	cfg     Config
+	svc     *service.CoreService
+	meta    *meta.Store
+	mux     *http.ServeMux
+	started time.Time
+	log     *slog.Logger
+
+	mu         sync.Mutex
+	trashMu    sync.Mutex
+	attempts   map[string][]time.Time
+	backups    map[string][]byte
+	extPlugins map[string]ExternalPlugin
+}
+
+const sessionCookie = "adminity_session"
+
+// New builds the panel handler.
+func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
+	if cfg.Path == "" {
+		cfg.Path = "/admin"
+	}
+	cfg.Path = "/" + strings.Trim(cfg.Path, "/")
+	if cfg.Brand == "" {
+		cfg.Brand = "Adminity"
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	if cfg.Auth.Passwords == nil && cfg.Auth.Redirect == nil && cfg.Dev {
+		cfg.Auth.Passwords = []auth.PasswordProvider{auth.Dev{}}
+	}
+	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), log: cfg.Logger, attempts: map[string][]time.Time{}, backups: map[string][]byte{}, extPlugins: map[string]ExternalPlugin{}}
+	for _, ep := range cfg.ExternalPlugins {
+		p.RegisterPlugin(ep)
+	}
+	p.routes()
+	return p
+}
+
+// Path returns the panel path.
+func (p *Panel) Path() string { return p.cfg.Path }
+
+func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Request, s meta.Session)) {
+	p.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		s, ok := p.session(r)
+		if !ok {
+			writeErr(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.")
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			token := r.Header.Get("X-CSRF-Token")
+			if token == "" && r.URL.Path == p.cfg.Path+"/api/tenant" && isTenantForm(r) {
+				r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+				if err := r.ParseForm(); err == nil {
+					token = r.PostForm.Get("csrf")
+				}
+			}
+			if token != s.CSRF {
+				writeErr(w, http.StatusForbidden, "csrf", "Missing or invalid CSRF token.")
+				return
+			}
+		}
+		// A page still displaying the previous tenant reads that tenant, subject to membership checks.
+		if r.Method == http.MethodGet && p.cfg.Tenancy != nil && r.URL.Path != p.cfg.Path+"/api/meta" {
+			if expected := r.Header.Get("X-Adminity-Tenant"); expected != "" {
+				if _, pinned := r.Context().Value(askedTenantKey{}).(string); !pinned {
+					r = InTenant(r, expected)
+				}
+			}
+		}
+		ctx, status, code, msg := p.resolveTenant(r, s)
+		if status != 0 {
+			writeErr(w, status, code, msg)
+			return
+		}
+		h(w, r.WithContext(ctx), s)
+	})
+}
+
+func (p *Panel) routes() {
+	base := p.cfg.Path
+	m := p.mux
+	m.HandleFunc("POST "+base+"/api/auth/login", p.handleLogin)
+	m.HandleFunc("POST "+base+"/api/auth/logout", p.handleLogout)
+	m.HandleFunc("GET "+base+"/api/auth/me", p.handleMe)
+	m.HandleFunc("GET "+base+"/api/auth/options", p.handleAuthOptions)
+
+	p.api("GET "+base+"/api/meta", p.handleMeta)
+	p.api("POST "+base+"/api/tenant", p.handleSwitchTenant)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records", p.handleList)
+	p.api("POST "+base+"/api/resources/{dataset}/{collection}/records", p.handleCreate)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records/{id}", p.handleGet)
+	p.api("PATCH "+base+"/api/resources/{dataset}/{collection}/records/{id}", p.handlePatch)
+	p.api("DELETE "+base+"/api/resources/{dataset}/{collection}/records/{id}", p.handleDelete)
+	p.api("POST "+base+"/api/resources/{dataset}/{collection}/bulk", p.handleBulk)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/export.csv", p.handleExport)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/export.xlsx", p.handleExportXLSX)
+	p.api("POST "+base+"/api/resources/{dataset}/{collection}/import.csv", p.handleImportCSV)
+	p.api("GET "+base+"/api/views", p.handleViewsList)
+	p.api("POST "+base+"/api/views", p.handleViewCreate)
+	p.api("DELETE "+base+"/api/views/{id}", p.handleViewDelete)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/options", p.handleOptions)
+	p.api("GET "+base+"/api/search", p.handleSearch)
+	p.api("GET "+base+"/api/dashboard", p.handleDashboard)
+	p.api("GET "+base+"/api/activity", p.handleActivity)
+	p.api("GET "+base+"/api/uploads", p.handleUploadsList)
+	p.api("POST "+base+"/api/uploads", p.handleUpload)
+	p.api("GET "+base+"/api/uploads/{digest}", p.handleUploadGet)
+	p.api("DELETE "+base+"/api/uploads/{digest}", p.handleUploadDelete)
+	p.api("GET "+base+"/api/notifications", p.handleNotificationsList)
+	p.api("POST "+base+"/api/notifications/{id}/read", p.handleNotificationRead)
+	p.api("POST "+base+"/api/notifications/read-all", p.handleNotificationReadAll)
+	p.api("GET "+base+"/api/profile", p.handleProfileGet)
+	p.api("PATCH "+base+"/api/profile", p.handleProfilePatch)
+	p.api("POST "+base+"/api/plugins/mcp/call", p.handleMCPCall)
+	p.api("GET "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
+	p.registerAdminRoutes(base)
+	p.registerPluginRoutes(base)
+
+	m.HandleFunc(base, p.serveUI)
+	m.HandleFunc(base+"/", p.serveUI)
+}
+
+// Handler returns the panel with security headers applied to every response.
+func (p *Panel) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		nonce := randomToken(16)
+		ctx := context.WithValue(r.Context(), nonceKey{}, nonce)
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		p.mux.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+type nonceKey struct{}
+
+func randomToken(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func hashToken(t string) string {
+	sum := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(sum[:])
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, code, msg string) {
+	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": msg}})
+}
+
+// coreErr maps core errors to HTTP responses.
+func coreErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, domain.ErrNotFound) || errors.Is(err, meta.ErrNotFound) || errors.Is(err, os.ErrNotExist):
+		writeErr(w, http.StatusNotFound, "not_found", "Not found.")
+	case errors.Is(err, domain.ErrValidation):
+		writeErr(w, http.StatusUnprocessableEntity, "validation", strings.TrimPrefix(err.Error(), domain.ErrValidation.Error()+": "))
+	case errors.Is(err, domain.ErrVersionConflict):
+		writeErr(w, http.StatusConflict, "conflict", "This record was changed by someone else. Reload it and try again.")
+	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrUnauthorized):
+		writeErr(w, http.StatusForbidden, "forbidden", "You may not do that.")
+	default:
+		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+	}
+}
+
+func decode(r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 2<<20))
+	return dec.Decode(v)
+}
+
+// principal builds a real dataset-scoped core principal for the signed-in session.
+// Dataset access is narrowed to Config.Datasets and the active tenant's Datasets;
+// PII access requires the role to hold the "pii" (or "*") grant.
+func (p *Panel) principal(ctx context.Context, s meta.Session) domain.Principal {
+	id := s.UserID
+	if id == "" {
+		id = s.Username
+	}
+	if id == "" {
+		id = "panel"
+	}
+	role := domain.RoleRead
+	pii := false
+	if s.Role == "admin" {
+		role = domain.RoleAdmin
+		pii = true
+	} else if r, ok := p.role(ctx, s.Role); ok {
+		for _, ops := range r.Grants {
+			for _, op := range ops {
+				switch op {
+				case "*":
+					role = domain.RoleWrite
+					pii = true
+				case "pii":
+					pii = true
+				case "create", "update", "delete", "restore", "forceDelete":
+					if role == domain.RoleRead {
+						role = domain.RoleWrite
+					}
+				}
+			}
+		}
+	}
+	datasets := p.allowedDatasets(ctx)
+	if datasets != nil && len(datasets) == 0 {
+		return domain.NewTokenPrincipal(id)
+	}
+	var grants []domain.Grant
+	if datasets == nil {
+		grants = []domain.Grant{{Dataset: domain.AllDatasets, Role: role, PII: pii}}
+	} else {
+		grants = make([]domain.Grant, 0, len(datasets))
+		for _, ds := range datasets {
+			grants = append(grants, domain.Grant{Dataset: ds, Role: role, PII: pii})
+		}
+	}
+	sp, err := domain.NewScopedPrincipal(id, grants...)
+	if err != nil {
+		return domain.NewTokenPrincipal(id)
+	}
+	return sp
+}
+
+// allowedDatasets returns the effective dataset list for ctx, or nil when unrestricted.
+func (p *Panel) allowedDatasets(ctx context.Context) []string {
+	var base []string
+	if len(p.cfg.Datasets) > 0 {
+		base = append(base, p.cfg.Datasets...)
+	}
+	if sc := tenantOf(ctx); sc != nil && len(sc.current.Datasets) > 0 {
+		if base == nil {
+			base = append([]string{}, sc.current.Datasets...)
+		} else {
+			inter := []string{}
+			for _, d := range sc.current.Datasets {
+				if contains(base, d) {
+					inter = append(inter, d)
+				}
+			}
+			base = inter
+		}
+	}
+	return base
+}
+
+func (p *Panel) session(r *http.Request) (meta.Session, bool) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil || c.Value == "" {
+		return meta.Session{}, false
+	}
+	s, err := p.meta.Session(r.Context(), hashToken(c.Value))
+	if err != nil {
+		return meta.Session{}, false
+	}
+	if assigned, err := p.meta.UserRole(r.Context(), s.Username); err == nil && assigned != "" {
+		s.Role = assigned
+	}
+	return s, true
+}
+
+func (p *Panel) handleAuthOptions(w http.ResponseWriter, r *http.Request) {
+	names := []string{}
+	for _, pr := range p.cfg.Auth.Passwords {
+		names = append(names, pr.Name())
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"password": names, "redirect": p.cfg.Auth.Redirect != nil, "dev": p.cfg.Dev})
+}
+
+func (p *Panel) tooManyAttempts(key string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cut := time.Now().Add(-time.Minute)
+	kept := p.attempts[key][:0]
+	for _, t := range p.attempts[key] {
+		if t.After(cut) {
+			kept = append(kept, t)
+		}
+	}
+	p.attempts[key] = kept
+	return len(kept) >= 10
+}
+
+func (p *Panel) noteAttempt(key string) {
+	p.mu.Lock()
+	p.attempts[key] = append(p.attempts[key], time.Now())
+	p.mu.Unlock()
+}
+
+func (p *Panel) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
+		return
+	}
+	ip := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(ip); err == nil && host != "" {
+		ip = host
+	}
+	if p.tooManyAttempts(ip) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a minute.")
+		return
+	}
+	id, provider, err := p.cfg.Auth.Authenticate(r.Context(), strings.TrimSpace(body.Username), body.Password)
+	if err != nil {
+		p.noteAttempt(ip)
+		if errors.Is(err, auth.ErrDisabled) {
+			writeErr(w, http.StatusForbidden, "disabled", "Production sign-in is not available until Authfly is connected. Only the development login exists.")
+			return
+		}
+		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "These credentials do not match.")
+		return
+	}
+	role := id.Role
+	if assigned, err := p.meta.UserRole(r.Context(), id.Username); err == nil && assigned != "" {
+		role = assigned
+	}
+	token := randomToken(32)
+	s := meta.Session{
+		TokenHash: hashToken(token), UserID: id.ID, Username: id.Username, Name: id.Name, Role: role,
+		Provider: provider, CSRF: randomToken(24), ExpiresAt: time.Now().Add(12 * time.Hour),
+	}
+	if err := p.meta.PutSession(r.Context(), s); err != nil {
+		coreErr(w, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: p.cfg.Path, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, Expires: s.ExpiresAt})
+	writeJSON(w, http.StatusOK, p.me(r.Context(), s))
+}
+
+func (p *Panel) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		_ = p.meta.DeleteSession(r.Context(), hashToken(c.Value))
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: p.cfg.Path, HttpOnly: true, MaxAge: -1})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (p *Panel) handleMe(w http.ResponseWriter, r *http.Request) {
+	s, ok := p.session(r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.")
+		return
+	}
+	ctx, status, code, msg := p.resolveTenant(r, s)
+	if status != 0 {
+		writeErr(w, status, code, msg)
+		return
+	}
+	writeJSON(w, http.StatusOK, p.me(ctx, s))
+}
+
+func (p *Panel) me(ctx context.Context, s meta.Session) map[string]any {
+	out := map[string]any{
+		"user":         map[string]string{"id": s.UserID, "username": s.Username, "name": s.Name, "role": s.Role},
+		"csrf":         s.CSRF,
+		"impersonator": s.Impersonator,
+		"can":          p.grantsFor(ctx, s.Role),
+	}
+	if tp := p.tenancyPayload(ctx); tp != nil {
+		out["tenancy"] = tp
+	}
+	return out
+}
+
+// resources lists every resource the panel knows, derived from dataset schemas.
+func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
+	ds, err := p.svc.ListDatasets(ctx, domain.OfflinePrincipal{})
+	if err != nil {
+		return nil, err
+	}
+	var out []schema.Resource
+	for _, d := range ds {
+		if !p.datasetAllowed(ctx, d.ID) {
+			continue
+		}
+		if len(d.EntityModel) == 0 {
+			continue
+		}
+		rs, err := schema.Resources(d.ID, d.EntityModel)
+		if err != nil {
+			return nil, err
+		}
+		for _, res := range rs {
+			out = append(out, applyTenantField(ctx, res))
+		}
+	}
+	return out, nil
+}
+
+func (p *Panel) resource(ctx context.Context, dataset, collection string) (schema.Resource, error) {
+	rs, err := p.resources(ctx)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	for _, r := range rs {
+		if r.Dataset == dataset && r.Collection == collection {
+			return r, nil
+		}
+	}
+	return schema.Resource{}, fmt.Errorf("%w: unknown resource", domain.ErrNotFound)
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	rs, err := p.resources(r.Context())
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	visible := []schema.Resource{}
+	for _, res := range rs {
+		if p.can(r.Context(), s.Role, res.Key(), "read") {
+			visible = append(visible, res)
+		}
+	}
+	counts, _ := p.meta.TrashCounts(r.Context(), activeTenantID(r.Context()))
+	resp := map[string]any{
+		"brand":     p.cfg.Brand,
+		"path":      p.cfg.Path,
+		"dev":       p.cfg.Dev,
+		"resources": visible,
+		"plugins":   p.pluginList(r.Context(), s),
+		"trash":     counts,
+		"me":        p.me(r.Context(), s),
+	}
+	if tp := p.tenancyPayload(r.Context()); tp != nil {
+		resp["tenancy"] = tp
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
+	if p.cfg.UI == nil {
+		http.Error(w, "The panel UI is not built. Run: cd web && bun run build", http.StatusServiceUnavailable)
+		return
+	}
+	rel := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, p.cfg.Path), "/")
+	if rel != "" && rel != "index.html" {
+		if f, err := p.cfg.UI.Open(rel); err == nil {
+			f.Close()
+			if strings.HasPrefix(rel, "assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			http.ServeFileFS(w, r, p.cfg.UI, rel)
+			return
+		}
+		if strings.HasPrefix(rel, "assets/") || path.Ext(rel) != "" {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	index, err := fs.ReadFile(p.cfg.UI, "index.html")
+	if err != nil {
+		http.Error(w, "The panel UI is not built.", http.StatusServiceUnavailable)
+		return
+	}
+	nonce, _ := r.Context().Value(nonceKey{}).(string)
+	page := strings.ReplaceAll(string(index), "__CSP_NONCE__", nonce)
+	// A <base> makes the relative asset URLs resolve under the panel path for both /admin and /admin/.
+	page = strings.Replace(page, "<head>", `<head><base href="`+p.cfg.Path+`/">`, 1)
+	if fallback := p.tenantFallback(r); fallback != "" {
+		marker := "<div id=\"app\"></div>"
+		page = strings.Replace(page, marker, marker+"<noscript>"+fallback+"</noscript>", 1)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(page))
+}

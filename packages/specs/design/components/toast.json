@@ -1,0 +1,191 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Toast",
+  "description": "Notification toast; at most three are visible.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "width": "full",
+        "minWidth": {
+          "$token": "size.toast-min-width"
+        },
+        "maxWidth": {
+          "$token": "size.toast-width"
+        },
+        "padding": {
+          "block": 12,
+          "inline": 16
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.popover"
+        },
+        "foreground": {
+          "$token": "color.popover-foreground"
+        },
+        "shadow": {
+          "$token": "shadow.lg"
+        },
+        "typography": {
+          "$token": "typography.body"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "width": {
+            "$token": "size.toast-width"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "loading": {
+          "opacity": "muted"
+        }
+      }
+    },
+    "icon": {
+      "base": {
+        "width": {
+          "$token": "density.iconSize"
+        },
+        "height": {
+          "$token": "density.iconSize"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "info",
+        "position": "start"
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.body-strong"
+        },
+        "grow": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "description": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "viewport": {
+      "base": {
+        "position": "fixed",
+        "display": "flex",
+        "direction": "column",
+        "gap": 8,
+        "padding": 16
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "defaultVariant": "neutral",
+  "variants": {
+    "neutral": {},
+    "success": {
+      "icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.success"
+          },
+          "icon": {
+            "name": "success",
+            "position": "start"
+          }
+        }
+      },
+      "root": {
+        "base": {
+          "borderColor": {
+            "$token": "color.success"
+          }
+        }
+      }
+    },
+    "warning": {
+      "icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.warning"
+          },
+          "icon": {
+            "name": "warning",
+            "position": "start"
+          }
+        }
+      },
+      "root": {
+        "base": {
+          "borderColor": {
+            "$token": "color.warning"
+          }
+        }
+      }
+    },
+    "danger": {
+      "icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.destructive"
+          },
+          "icon": {
+            "name": "error",
+            "position": "start"
+          }
+        }
+      },
+      "root": {
+        "base": {
+          "borderColor": {
+            "$token": "color.destructive"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "form",
+    "fallback": {
+      "behavior": "server-render"
+    }
+  }
+}

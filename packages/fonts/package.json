@@ -1,0 +1,12 @@
+{
+  "name": "@fastygo/core-fonts",
+  "version": "0.0.0",
+  "description": "Bundled IBM Plex Sans (SIL Open Font License 1.1) used by the admin core UI.",
+  "license": "OFL-1.1",
+  "repository": { "type": "git", "url": "git+https://github.com/fastygo/core.git", "directory": "packages/fonts" },
+  "files": ["ibm-plex-sans.css", "files", "LICENSE-OFL.txt"],
+  "exports": {
+    "./ibm-plex-sans.css": "./ibm-plex-sans.css",
+    "./files/*": "./files/*"
+  }
+}

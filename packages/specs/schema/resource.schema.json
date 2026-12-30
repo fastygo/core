@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity spec: resource",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "resource"
+    },
+    "description": {
+      "type": "string"
+    },
+    "resource": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$"
+    },
+    "label": {
+      "$ref": "../spec.schema.json#/$defs/translation"
+    },
+    "singular": {
+      "$ref": "../spec.schema.json#/$defs/translation"
+    },
+    "icon": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "x-icon": true
+    },
+    "titleField": {
+      "type": "string",
+      "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "../spec.schema.json#/$defs/field"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+      }
+    },
+    "list": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+          },
+          "uniqueItems": true
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+          },
+          "uniqueItems": true
+        },
+        "tabField": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+        },
+        "sort": {
+          "type": "string",
+          "pattern": "^-?[a-zA-Z_][a-zA-Z0-9_]*$"
+        },
+        "pageSize": {
+          "enum": [
+            24,
+            48,
+            96
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "form": {
+      "type": "object",
+      "properties": {
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "$ref": "../spec.schema.json#/$defs/translation"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+                },
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "fields"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "detail": {
+      "type": "object",
+      "properties": {
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "$ref": "../spec.schema.json#/$defs/translation"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+                },
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "fields"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "../spec.schema.json#/$defs/action"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "kind",
+    "resource"
+  ]
+}

@@ -1,0 +1,12 @@
+node_modules/
+temp/
+data/
+*.db
+*.db-*
+/adminity
+/bin/
+coverage/
+tools/codegen/node_modules/
+tools/codegen/target/
+.DS_Store
+dist/

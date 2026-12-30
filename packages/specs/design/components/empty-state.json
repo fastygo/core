@@ -1,0 +1,127 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "EmptyState",
+  "description": "Centered empty state for no data, filtered results and forbidden access.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "align": "center",
+        "justify": "center",
+        "gap": 8,
+        "padding": {
+          "block": 24,
+          "inline": 16
+        },
+        "textAlign": "center",
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "block": 48,
+            "inline": 24
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "icon": {
+      "base": {
+        "width": {
+          "$token": "density.iconSizeLarge"
+        },
+        "height": {
+          "$token": "density.iconSizeLarge"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "inbox",
+        "position": "start"
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.title"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "description": {
+      "base": {
+        "typography": {
+          "$token": "typography.body"
+        },
+        "maxWidth": 480
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "actions": {
+      "base": {
+        "display": "flex",
+        "gap": 8,
+        "wrap": true,
+        "justify": "center",
+        "margin": {
+          "blockStart": 8
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "variants": {
+    "default": {},
+    "filtered": {
+      "icon": {
+        "base": {
+          "icon": {
+            "name": "search",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "forbidden": {
+      "icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.warning"
+          },
+          "icon": {
+            "name": "lock",
+            "position": "start"
+          }
+        }
+      }
+    }
+  }
+}

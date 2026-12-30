@@ -1,0 +1,21 @@
+{
+  "name": "@fastygo/core-ui",
+  "version": "0.0.0",
+  "description": "Generated UI8Kit primitives (Svelte 5) shared by admin core screens. Regenerate with bun run generate; do not edit by hand.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/fastygo/core.git", "directory": "packages/ui" },
+  "files": ["ui", "utils"],
+  "exports": {
+    ".": "./ui/index.svelte.ts",
+    "./utils": "./utils/index.ts",
+    "./utils/*": "./utils/*"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "peerDependencies": {
+    "svelte": "^5.19.0"
+  }
+}

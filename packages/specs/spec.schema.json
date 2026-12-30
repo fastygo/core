@@ -1,0 +1,2726 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity UI specifications",
+  "description": "Runtime-independent Adminity specifications. The validator selects a sub-schema by file path using x-files.",
+  "x-files": {
+    "design/tokens.json": "schema/design-tokens.schema.json",
+    "design/density.json": "schema/design-density.schema.json",
+    "design/typography.json": "schema/design-typography.schema.json",
+    "design/components/*.json": "schema/design-component.schema.json",
+    "design/modules/*/*.json": "schema/design-component.schema.json",
+    "components/*.json": "schema/component.schema.json",
+    "fields.json": "schema/fields.schema.json",
+    "layouts/*.json": "schema/layout.schema.json",
+    "screens/*.json": "schema/screen.schema.json",
+    "resources/*.json": "schema/resource.schema.json",
+    "i18n/{en,ru}.json": "schema/i18n.schema.json",
+    "icons.json": "schema/icons.schema.json",
+    "fixtures/*.json": "schema/fixture.schema.json"
+  },
+  "oneOf": [
+    {
+      "$ref": "schema/design-tokens.schema.json"
+    },
+    {
+      "$ref": "schema/design-density.schema.json"
+    },
+    {
+      "$ref": "schema/design-typography.schema.json"
+    },
+    {
+      "$ref": "schema/design-component.schema.json"
+    },
+    {
+      "$ref": "schema/component.schema.json"
+    },
+    {
+      "$ref": "schema/fields.schema.json"
+    },
+    {
+      "$ref": "schema/layout.schema.json"
+    },
+    {
+      "$ref": "schema/screen.schema.json"
+    },
+    {
+      "$ref": "schema/resource.schema.json"
+    },
+    {
+      "$ref": "schema/i18n.schema.json"
+    },
+    {
+      "$ref": "schema/icons.schema.json"
+    },
+    {
+      "$ref": "schema/fixture.schema.json"
+    }
+  ],
+  "$defs": {
+    "tokenRef": {
+      "type": "object",
+      "properties": {
+        "$token": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z0-9-]+)+$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "$token"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "$": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "$"
+      ]
+    },
+    "literalValue": {
+      "oneOf": [
+        {
+          "type": [
+            "boolean",
+            "integer",
+            "null"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:/#-]*$",
+          "description": "Non-visible identifier or route value. Visible text uses translation keys."
+        }
+      ]
+    },
+    "translation": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "t"
+      ]
+    },
+    "text": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/translation"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "value": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/translation"
+        },
+        {
+          "type": [
+            "boolean",
+            "integer",
+            "null"
+          ]
+        }
+      ]
+    },
+    "icon": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+          "x-icon": true
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/iconRef"
+            },
+            "end": {
+              "$ref": "#/$defs/iconRef"
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      ]
+    },
+    "iconRef": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+          "x-icon": true
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "length": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/tokenRef"
+        }
+      ],
+      "x-grid": "layout"
+    },
+    "innerLength": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/tokenRef"
+        }
+      ],
+      "x-grid": "inner"
+    },
+    "color": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/tokenRef"
+        }
+      ],
+      "x-tokenType": "color"
+    },
+    "padding": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "x-grid": "layout"
+        },
+        {
+          "$ref": "#/$defs/tokenRef",
+          "x-grid": "layout",
+          "x-tokenType": "spacing"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "inline": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "blockStart": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "blockEnd": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "inlineStart": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "inlineEnd": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      ]
+    },
+    "controlPadding": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "x-grid": "inner"
+        },
+        {
+          "$ref": "#/$defs/tokenRef",
+          "x-grid": "inner",
+          "x-tokenType": "spacing"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "inner"
+            },
+            "inline": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "inner"
+            },
+            "blockStart": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "inner"
+            },
+            "blockEnd": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "inner"
+            },
+            "inlineStart": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "inner"
+            },
+            "inlineEnd": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "inner"
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      ]
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "display": {
+          "enum": [
+            "block",
+            "inline",
+            "inline-block",
+            "flex",
+            "inline-flex",
+            "grid",
+            "none"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "row",
+            "column"
+          ]
+        },
+        "wrap": {
+          "type": "boolean"
+        },
+        "align": {
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        "justify": {
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "between",
+            "around"
+          ]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "span": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "grow": {
+          "type": "boolean"
+        },
+        "overflow": {
+          "enum": [
+            "visible",
+            "hidden",
+            "auto",
+            "scroll"
+          ]
+        },
+        "position": {
+          "enum": [
+            "static",
+            "relative",
+            "sticky",
+            "absolute",
+            "fixed"
+          ]
+        },
+        "width": {
+          "oneOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            {
+              "enum": [
+                "auto",
+                "full"
+              ]
+            }
+          ]
+        },
+        "height": {
+          "oneOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            {
+              "enum": [
+                "auto",
+                "full"
+              ]
+            }
+          ]
+        },
+        "minWidth": {
+          "oneOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            {
+              "const": "trigger"
+            }
+          ]
+        },
+        "maxWidth": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-grid": "layout"
+        },
+        "minHeight": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-grid": "layout"
+        },
+        "maxHeight": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-grid": "layout"
+        },
+        "padding": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "x-grid": "layout"
+            },
+            {
+              "$ref": "#/$defs/tokenRef",
+              "x-grid": "layout",
+              "x-tokenType": "spacing"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "block": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "inline": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "blockStart": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "blockEnd": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "inlineStart": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "inlineEnd": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                }
+              },
+              "additionalProperties": false,
+              "minProperties": 1
+            }
+          ]
+        },
+        "margin": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "x-grid": "layout"
+            },
+            {
+              "$ref": "#/$defs/tokenRef",
+              "x-grid": "layout",
+              "x-tokenType": "spacing"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "block": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "inline": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "blockStart": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "blockEnd": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "inlineStart": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                },
+                "inlineEnd": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "$ref": "#/$defs/tokenRef"
+                    }
+                  ],
+                  "x-grid": "layout"
+                }
+              },
+              "additionalProperties": false,
+              "minProperties": 1
+            }
+          ]
+        },
+        "gap": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-grid": "layout"
+        },
+        "radius": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "enum": [
+                0,
+                4,
+                8,
+                12,
+                16
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-tokenType": "radius"
+            }
+          ]
+        },
+        "background": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-tokenType": "color"
+        },
+        "foreground": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-tokenType": "color"
+        },
+        "borderColor": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-tokenType": "color"
+        },
+        "borderWidth": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Thickness in logical pixels; exempt from the spacing grid."
+        },
+        "focusColor": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-tokenType": "color"
+        },
+        "focusWidth": {
+          "type": "integer",
+          "enum": [
+            0,
+            2
+          ]
+        },
+        "focusOffset": {
+          "type": "integer",
+          "enum": [
+            0,
+            2
+          ]
+        },
+        "shadow": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-tokenType": "shadow"
+        },
+        "typography": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-tokenType": "typography"
+        },
+        "textAlign": {
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ]
+        },
+        "opacity": {
+          "enum": [
+            "full",
+            "muted",
+            "disabled"
+          ]
+        },
+        "cursor": {
+          "enum": [
+            "default",
+            "pointer",
+            "text",
+            "not-allowed"
+          ]
+        },
+        "indicator": {
+          "type": "object",
+          "properties": {
+            "thickness": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Thickness in logical pixels; exempt from the spacing grid."
+            },
+            "position": {
+              "enum": [
+                "top",
+                "bottom",
+                "start",
+                "end"
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/tokenRef"
+                }
+              ],
+              "x-tokenType": "color"
+            }
+          },
+          "required": [
+            "thickness",
+            "position",
+            "color"
+          ],
+          "additionalProperties": false
+        },
+        "touchTargetHeight": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-grid": "layout"
+        },
+        "icon": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "x-icon": "registry-or-file"
+            },
+            "position": {
+              "enum": [
+                "start",
+                "end"
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "position"
+          ],
+          "additionalProperties": false
+        },
+        "offset": {
+          "description": "Distance in logical pixels between a floating overlay and its trigger.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/tokenRef"
+            }
+          ],
+          "x-grid": "overlay-offset"
+        },
+        "truncate": {
+          "type": "object",
+          "properties": {
+            "ellipsis": {
+              "type": "boolean",
+              "description": "Show an ellipsis when text overflows; otherwise clip."
+            },
+            "lines": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Maximum number of visible lines."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "ellipsis",
+            "lines"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "exists": {
+              "$ref": "#/$defs/binding"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "exists"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "equals": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/binding"
+                  },
+                  {
+                    "$ref": "#/$defs/literalValue"
+                  }
+                ]
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "equals"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "not"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "any"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "permission": {
+              "type": "string",
+              "pattern": "^(?:[a-zA-Z0-9_-]+/)?[a-zA-Z0-9_.*-]+(?:\\.[a-zA-Z]+)?$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "permission"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "media": {
+              "type": "object",
+              "properties": {
+                "pointer": {
+                  "enum": [
+                    "coarse",
+                    "fine"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pointer"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "media"
+          ]
+        }
+      ]
+    },
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/element"
+        },
+        {
+          "$ref": "#/$defs/conditional"
+        },
+        {
+          "$ref": "#/$defs/repeat"
+        },
+        {
+          "$ref": "#/$defs/slot"
+        }
+      ]
+    },
+    "element": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "design": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "variant": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "size": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "as": {
+          "enum": [
+            "div",
+            "section",
+            "header",
+            "main",
+            "aside",
+            "nav",
+            "footer",
+            "article",
+            "ul",
+            "ol",
+            "li",
+            "table",
+            "thead",
+            "tbody",
+            "tfoot",
+            "tr",
+            "th",
+            "td",
+            "dl",
+            "dt",
+            "dd",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "p",
+            "span",
+            "fieldset"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          }
+        },
+        "on": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "click",
+              "change",
+              "input",
+              "submit",
+              "close",
+              "open",
+              "select"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          }
+        },
+        "visible": {
+          "$ref": "#/$defs/condition"
+        },
+        "disabled": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/condition"
+            }
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          }
+        },
+        "keyboard": {
+          "$ref": "#/$defs/viewKeyboard"
+        },
+        "aria": {
+          "$ref": "#/$defs/aria"
+        },
+        "bind": {
+          "$ref": "#/$defs/bind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "use"
+      ]
+    },
+    "conditional": {
+      "type": "object",
+      "properties": {
+        "when": {
+          "$ref": "#/$defs/condition"
+        },
+        "then": {
+          "$ref": "#/$defs/node"
+        },
+        "else": {
+          "$ref": "#/$defs/node"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "when",
+        "then"
+      ]
+    },
+    "repeat": {
+      "type": "object",
+      "properties": {
+        "each": {
+          "$ref": "#/$defs/binding"
+        },
+        "as": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+        },
+        "key": {
+          "$ref": "#/$defs/binding"
+        },
+        "do": {
+          "$ref": "#/$defs/node"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "each",
+        "as",
+        "do"
+      ]
+    },
+    "slot": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+        },
+        "fallback": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "slot"
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "api"
+            },
+            "operation": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/value"
+              },
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              }
+            },
+            "confirm": {
+              "$ref": "#/$defs/translation"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "operation"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "navigate"
+            },
+            "route": {
+              "type": "string",
+              "pattern": "^/[A-Za-z0-9_./:-]*$"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/value"
+              },
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "route"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "event"
+            },
+            "event": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event"
+          ]
+        }
+      ]
+    },
+    "dataSource": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "operation"
+      ]
+    },
+    "field": {
+      "type": "object",
+      "properties": {
+        "control": {
+          "enum": [
+            "input",
+            "textarea",
+            "rich-text",
+            "email",
+            "url",
+            "toggle",
+            "checkbox",
+            "number",
+            "money",
+            "decimal",
+            "date",
+            "datetime",
+            "select",
+            "radio",
+            "belongs-to",
+            "many-to-many",
+            "json",
+            "media",
+            "readonly"
+          ]
+        },
+        "cell": {
+          "enum": [
+            "text",
+            "rich-text",
+            "toggle",
+            "badge",
+            "number",
+            "money",
+            "date",
+            "datetime",
+            "belongs-to",
+            "many-to-many",
+            "json",
+            "media"
+          ]
+        },
+        "filter": {
+          "enum": [
+            "none",
+            "equals",
+            "contains",
+            "range",
+            "date-range",
+            "relation"
+          ]
+        },
+        "format": {
+          "enum": [
+            "plain",
+            "text",
+            "number",
+            "money-minor",
+            "money-major",
+            "date",
+            "datetime",
+            "relative",
+            "boolean",
+            "json"
+          ]
+        },
+        "currencyField": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]*$"
+        },
+        "fullWidth": {
+          "type": "boolean"
+        },
+        "tones": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "neutral",
+              "positive",
+              "warning",
+              "danger"
+            ]
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "label": {
+          "$ref": "#/$defs/translation"
+        },
+        "help": {
+          "$ref": "#/$defs/translation"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "readonly": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "designKeyboard": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9])$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "oneOf": [
+              {
+                "enum": [
+                  "open",
+                  "close",
+                  "toggle",
+                  "activate",
+                  "select",
+                  "clear",
+                  "focus-next",
+                  "focus-previous",
+                  "focus-first",
+                  "focus-last",
+                  "focus",
+                  "increment",
+                  "decrement",
+                  "submit"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "component": {
+                    "enum": [
+                      "open",
+                      "close",
+                      "toggle",
+                      "activate",
+                      "select",
+                      "clear",
+                      "focus-next",
+                      "focus-previous",
+                      "focus-first",
+                      "focus-last",
+                      "focus",
+                      "increment",
+                      "decrement",
+                      "submit"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "focus": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "preventDefault": {
+                    "type": "boolean"
+                  },
+                  "stopPropagation": {
+                    "type": "boolean"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/condition"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "component"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                  },
+                  "focus": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "preventDefault": {
+                    "type": "boolean"
+                  },
+                  "stopPropagation": {
+                    "type": "boolean"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/condition"
+                  },
+                  "params": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/value"
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "action"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "open",
+                    "close",
+                    "toggle",
+                    "activate",
+                    "select",
+                    "clear",
+                    "focus-next",
+                    "focus-previous",
+                    "focus-first",
+                    "focus-last",
+                    "focus",
+                    "increment",
+                    "decrement",
+                    "submit"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "enum": [
+                        "open",
+                        "close",
+                        "toggle",
+                        "activate",
+                        "select",
+                        "clear",
+                        "focus-next",
+                        "focus-previous",
+                        "focus-first",
+                        "focus-last",
+                        "focus",
+                        "increment",
+                        "decrement",
+                        "submit"
+                      ]
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "preventDefault": {
+                      "type": "boolean"
+                    },
+                    "stopPropagation": {
+                      "type": "boolean"
+                    },
+                    "when": {
+                      "$ref": "#/$defs/condition"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "component"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "preventDefault": {
+                      "type": "boolean"
+                    },
+                    "stopPropagation": {
+                      "type": "boolean"
+                    },
+                    "when": {
+                      "$ref": "#/$defs/condition"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "additionalProperties": {
+                        "$ref": "#/$defs/value"
+                      }
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "action"
+                  ]
+                }
+              ]
+            },
+            "minItems": 1
+          }
+        ]
+      },
+      "minProperties": 1
+    },
+    "viewKeyboard": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(?:(?:Ctrl|Shift|Alt|Meta|Mod)\\+){0,4}(?:Enter|Escape|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F(?:[1-9]|1[0-2])|[A-Z0-9])$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                  },
+                  "focus": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "preventDefault": {
+                    "type": "boolean"
+                  },
+                  "stopPropagation": {
+                    "type": "boolean"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/condition"
+                  },
+                  "params": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/value"
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "action"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "component": {
+                    "enum": [
+                      "open",
+                      "close",
+                      "toggle",
+                      "activate",
+                      "select",
+                      "clear",
+                      "focus-next",
+                      "focus-previous",
+                      "focus-first",
+                      "focus-last",
+                      "focus",
+                      "increment",
+                      "decrement",
+                      "submit"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "focus": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "preventDefault": {
+                    "type": "boolean"
+                  },
+                  "stopPropagation": {
+                    "type": "boolean"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/condition"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "component"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "preventDefault": {
+                      "type": "boolean"
+                    },
+                    "stopPropagation": {
+                      "type": "boolean"
+                    },
+                    "when": {
+                      "$ref": "#/$defs/condition"
+                    },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                      },
+                      "additionalProperties": {
+                        "$ref": "#/$defs/value"
+                      }
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "action"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "enum": [
+                        "open",
+                        "close",
+                        "toggle",
+                        "activate",
+                        "select",
+                        "clear",
+                        "focus-next",
+                        "focus-previous",
+                        "focus-first",
+                        "focus-last",
+                        "focus",
+                        "increment",
+                        "decrement",
+                        "submit"
+                      ]
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "preventDefault": {
+                      "type": "boolean"
+                    },
+                    "stopPropagation": {
+                      "type": "boolean"
+                    },
+                    "when": {
+                      "$ref": "#/$defs/condition"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "component"
+                  ]
+                }
+              ]
+            },
+            "minItems": 1
+          }
+        ]
+      },
+      "minProperties": 1
+    },
+    "aria": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "alert",
+            "alertdialog",
+            "article",
+            "banner",
+            "button",
+            "cell",
+            "checkbox",
+            "columnheader",
+            "combobox",
+            "complementary",
+            "contentinfo",
+            "dialog",
+            "document",
+            "feed",
+            "figure",
+            "form",
+            "grid",
+            "gridcell",
+            "group",
+            "heading",
+            "img",
+            "list",
+            "listbox",
+            "listitem",
+            "log",
+            "main",
+            "menu",
+            "menubar",
+            "menuitem",
+            "menuitemcheckbox",
+            "menuitemradio",
+            "navigation",
+            "none",
+            "note",
+            "option",
+            "presentation",
+            "progressbar",
+            "radio",
+            "radiogroup",
+            "region",
+            "row",
+            "rowgroup",
+            "rowheader",
+            "search",
+            "searchbox",
+            "separator",
+            "slider",
+            "spinbutton",
+            "status",
+            "switch",
+            "tab",
+            "table",
+            "tablist",
+            "tabpanel",
+            "textbox",
+            "toolbar",
+            "tooltip",
+            "tree",
+            "treeitem"
+          ]
+        },
+        "attributes": {
+          "type": "object",
+          "properties": {
+            "aria-label": {
+              "$ref": "#/$defs/text"
+            },
+            "aria-description": {
+              "$ref": "#/$defs/text"
+            },
+            "aria-roledescription": {
+              "$ref": "#/$defs/text"
+            },
+            "aria-valuetext": {
+              "$ref": "#/$defs/text"
+            },
+            "aria-placeholder": {
+              "$ref": "#/$defs/text"
+            },
+            "aria-keyshortcuts": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9+ ]+$"
+            },
+            "aria-current": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "page",
+                    "step",
+                    "location",
+                    "date",
+                    "time",
+                    "true",
+                    "false"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-haspopup": {
+              "oneOf": [
+                {
+                  "enum": [
+                    false,
+                    "menu",
+                    "listbox",
+                    "tree",
+                    "grid",
+                    "dialog",
+                    "true"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-checked": {
+              "oneOf": [
+                {
+                  "enum": [
+                    true,
+                    false,
+                    "mixed"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-pressed": {
+              "oneOf": [
+                {
+                  "enum": [
+                    true,
+                    false,
+                    "mixed"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-invalid": {
+              "oneOf": [
+                {
+                  "enum": [
+                    true,
+                    false,
+                    "grammar",
+                    "spelling"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-sort": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "ascending",
+                    "descending",
+                    "none",
+                    "other"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-autocomplete": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "none",
+                    "inline",
+                    "list",
+                    "both"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-orientation": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "horizontal",
+                    "vertical"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-expanded": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-selected": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-disabled": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-hidden": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-busy": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-required": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-readonly": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-modal": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-multiselectable": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-multiline": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-activedescendant": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-controls": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-describedby": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-details": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-errormessage": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-labelledby": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-owns": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-flowto": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-valuenow": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-valuemin": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-valuemax": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-level": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-posinset": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-setsize": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-colindex": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-colcount": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-rowindex": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            },
+            "aria-rowcount": {
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/binding"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        },
+        "live": {
+          "type": "object",
+          "properties": {
+            "politeness": {
+              "enum": [
+                "off",
+                "polite",
+                "assertive"
+              ]
+            },
+            "atomic": {
+              "type": "boolean"
+            },
+            "relevant": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "additions",
+                  "removals",
+                  "text",
+                  "all"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "politeness"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "bind": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/value"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ]
+          },
+          "minProperties": 1
+        }
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "$": {
+                "type": "string",
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+              },
+              "mode": {
+                "enum": [
+                  "read",
+                  "write",
+                  "two-way"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "$",
+              "mode"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+              },
+              "mode": {
+                "enum": [
+                  "read",
+                  "write",
+                  "two-way"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "field",
+              "mode"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*(?:\\.[a-zA-Z0-9_-]+)*$"
+              },
+              "mode": {
+                "enum": [
+                  "read",
+                  "write",
+                  "two-way"
+                ]
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/value"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "operation",
+              "field",
+              "mode"
+            ]
+          }
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+        "not": {
+          "enum": [
+            "constructor",
+            "prototype",
+            "__proto__"
+          ]
+        }
+      },
+      "minProperties": 1
+    }
+  }
+}

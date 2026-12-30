@@ -1,0 +1,79 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Avatar",
+  "description": "Round avatar or initials, 24px small, 32px default and 40px large.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "overflow": "hidden",
+        "width": {
+          "$token": "size.avatar"
+        },
+        "height": {
+          "$token": "size.avatar"
+        },
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.secondary"
+        },
+        "foreground": {
+          "$token": "color.secondary-foreground"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        }
+      }
+    }
+  },
+  "sizes": {
+    "sm": {
+      "root": {
+        "base": {
+          "width": {
+            "$token": "size.avatar-sm"
+          },
+          "height": {
+            "$token": "size.avatar-sm"
+          }
+        }
+      }
+    },
+    "default": {},
+    "lg": {
+      "root": {
+        "base": {
+          "width": {
+            "$token": "size.avatar-lg"
+          },
+          "height": {
+            "$token": "size.avatar-lg"
+          },
+          "typography": {
+            "$token": "typography.label"
+          }
+        }
+      }
+    }
+  }
+}

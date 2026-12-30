@@ -1,0 +1,64 @@
+{
+  "specVersion": 1,
+  "kind": "screen",
+  "id": "topbar",
+  "description": "Initial stub for the top bar.",
+  "actions": {
+    "openMenu": {
+      "type": "event",
+      "event": "openMenu"
+    },
+    "openSearch": {
+      "type": "event",
+      "event": "openSearch"
+    },
+    "openNotifications": {
+      "type": "event",
+      "event": "openNotifications"
+    }
+  },
+  "view": {
+    "use": "Box",
+    "as": "header",
+    "children": [
+      {
+        "use": "Button",
+        "variant": "ghost",
+        "icon": "list",
+        "label": {
+          "t": "topbar.menu"
+        },
+        "on": {
+          "click": "openMenu"
+        }
+      },
+      {
+        "use": "Button",
+        "variant": "ghost",
+        "icon": {
+          "start": "search"
+        },
+        "text": {
+          "t": "topbar.search"
+        },
+        "label": {
+          "t": "topbar.search"
+        },
+        "on": {
+          "click": "openSearch"
+        }
+      },
+      {
+        "use": "Button",
+        "variant": "ghost",
+        "icon": "bell",
+        "label": {
+          "t": "topbar.notifications"
+        },
+        "on": {
+          "click": "openNotifications"
+        }
+      }
+    ]
+  }
+}

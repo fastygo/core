@@ -1,0 +1,12 @@
+{
+  "name": "@fastygo/core-tokens",
+  "version": "0.0.0",
+  "description": "Admin core design tokens and skins (Sky, Minimal, Grafite; light and dark).",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/fastygo/core.git", "directory": "packages/tokens" },
+  "files": ["tokens.css", "skins", "README.md"],
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./skins/*": "./skins/*"
+  }
+}

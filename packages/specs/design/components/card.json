@@ -1,0 +1,153 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Card",
+  "description": "Card surface; padding is 16px on mobile and density.cardPadding from md. Card gap is density.cardGap on desktop and 16px on mobile.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "shadow": {
+          "$token": "shadow.sm"
+        },
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "header": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "padding": 16,
+        "borderColor": {
+          "$token": "color.border"
+        }
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": 16
+        }
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.title"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "description": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "body": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "density.fieldGap"
+        },
+        "padding": 16
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": 16
+        }
+      }
+    },
+    "footer": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "padding": 16,
+        "borderColor": {
+          "$token": "color.border"
+        }
+      },
+      "responsive": {
+        "md": {
+          "padding": {
+            "$token": "density.cardPadding"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {
+          "padding": 16
+        }
+      }
+    }
+  },
+  "variants": {
+    "default": {},
+    "stat": {
+      "body": {
+        "base": {
+          "gap": 8
+        }
+      },
+      "title": {
+        "base": {
+          "typography": {
+            "$token": "typography.stat"
+          }
+        }
+      }
+    }
+  }
+}

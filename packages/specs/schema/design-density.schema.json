@@ -1,0 +1,826 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity spec: design-density",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "density"
+    },
+    "description": {
+      "type": "string"
+    },
+    "default": {
+      "enum": [
+        "comfortable",
+        "compact"
+      ]
+    },
+    "densities": {
+      "type": "object",
+      "properties": {
+        "comfortable": {
+          "type": "object",
+          "properties": {
+            "controlHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "controlPadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-grid": "inner"
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef",
+                  "x-grid": "inner",
+                  "x-tokenType": "spacing"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "block": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "inline": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "blockStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "blockEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "inlineStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "inlineEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "minProperties": 1
+                }
+              ]
+            },
+            "smallControlHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "touchTargetHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout",
+              "description": "Minimum interactive hit area on mobile; at least 48 logical pixels.",
+              "x-touch": "mobile"
+            },
+            "iconSize": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "iconSizeLarge": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "topbarHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "sidebarWidth": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "tableHeaderHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "tableRowHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "tableCellPadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-grid": "layout"
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef",
+                  "x-grid": "layout",
+                  "x-tokenType": "spacing"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "block": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "inline": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "blockStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "blockEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "inlineStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "inlineEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "minProperties": 1
+                }
+              ]
+            },
+            "pagePadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "pagePaddingDesktop": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "cardPadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "sectionGap": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "fieldGap": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            }
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "$ref": "../spec.schema.json#/$defs/tokenRef"
+              }
+            ],
+            "x-grid": "layout"
+          },
+          "required": [
+            "controlHeight",
+            "controlPadding"
+          ],
+          "propertyNames": {
+            "pattern": "^[a-z][a-zA-Z0-9]*$",
+            "not": {
+              "enum": [
+                "class",
+                "className",
+                "style",
+                "css",
+                "selector",
+                "selectors",
+                "constructor",
+                "prototype"
+              ]
+            }
+          }
+        },
+        "compact": {
+          "type": "object",
+          "properties": {
+            "controlHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "controlPadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-grid": "inner"
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef",
+                  "x-grid": "inner",
+                  "x-tokenType": "spacing"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "block": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "inline": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "blockStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "blockEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "inlineStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    },
+                    "inlineEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "inner"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "minProperties": 1
+                }
+              ]
+            },
+            "smallControlHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "touchTargetHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout",
+              "description": "Minimum interactive hit area on mobile; at least 48 logical pixels.",
+              "x-touch": "mobile"
+            },
+            "iconSize": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "iconSizeLarge": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "topbarHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "sidebarWidth": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "tableHeaderHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "tableRowHeight": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "tableCellPadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-grid": "layout"
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef",
+                  "x-grid": "layout",
+                  "x-tokenType": "spacing"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "block": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "inline": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "blockStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "blockEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "inlineStart": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    },
+                    "inlineEnd": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "$ref": "../spec.schema.json#/$defs/tokenRef"
+                        }
+                      ],
+                      "x-grid": "layout"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "minProperties": 1
+                }
+              ]
+            },
+            "pagePadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "pagePaddingDesktop": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "cardPadding": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "sectionGap": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            },
+            "fieldGap": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "../spec.schema.json#/$defs/tokenRef"
+                }
+              ],
+              "x-grid": "layout"
+            }
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "$ref": "../spec.schema.json#/$defs/tokenRef"
+              }
+            ],
+            "x-grid": "layout"
+          },
+          "required": [
+            "controlHeight",
+            "controlPadding"
+          ],
+          "propertyNames": {
+            "pattern": "^[a-z][a-zA-Z0-9]*$",
+            "not": {
+              "enum": [
+                "class",
+                "className",
+                "style",
+                "css",
+                "selector",
+                "selectors",
+                "constructor",
+                "prototype"
+              ]
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "comfortable",
+        "compact"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "kind",
+    "default",
+    "densities"
+  ]
+}

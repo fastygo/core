@@ -1,0 +1,136 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "TopBar",
+  "description": "Top bar; the menu button opens the navigation Sheet below 1024px.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8,
+        "position": "sticky",
+        "width": "full",
+        "height": {
+          "$token": "density.topbarHeight"
+        },
+        "padding": {
+          "inline": 16
+        },
+        "background": {
+          "$token": "color.background"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "indicator": {
+          "thickness": 1,
+          "position": "bottom",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "responsive": {
+        "lg": {
+          "padding": {
+            "inline": 24
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "menu-button": {
+      "base": {
+        "display": "inline-flex",
+        "width": {
+          "$token": "density.controlHeight"
+        },
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "align": "center",
+        "justify": "center",
+        "radius": {
+          "$token": "radius.default"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "display": "none",
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        }
+      },
+      "noJs": {
+        "element": "link",
+        "serverParam": "menu",
+        "fallback": {
+          "behavior": "navigate"
+        }
+      },
+      "icon": {
+        "name": "list",
+        "position": "start"
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.title"
+        },
+        "grow": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "actions": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "serverParam": "menu",
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

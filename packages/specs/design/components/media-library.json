@@ -1,0 +1,383 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "MediaLibrary",
+  "description": "Media library and picker for Entity v3 media records, based on the Adminity Media screen. The picker returns the media URL and alt text to the EditorY image dialog.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "density.sectionGap"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "toolbar": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "wrap": true,
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "dropzone": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "align": "center",
+        "justify": "center",
+        "gap": 8,
+        "minHeight": 120,
+        "padding": 24,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.input"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "textAlign": "center"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "hover": {
+          "borderColor": {
+            "$token": "color.ring"
+          },
+          "background": {
+            "$token": "color.accent"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "active": {
+          "borderColor": {
+            "$token": "color.primary"
+          },
+          "background": {
+            "$token": "color.accent"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "error": {
+          "borderColor": {
+            "$token": "color.destructive"
+          },
+          "foreground": {
+            "$token": "color.destructive"
+          }
+        },
+        "loading": {
+          "opacity": "muted"
+        }
+      },
+      "noJs": {
+        "element": "form",
+        "serverParam": "file",
+        "fallback": {
+          "behavior": "submit"
+        }
+      },
+      "icon": {
+        "name": "upload",
+        "position": "start"
+      }
+    },
+    "grid": {
+      "base": {
+        "display": "grid",
+        "gap": 16
+      },
+      "responsive": {
+        "sm": {
+          "columns": 2
+        },
+        "md": {
+          "columns": 3
+        },
+        "lg": {
+          "columns": 4
+        },
+        "xl": {
+          "columns": 6
+        }
+      },
+      "density": {
+        "comfortable": {
+          "gap": 24
+        },
+        "compact": {
+          "gap": 16
+        }
+      }
+    },
+    "media-tile": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 8,
+        "padding": 16,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "shadow": {
+          "$token": "shadow.sm"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "borderColor": {
+            "$token": "color.ring"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "selected": {
+          "borderColor": {
+            "$token": "color.primary"
+          },
+          "background": {
+            "$token": "color.accent"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "loading": {
+          "opacity": "muted"
+        },
+        "error": {
+          "borderColor": {
+            "$token": "color.destructive"
+          }
+        }
+      },
+      "noJs": {
+        "element": "link",
+        "fallback": {
+          "behavior": "navigate"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "thumbnail": {
+      "base": {
+        "width": "full",
+        "height": 120,
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "overflow": "hidden",
+        "display": "flex",
+        "align": "center",
+        "justify": "center"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "tile-name": {
+      "base": {
+        "typography": {
+          "$token": "typography.body-strong"
+        },
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "tile-meta": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "tile-actions": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "selection-check": {
+      "base": {
+        "position": "absolute",
+        "width": {
+          "$token": "size.checkbox"
+        },
+        "height": {
+          "$token": "size.checkbox"
+        },
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "background": {
+          "$token": "color.primary"
+        },
+        "foreground": {
+          "$token": "color.primary-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "check",
+        "position": "start"
+      }
+    },
+    "picker-dialog": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 16,
+        "width": "full",
+        "maxWidth": 960,
+        "padding": 16,
+        "radius": {
+          "$token": "radius.lg"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.popover"
+        },
+        "foreground": {
+          "$token": "color.popover-foreground"
+        },
+        "shadow": {
+          "$token": "shadow.lg"
+        }
+      },
+      "responsive": {
+        "md": {
+          "padding": 24
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "noJs": {
+        "element": "form",
+        "serverParam": [
+          "picker",
+          "return"
+        ],
+        "fallback": {
+          "behavior": "submit"
+        }
+      }
+    },
+    "picker-footer": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "justify": "end",
+        "gap": 8,
+        "wrap": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "form",
+    "serverParam": [
+      "picker",
+      "return"
+    ],
+    "fallback": {
+      "behavior": "submit"
+    }
+  }
+}

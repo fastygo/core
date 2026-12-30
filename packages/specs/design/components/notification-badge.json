@@ -1,0 +1,53 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "NotificationBadge",
+  "description": "Unread count anchored to the top-right corner of the notification bell.",
+  "primitive": "Text",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "position": "absolute",
+        "padding": {
+          "block": 0,
+          "inline": 4
+        },
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.primary"
+        },
+        "foreground": {
+          "$token": "color.primary-foreground"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        },
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {
+          "height": {
+            "$token": "density.notificationBadgeSize"
+          },
+          "minWidth": {
+            "$token": "density.notificationBadgeSize"
+          }
+        },
+        "compact": {
+          "height": {
+            "$token": "density.notificationBadgeSize"
+          },
+          "minWidth": {
+            "$token": "density.notificationBadgeSize"
+          }
+        }
+      }
+    }
+  }
+}

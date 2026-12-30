@@ -1,0 +1,12 @@
+{
+  "specVersion": 1,
+  "kind": "fields",
+  "types": {
+    "string": {
+      "control": "input",
+      "cell": "text",
+      "filter": "equals",
+      "format": "plain"
+    }
+  }
+}

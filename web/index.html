@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Adminity</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c84d00'/%3E%3C/svg%3E" />
+    <script nonce="__CSP_NONCE__">
+      // Apply the saved theme and skin before the first paint, so there is no flash.
+      (function () {
+        try {
+          var t = localStorage.getItem("adminity.theme") || "system";
+          var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.dataset.skin = localStorage.getItem("adminity.skin") || "sky";
+          document.documentElement.dataset.density = localStorage.getItem("adminity.density") || "comfortable";
+          var l = localStorage.getItem("adminity.locale");
+          if (l) document.documentElement.lang = l;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

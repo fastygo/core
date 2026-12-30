@@ -1,0 +1,130 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Badge",
+  "description": "Status badge and filter chip with pill corners.",
+  "primitive": "Text",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "gap": 8,
+        "padding": {
+          "block": 4,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.secondary"
+        },
+        "foreground": {
+          "$token": "color.secondary-foreground"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        }
+      },
+      "density": {
+        "comfortable": {
+          "height": {
+            "$token": "density.badgeHeight"
+          }
+        },
+        "compact": {
+          "height": {
+            "$token": "density.badgeHeight"
+          }
+        }
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "selected": {
+          "borderWidth": 1,
+          "borderColor": {
+            "$token": "color.ring"
+          }
+        }
+      }
+    }
+  },
+  "defaultVariant": "neutral",
+  "variants": {
+    "neutral": {},
+    "primary": {
+      "root": {
+        "base": {
+          "background": {
+            "$token": "color.primary"
+          },
+          "foreground": {
+            "$token": "color.primary-foreground"
+          }
+        }
+      }
+    },
+    "success": {
+      "root": {
+        "base": {
+          "background": {
+            "$token": "color.success-soft"
+          },
+          "foreground": {
+            "$token": "color.success"
+          }
+        }
+      }
+    },
+    "warning": {
+      "root": {
+        "base": {
+          "background": {
+            "$token": "color.warning-soft"
+          },
+          "foreground": {
+            "$token": "color.warning"
+          }
+        }
+      }
+    },
+    "danger": {
+      "root": {
+        "base": {
+          "background": {
+            "$token": "color.danger-soft"
+          },
+          "foreground": {
+            "$token": "color.danger"
+          }
+        }
+      }
+    },
+    "outline": {
+      "root": {
+        "base": {
+          "background": {
+            "$token": "color.background"
+          },
+          "foreground": {
+            "$token": "color.foreground"
+          },
+          "borderWidth": 1,
+          "borderColor": {
+            "$token": "color.border"
+          }
+        }
+      }
+    }
+  }
+}

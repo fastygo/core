@@ -1,0 +1,256 @@
+<?php
+
+declare(strict_types=1);
+
+namespace __NAMESPACE__;
+
+/**
+ * UI8Kit PHP runtime helpers used by the generated Twig and Latte templates.
+ * One implementation of every decision-table primitive; mirrors
+ * runtime/go/expr.go + utils.go and runtime/ts/expr.ts so all runtimes
+ * resolve defaults identically. Variadic Go helpers take arrays here so
+ * Twig and Latte call them with the same shape.
+ */
+final class Rt
+{
+    private static function s(mixed $v): string
+    {
+        return is_bool($v) ? ($v ? 'true' : 'false') : (string) ($v ?? '');
+    }
+
+    /** cn = clsx join + tailwind-merge conflict resolution (CnMerge, port of cn_merge.go). */
+    public static function cn(array $classes): string
+    {
+        return CnMerge::merge(array_map([self::class, 's'], $classes));
+    }
+
+    /** Omit-if-empty attribute value: blank → null so the attribute is dropped. */
+    public static function orNull(mixed $v): ?string
+    {
+        $s = self::s($v);
+        return trim($s) === '' ? null : $s;
+    }
+
+    public static function isSetStr(mixed $v): bool
+    {
+        return trim(self::s($v)) !== '';
+    }
+
+    public static function defaultIfEmpty(mixed $v, string $fallback): string
+    {
+        $t = trim(self::s($v));
+        return $t === '' ? $fallback : $t;
+    }
+
+    public static function oneOfOr(mixed $v, string $fallback, array $allowed): string
+    {
+        $t = trim(self::s($v));
+        return in_array($t, $allowed, true) ? $t : $fallback;
+    }
+
+    public static function oneOfOrLower(mixed $v, string $fallback, array $allowed): string
+    {
+        return self::oneOfOr(strtolower(trim(self::s($v))), $fallback, $allowed);
+    }
+
+    /** Decision table: mapping[trim(v)] ?? fallback. */
+    public static function mapOr(mixed $v, array $mapping, string $fallback): string
+    {
+        $k = trim(self::s($v));
+        return array_key_exists($k, $mapping) ? (string) $mapping[$k] : $fallback;
+    }
+
+    public static function mapOrLower(mixed $v, array $mapping, string $fallback): string
+    {
+        return self::mapOr(strtolower(trim(self::s($v))), $mapping, $fallback);
+    }
+
+    /** Integer decision table: mapping[v] ?? fallback. */
+    public static function intMapOr(mixed $v, array $mapping, string $fallback): string
+    {
+        $k = (int) ($v ?? 0);
+        return array_key_exists($k, $mapping) ? (string) $mapping[$k] : $fallback;
+    }
+
+    /** ARIA state stringification: always 'true'/'false', never omitted. */
+    public static function boolStr(mixed $v): string
+    {
+        return $v ? 'true' : 'false';
+    }
+
+    /** Tri-state ARIA state: 'true'/'false' when set, '' when null (attribute omitted). */
+    public static function optBoolStr(mixed $v): string
+    {
+        return $v === null ? '' : ($v ? 'true' : 'false');
+    }
+
+    /** Concatenation of trimmed parts (icon Prefix + Name). */
+    public static function concatTrim(array $parts): string
+    {
+        $out = '';
+        foreach ($parts as $p) {
+            $out .= trim(self::s($p));
+        }
+        return $out;
+    }
+
+    /** Returns tag when allowed for the group, otherwise fallback (tag groups: Tags::GROUPS). */
+    public static function resolveTag(mixed $tag, string $fallback, string $group): string
+    {
+        $t = strtolower(trim(self::s($tag)));
+        if ($t === '') {
+            return $fallback;
+        }
+        return in_array($t, Tags::GROUPS[$group] ?? [], true) ? $t : $fallback;
+    }
+
+    /**
+     * Merge recipe base, keyed variant selections, compound variants and tail
+     * classes (Go Compose). Recipe shape is *.variants.json: base, keys,
+     * defaults, byKey, compound. Unknown choices are silently dropped.
+     */
+    public static function compose(array $recipe, array $selection, array $extra = []): string
+    {
+        $parts = [];
+        $base = trim((string) ($recipe['base'] ?? ''));
+        if ($base !== '') {
+            $parts[] = $base;
+        }
+        $pick = static function (string $key) use ($recipe, $selection): string {
+            $choice = trim(self::s($selection[$key] ?? ''));
+            return $choice !== '' ? $choice : trim((string) ($recipe['defaults'][$key] ?? ''));
+        };
+        foreach (($recipe['keys'] ?? []) as $key) {
+            $choices = $recipe['byKey'][$key] ?? null;
+            if ($choices === null) {
+                continue;
+            }
+            $choice = $pick($key);
+            if ($choice === '') {
+                if (count($choices) > 0) {
+                    throw new \LogicException("[compose] missing default for key \"$key\"");
+                }
+                continue;
+            }
+            $cls = $choices[$choice] ?? null;
+            if ($cls !== null && trim((string) $cls) !== '') {
+                $parts[] = (string) $cls;
+            }
+        }
+        foreach (($recipe['compound'] ?? []) as $c) {
+            $ok = true;
+            foreach ($c as $k => $want) {
+                if ($k === 'class') {
+                    continue;
+                }
+                $ok = $ok && in_array($pick((string) $k), explode('|', (string) $want), true);
+            }
+            if ($ok && trim((string) ($c['class'] ?? '')) !== '') {
+                $parts[] = (string) $c['class'];
+            }
+        }
+        return self::cn([...$parts, ...$extra]);
+    }
+
+    /**
+     * Attribute string for Twig templates. Computed attrs first, caller
+     * attrs merged last so the caller wins. null/false omit, true prints a
+     * bare boolean attribute, everything else stringifies and escapes.
+     */
+    private const URL_ATTRS = ['href', 'src', 'action', 'formaction', 'poster', 'cite', 'background', 'xlink:href'];
+
+    /** URL attribute value: '' for javascript:, vbscript: and data: (ASCII whitespace/control chars removed, case-insensitive). */
+    public static function safeUrl(mixed $v): string
+    {
+        $s = self::s($v);
+        return self::unsafeUrl($s, false) ? '' : $s;
+    }
+
+    private static function unsafeUrl(string $s, bool $dataImage): bool
+    {
+        $k = strtolower((string) preg_replace('/[\x00-\x20]/', '', $s));
+        if ($dataImage && preg_match('#^data:image/(png|jpeg|gif|webp|avif|svg\+xml)[;,]#', $k)) {
+            return false;
+        }
+        return (bool) preg_match('/^(javascript|vbscript|data):/', $k);
+    }
+
+    /** Optional URL attribute: null (omitted) when unset, blank or an unsafe scheme, else the value as given. */
+    public static function urlOrNull(mixed $v): ?string
+    {
+        $s = self::s($v);
+        return trim($s) === '' || self::unsafeUrl($s, false) ? null : $s;
+    }
+
+    /** urlOrNull for <img src>: data:image/(png|jpeg|gif|webp|avif|svg+xml) placeholders are allowed. */
+    public static function imgUrlOrNull(mixed $v): ?string
+    {
+        $s = self::s($v);
+        return trim($s) === '' || self::unsafeUrl($s, true) ? null : $s;
+    }
+
+    /** Drops URL attributes with an unsafe URL (kept for callers of 3.2; generated templates use restAttrs). */
+    public static function safeAttrs(array $attrs): array
+    {
+        foreach ($attrs as $name => $value) {
+            if (is_string($value) && $value !== '' && in_array(strtolower((string) $name), self::URL_ATTRS, true) && self::safeUrl($value) === '') {
+                unset($attrs[$name]);
+            }
+        }
+        return $attrs;
+    }
+
+    /**
+     * The caller's attrs as rendered: an unsafe URL (data:image allowed in <img src> when $img) or a blank optional
+     * attribute ($blank, lowercase names; never value) becomes null. The key stays, so the caller still wins over
+     * the named attribute of the same name and the attribute is omitted.
+     */
+    /**
+     * An Attrs key that may be printed as an attribute name: not empty, no ASCII whitespace/control characters, quotes,
+     * <, >, / or = (an invalid key is dropped in every server target, never escaped into markup).
+     */
+    public static function validAttrName(mixed $name): bool
+    {
+        if (is_int($name)) {
+            return true; // a numeric key ("1") becomes an int array key in PHP
+        }
+        return is_string($name) && $name !== '' && preg_match('/[\x00-\x20\x7f"\'<>\/=]/', $name) !== 1;
+    }
+
+    public static function restAttrs(array $attrs, bool $img = false, array $blank = []): array
+    {
+        foreach ($attrs as $name => $value) {
+            if (!self::validAttrName($name)) {
+                unset($attrs[$name]);
+                continue;
+            }
+            if (!is_string($value)) {
+                continue;
+            }
+            $key = strtolower((string) $name);
+            if (trim($value) === '' && in_array($key, $blank, true)) {
+                $attrs[$name] = null;
+            } elseif ($value !== '' && in_array($key, self::URL_ATTRS, true) && self::unsafeUrl($value, $img && $key === 'src')) {
+                $attrs[$name] = null;
+            }
+        }
+        return $attrs;
+    }
+
+    /** Twig attribute string: named attrs, then the caller's attrs (restAttrs) merged last so the caller wins. */
+    public static function attrs(array $attrs, array $rest = [], bool $img = false, array $blank = []): string
+    {
+        $out = '';
+        foreach (array_merge($attrs, self::restAttrs($rest, $img, $blank)) as $name => $value) {
+            if ($value === null || $value === false) {
+                continue;
+            }
+            if ($value === true) {
+                $out .= ' ' . $name;
+                continue;
+            }
+            $out .= ' ' . $name . '="' . htmlspecialchars(self::s($value), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+        }
+        return $out;
+    }
+}

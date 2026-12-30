@@ -1,0 +1,153 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Switch",
+  "description": "Switch with a 4px thumb inset; selected is on.",
+  "primitive": "Switch",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "gap": 8,
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "track": {
+      "base": {
+        "position": "relative",
+        "radius": {
+          "$token": "radius.full"
+        },
+        "borderWidth": 0,
+        "background": {
+          "$token": "color.input"
+        },
+        "padding": 4
+      },
+      "density": {
+        "comfortable": {
+          "width": {
+            "$token": "density.switchWidth"
+          },
+          "height": {
+            "$token": "density.switchHeight"
+          }
+        },
+        "compact": {
+          "width": {
+            "$token": "density.switchWidth"
+          },
+          "height": {
+            "$token": "density.switchHeight"
+          }
+        }
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.muted-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "selected": {
+          "background": {
+            "$token": "color.primary"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "error": {
+          "borderWidth": 1,
+          "borderColor": {
+            "$token": "color.destructive"
+          }
+        }
+      }
+    },
+    "thumb": {
+      "base": {
+        "position": "absolute",
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.background"
+        }
+      },
+      "density": {
+        "comfortable": {
+          "width": {
+            "$token": "density.switchThumbSize"
+          },
+          "height": {
+            "$token": "density.switchThumbSize"
+          }
+        },
+        "compact": {
+          "width": {
+            "$token": "density.switchThumbSize"
+          },
+          "height": {
+            "$token": "density.switchThumbSize"
+          }
+        }
+      },
+      "states": {
+        "selected": {
+          "background": {
+            "$token": "color.primary-foreground"
+          }
+        }
+      }
+    },
+    "label": {
+      "base": {
+        "typography": {
+          "$token": "typography.label"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "form",
+    "fallback": {
+      "behavior": "native"
+    }
+  }
+}

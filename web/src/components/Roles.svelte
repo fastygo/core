@@ -1,0 +1,109 @@
+<script lang="ts">
+  import { api } from "../lib/api";
+  import { t, toast } from "../lib/state.svelte";
+
+  type Role = { name: string; label: string; grants: Record<string, string[]> };
+  let roles = $state<Role[]>([]);
+  let resources = $state<string[]>([]);
+  let operations = $state<string[]>([]);
+  let users = $state<{ username: string; name: string; role: string }[]>([]);
+  let plugins = $state<string[]>([]);
+  let current = $state<string>("");
+  let newRole = $state("");
+  let error = $state("");
+
+  async function load() {
+    try {
+      const d = await api("/roles");
+      roles = d.roles ?? [];
+      resources = d.resources ?? [];
+      operations = d.operations ?? [];
+      users = d.users ?? [];
+      plugins = d.plugins ?? [];
+      if (!current || !roles.find((r) => r.name === current)) current = roles[0]?.name ?? "";
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+  $effect(() => { load(); });
+  const role = $derived(roles.find((r) => r.name === current));
+
+  function has(r: Role, key: string, op: string) {
+    const g = [...(r.grants[key] ?? []), ...(r.grants["*"] ?? [])];
+    return g.includes(op) || g.includes("*");
+  }
+  async function toggle(key: string, op: string) {
+    if (!role || role.name === "admin") return;
+    const grants: Record<string, string[]> = {};
+    for (const k of [...resources, ...plugins.map((p) => "plugin:" + p)]) {
+      const ops = k.startsWith("plugin:") ? ["read"] : operations;
+      grants[k] = ops.filter((o) => has(role, k, o));
+    }
+    const set = new Set(grants[key] ?? []);
+    if (set.has(op)) set.delete(op); else set.add(op);
+    grants[key] = [...set];
+    try {
+      await api("/roles/" + role.name, { method: "PUT", json: { label: role.label, grants } });
+      toast(t("saved"));
+      await load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+  async function add() {
+    if (!newRole) return;
+    try {
+      await api("/roles/" + newRole, { method: "PUT", json: { label: newRole, grants: { "*": ["read"] } } });
+      current = newRole;
+      newRole = "";
+      await load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+  async function setUserRole(username: string, name: string, r: string) {
+    try {
+      await api("/users/" + username, { method: "PUT", json: { name, role: r } });
+      toast(t("saved"));
+      await load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+</script>
+
+<div class="page-head"><h1>{t("roles")}</h1></div>
+{#if error}<div class="card empty" role="alert">{error}</div>{/if}
+<div class="row" role="tablist">
+  {#each roles as r}
+    <button role="tab" aria-selected={current === r.name} class={{ primary: current === r.name }} onclick={() => (current = r.name)}>{r.label}</button>
+  {/each}
+  <input style="width: 160px" placeholder={t("addRole")} aria-label={t("addRole")} bind:value={newRole} />
+  <button onclick={add}>{t("addRole")}</button>
+</div>
+{#if role}
+  <section class="card matrix">
+    <table class="data">
+      <thead><tr><th>{t("resources")}</th>{#each operations as op}<th>{op}</th>{/each}</tr></thead>
+      <tbody>
+        {#each resources as k}
+          <tr><td>{k}</td>{#each operations as op}<td><input type="checkbox" aria-label={role.name + " " + k + " " + op} checked={has(role, k, op)} disabled={role.name === "admin"} onchange={() => toggle(k, op)} /></td>{/each}</tr>
+        {/each}
+        {#each plugins as p}
+          <tr><td>{t("plugins")}: {p}</td><td><input type="checkbox" aria-label={role.name + " plugin " + p} checked={has(role, "plugin:" + p, "read")} disabled={role.name === "admin"} onchange={() => toggle("plugin:" + p, "read")} /></td><td colspan={operations.length - 1}></td></tr>
+        {/each}
+      </tbody>
+    </table>
+  </section>
+{/if}
+<section class="card">
+  <div class="card-head"><h2>{t("users")}</h2></div>
+  <table class="data">
+    <thead><tr><th>{t("username")}</th><th>Name</th><th>{t("role")}</th></tr></thead>
+    <tbody>
+      {#each users as u}
+        <tr><td>{u.username}</td><td>{u.name}</td><td><select style="width: auto" value={u.role} onchange={(e) => setUserRole(u.username, u.name, e.currentTarget.value)}>{#each roles as r}<option value={r.name}>{r.label}</option>{/each}</select></td></tr>
+      {/each}
+    </tbody>
+  </table>
+</section>

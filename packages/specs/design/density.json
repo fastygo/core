@@ -1,0 +1,70 @@
+{
+  "specVersion": 1,
+  "kind": "density",
+  "description": "comfortable (default) and compact sizes and spacing on the 8+4 grid. Unsuffixed page padding is mobile; pagePaddingDesktop applies from 1024px.",
+  "default": "comfortable",
+  "densities": {
+    "comfortable": {
+      "controlHeight": 40,
+      "controlPadding": {
+        "block": 8,
+        "inline": 16
+      },
+      "smallControlHeight": 32,
+      "touchTargetHeight": 48,
+      "iconSize": 16,
+      "iconSizeLarge": 24,
+      "topbarHeight": 56,
+      "sidebarWidth": 240,
+      "tableHeaderHeight": 40,
+      "tableRowHeight": 48,
+      "tableCellPadding": {
+        "block": 8,
+        "inline": 16
+      },
+      "pagePadding": 16,
+      "pagePaddingDesktop": 32,
+      "cardPadding": 24,
+      "sectionGap": 32,
+      "fieldGap": 16,
+      "switchWidth": 40,
+      "switchHeight": 24,
+      "switchThumbSize": 16,
+      "badgeHeight": 24,
+      "notificationBadgeSize": 16,
+      "tabHeight": 40,
+      "cardGap": 24
+    },
+    "compact": {
+      "controlHeight": 32,
+      "controlPadding": {
+        "block": 4,
+        "inline": 8
+      },
+      "smallControlHeight": 32,
+      "touchTargetHeight": 48,
+      "iconSize": 16,
+      "iconSizeLarge": 16,
+      "topbarHeight": 48,
+      "sidebarWidth": 240,
+      "tableHeaderHeight": 32,
+      "tableRowHeight": 40,
+      "tableCellPadding": {
+        "block": 8,
+        "inline": 8
+      },
+      "pagePadding": 16,
+      "pagePaddingDesktop": 16,
+      "cardPadding": 16,
+      "sectionGap": 16,
+      "fieldGap": 16,
+      "switchWidth": 32,
+      "switchHeight": 16,
+      "switchThumbSize": 8,
+      "badgeHeight": 24,
+      "notificationBadgeSize": 16,
+      "tabHeight": 32,
+      "cardGap": 16
+    }
+  }
+}

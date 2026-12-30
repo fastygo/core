@@ -1,0 +1,141 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "ThemeToggle",
+  "description": "Top bar button cycling system, light and dark themes. The server stores the choice in a cookie and renders the theme before sending the page, avoiding a flash.",
+  "primitive": "Button",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "padding": 0,
+        "width": {
+          "$token": "density.controlHeight"
+        },
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 0,
+        "background": {
+          "$token": "color.background"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "active": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "icon": {
+      "base": {
+        "width": {
+          "$token": "density.iconSize"
+        },
+        "height": {
+          "$token": "density.iconSize"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "monitor",
+        "position": "start"
+      }
+    }
+  },
+  "defaultVariant": "system",
+  "variants": {
+    "system": {
+      "icon": {
+        "base": {
+          "icon": {
+            "name": "monitor",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "light": {
+      "icon": {
+        "base": {
+          "icon": {
+            "name": "sun",
+            "position": "start"
+          }
+        }
+      }
+    },
+    "dark": {
+      "icon": {
+        "base": {
+          "foreground": {
+            "$token": "color.foreground"
+          },
+          "icon": {
+            "name": "moon",
+            "position": "start"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "form",
+    "serverParam": "theme",
+    "fallback": {
+      "behavior": "submit"
+    }
+  }
+}

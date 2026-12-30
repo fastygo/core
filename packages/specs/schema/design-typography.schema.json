@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adminity spec: design-typography",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "typography"
+    },
+    "description": {
+      "type": "string"
+    },
+    "default": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "styles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "fontFamily": {
+            "allOf": [
+              {
+                "$ref": "../spec.schema.json#/$defs/tokenRef"
+              }
+            ],
+            "x-tokenType": "font"
+          },
+          "fontSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lineHeight": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fontWeight": {
+            "type": "integer",
+            "enum": [
+              100,
+              200,
+              300,
+              400,
+              500,
+              600,
+              700,
+              800,
+              900
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "fontFamily",
+          "fontSize",
+          "lineHeight",
+          "fontWeight"
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      }
+    },
+    "mobile": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "fontFamily": {
+            "allOf": [
+              {
+                "$ref": "../spec.schema.json#/$defs/tokenRef"
+              }
+            ],
+            "x-tokenType": "font"
+          },
+          "fontSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lineHeight": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fontWeight": {
+            "type": "integer",
+            "enum": [
+              100,
+              200,
+              300,
+              400,
+              500,
+              600,
+              700,
+              800,
+              900
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "fontFamily",
+          "fontSize",
+          "lineHeight",
+          "fontWeight"
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "kind",
+    "default",
+    "styles"
+  ]
+}

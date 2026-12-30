@@ -1,0 +1,98 @@
+{
+  "specVersion": 1,
+  "kind": "typography",
+  "description": "Decision on body line height: body is 14/24, not 14/21 (the current 14px with line-height 1.5). 24px keeps body text on the 8px grid, as docs/ui-contract.md asks. Small text is 12/16, control labels 14/20. The title scale is title 16/24, title-lg 20/28, page-title 24/32 (matches the current page heading) and stat 28/32 (matches the current dashboard stat value). mono 13/20 is for JSON and code fields, which use --font-mono. mobile.input is 16/24 so mobile browsers do not zoom into inputs.",
+  "default": "body",
+  "styles": {
+    "body": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 14,
+      "lineHeight": 24,
+      "fontWeight": 400
+    },
+    "body-strong": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 14,
+      "lineHeight": 24,
+      "fontWeight": 600
+    },
+    "small": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 12,
+      "lineHeight": 16,
+      "fontWeight": 400
+    },
+    "small-strong": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 12,
+      "lineHeight": 16,
+      "fontWeight": 500
+    },
+    "label": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 14,
+      "lineHeight": 20,
+      "fontWeight": 500
+    },
+    "title": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 16,
+      "lineHeight": 24,
+      "fontWeight": 600
+    },
+    "title-lg": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 20,
+      "lineHeight": 28,
+      "fontWeight": 600
+    },
+    "page-title": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 24,
+      "lineHeight": 32,
+      "fontWeight": 700
+    },
+    "stat": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 28,
+      "lineHeight": 32,
+      "fontWeight": 700
+    },
+    "mono": {
+      "fontFamily": {
+        "$token": "font.mono"
+      },
+      "fontSize": 13,
+      "lineHeight": 20,
+      "fontWeight": 400
+    }
+  },
+  "mobile": {
+    "input": {
+      "fontFamily": {
+        "$token": "font.sans"
+      },
+      "fontSize": 16,
+      "lineHeight": 24,
+      "fontWeight": 400
+    }
+  }
+}

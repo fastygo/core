@@ -1,0 +1,194 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "DropdownMenu",
+  "description": "Dropdown menu for user menu, notifications, saved views, column picker and row actions.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "position": "relative",
+        "display": "inline-flex"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "content": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "position": "absolute",
+        "minWidth": {
+          "$token": "size.menu-min-width"
+        },
+        "margin": {
+          "blockStart": 8
+        },
+        "padding": 4,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.popover"
+        },
+        "foreground": {
+          "$token": "color.popover-foreground"
+        },
+        "shadow": {
+          "$token": "shadow.md"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "item": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "justify": "start",
+        "gap": 8,
+        "width": "full",
+        "minHeight": {
+          "$token": "density.smallControlHeight"
+        },
+        "padding": {
+          "block": 4,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "borderWidth": 0,
+        "background": {
+          "$token": "color.popover"
+        },
+        "foreground": {
+          "$token": "color.popover-foreground"
+        },
+        "typography": {
+          "$token": "typography.body"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 0
+        },
+        "active": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "selected": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      },
+      "noJs": {
+        "element": "link",
+        "fallback": {
+          "behavior": "navigate"
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      }
+    },
+    "label": {
+      "base": {
+        "padding": {
+          "block": 4,
+          "inline": 8
+        },
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "separator": {
+      "base": {
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "margin": {
+          "block": 8
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "variants": {
+    "default": {},
+    "destructive": {
+      "item": {
+        "base": {
+          "foreground": {
+            "$token": "color.destructive"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "details",
+    "fallback": {
+      "behavior": "native"
+    }
+  }
+}

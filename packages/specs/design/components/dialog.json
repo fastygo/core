@@ -1,0 +1,132 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Dialog",
+  "description": "Modal dialog; becomes a bottom Sheet on small screens when content needs the space. Without JavaScript the dialog content comes first in focus order.",
+  "primitive": "Dialog",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 16,
+        "width": "full",
+        "maxWidth": {
+          "$token": "size.dialog-width"
+        },
+        "padding": 16,
+        "radius": {
+          "$token": "radius.lg"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.popover"
+        },
+        "foreground": {
+          "$token": "color.popover-foreground"
+        },
+        "shadow": {
+          "$token": "shadow.lg"
+        }
+      },
+      "responsive": {
+        "md": {
+          "padding": 24
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "backdrop": {
+      "base": {
+        "position": "fixed",
+        "background": {
+          "$token": "color.foreground"
+        },
+        "opacity": "muted"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "header": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "justify": "between",
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "title": {
+      "base": {
+        "typography": {
+          "$token": "typography.title-lg"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "body": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": {
+          "$token": "density.fieldGap"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "footer": {
+      "base": {
+        "display": "flex",
+        "align": "center",
+        "justify": "end",
+        "gap": 8,
+        "wrap": true
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "variants": {
+    "default": {},
+    "destructive": {
+      "title": {
+        "base": {
+          "foreground": {
+            "$token": "color.destructive"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "dialog",
+    "serverParam": [
+      "confirm",
+      "id"
+    ],
+    "fallback": {
+      "behavior": "server-render"
+    }
+  }
+}

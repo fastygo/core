@@ -1,0 +1,19 @@
+{
+  "name": "@fastygo/core-specs",
+  "version": "0.0.0",
+  "description": "Runtime-independent admin core specifications: JSON Schemas, design tokens, shared design components, fields, screens, layouts, icons and translations.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/fastygo/core.git", "directory": "packages/specs" },
+  "files": ["*.json", "schema", "design", "components", "layouts", "screens", "resources", "i18n", "fixtures", "validator", "README.md"],
+  "exports": {
+    "./spec.schema.json": "./spec.schema.json",
+    "./schema/*": "./schema/*",
+    "./design/*": "./design/*",
+    "./validator": "./validator/specs-check.ts"
+  },
+  "scripts": {
+    "check": "bun validator/specs-check.ts --root ../..",
+    "test": "bun test validator/specs-check.test.ts"
+  }
+}

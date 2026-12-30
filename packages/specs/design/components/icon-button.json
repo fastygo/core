@@ -1,0 +1,167 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "IconButton",
+  "description": "Square icon-only button; the sm size is for sort, clear and other internal controls.",
+  "primitive": "Button",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "justify": "center",
+        "padding": 0,
+        "radius": {
+          "$token": "radius.default"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        },
+        "cursor": "pointer",
+        "height": {
+          "$token": "density.controlHeight"
+        },
+        "width": {
+          "$token": "density.controlHeight"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "active": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "loading": {
+          "opacity": "muted"
+        },
+        "selected": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "icon": {
+      "base": {
+        "width": {
+          "$token": "density.iconSize"
+        },
+        "height": {
+          "$token": "density.iconSize"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "defaultVariant": "outline",
+  "variants": {
+    "outline": {},
+    "ghost": {
+      "root": {
+        "base": {
+          "borderWidth": 0,
+          "background": {
+            "$token": "color.background"
+          }
+        }
+      }
+    },
+    "primary": {
+      "root": {
+        "base": {
+          "background": {
+            "$token": "color.primary"
+          },
+          "foreground": {
+            "$token": "color.primary-foreground"
+          },
+          "borderColor": {
+            "$token": "color.primary"
+          }
+        }
+      }
+    },
+    "destructive": {
+      "root": {
+        "base": {
+          "foreground": {
+            "$token": "color.destructive"
+          }
+        }
+      }
+    }
+  },
+  "sizes": {
+    "default": {},
+    "sm": {
+      "root": {
+        "base": {
+          "height": {
+            "$token": "density.smallControlHeight"
+          },
+          "width": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "form",
+    "fallback": {
+      "behavior": "native"
+    }
+  }
+}

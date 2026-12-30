@@ -1,0 +1,169 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Tabs",
+  "description": "Tabs that scroll horizontally on mobile; the selected tab has a 2px underline.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "gap": 4,
+        "overflow": "auto",
+        "borderWidth": 0,
+        "indicator": {
+          "thickness": 1,
+          "position": "bottom",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "list": {
+      "base": {
+        "display": "flex",
+        "gap": 4,
+        "borderWidth": 0
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "tab": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "gap": 8,
+        "padding": {
+          "block": 4,
+          "inline": 12
+        },
+        "radius": 0,
+        "borderWidth": 0,
+        "background": {
+          "$token": "color.background"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "cursor": "pointer",
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {
+          "height": {
+            "$token": "density.tabHeight"
+          }
+        },
+        "compact": {
+          "height": {
+            "$token": "density.tabHeight"
+          }
+        }
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "foreground": {
+            "$token": "color.foreground"
+          },
+          "background": {
+            "$token": "color.accent"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 0
+        },
+        "active": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        },
+        "selected": {
+          "foreground": {
+            "$token": "color.foreground"
+          },
+          "typography": {
+            "$token": "typography.body-strong"
+          },
+          "indicator": {
+            "thickness": 2,
+            "position": "bottom",
+            "color": {
+              "$token": "color.primary"
+            }
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        },
+        "error": {
+          "foreground": {
+            "$token": "color.destructive"
+          }
+        }
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.controlHeight"
+          }
+        }
+      }
+    },
+    "count": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "height": {
+          "$token": "density.badgeHeight"
+        },
+        "padding": {
+          "block": 0,
+          "inline": 8
+        },
+        "radius": {
+          "$token": "radius.full"
+        },
+        "background": {
+          "$token": "color.secondary"
+        },
+        "foreground": {
+          "$token": "color.secondary-foreground"
+        },
+        "typography": {
+          "$token": "typography.small-strong"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "serverParam": "tab",
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

@@ -1,0 +1,221 @@
+package panel
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"sort"
+
+	"github.com/fastygo/core/meta"
+)
+
+// Operations a role can be granted on a resource.
+var Operations = []string{"read", "create", "update", "delete", "restore", "forceDelete", "export", "pii"}
+
+var roleName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,40}$`)
+
+// defaultRoles seeds the three roles of the Tungsten demo: admin, editor, viewer.
+// SeedRoles creates the default roles and demo role assignments when none exist.
+func (p *Panel) SeedRoles(ctx context.Context) error {
+	if err := p.defaultRoles(ctx); err != nil {
+		return err
+	}
+	if users, err := p.meta.Users(ctx); err == nil && len(users) == 0 {
+		_ = p.meta.PutUser(ctx, "admin", "Admin", "admin")
+		_ = p.meta.PutUser(ctx, "editor", "Editor", "editor")
+		_ = p.meta.PutUser(ctx, "viewer", "Viewer", "viewer")
+	}
+	return nil
+}
+
+func (p *Panel) defaultRoles(ctx context.Context) error {
+	roles, err := p.meta.Roles(ctx)
+	if err != nil || len(roles) > 0 {
+		return err
+	}
+	for _, r := range []meta.Role{
+		{Name: "admin", Label: "Admin", Grants: map[string][]string{"*": {"*"}}},
+		{Name: "editor", Label: "Editor", Grants: map[string][]string{"*": {"read", "create", "update", "delete", "restore", "export"}}},
+		{Name: "viewer", Label: "Viewer", Grants: map[string][]string{"*": {"read", "export"}}},
+	} {
+		if err := p.meta.PutRole(ctx, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *Panel) role(ctx context.Context, name string) (meta.Role, bool) {
+	roles, err := p.meta.Roles(ctx)
+	if err != nil {
+		return meta.Role{}, false
+	}
+	for _, r := range roles {
+		if r.Name == name {
+			return r, true
+		}
+	}
+	return meta.Role{}, false
+}
+
+// can reports whether role may perform op on resource key "dataset/collection".
+func (p *Panel) can(ctx context.Context, role, key, op string) bool {
+	if role == "admin" {
+		return true
+	}
+	r, ok := p.role(ctx, role)
+	if !ok {
+		return false
+	}
+	for _, k := range []string{key, "*"} {
+		for _, g := range r.Grants[k] {
+			if g == op || g == "*" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// grantsFor returns the operations a role has on every resource, for the UI to hide what it may not do.
+func (p *Panel) grantsFor(ctx context.Context, role string) map[string][]string {
+	out := map[string][]string{}
+	rs, _ := p.resources(ctx)
+	for _, res := range rs {
+		ops := []string{}
+		for _, op := range Operations {
+			if p.can(ctx, role, res.Key(), op) {
+				ops = append(ops, op)
+			}
+		}
+		out[res.Key()] = ops
+	}
+	plugins := []string{}
+	for _, pl := range p.plugins() {
+		if p.canPlugin(ctx, role, pl.Name) {
+			plugins = append(plugins, pl.Name)
+		}
+	}
+	out["plugins"] = plugins
+	if role == "admin" {
+		out["admin"] = []string{"roles", "users"}
+	}
+	return out
+}
+
+func (p *Panel) canPlugin(ctx context.Context, role, name string) bool {
+	if role == "admin" {
+		return true
+	}
+	for _, pl := range p.plugins() {
+		if pl.Name == name && pl.SuperOnly {
+			return false
+		}
+	}
+	r, ok := p.role(ctx, role)
+	if !ok {
+		return false
+	}
+	for _, g := range r.Grants["plugin:"+name] {
+		if g == "read" || g == "*" {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Panel) requireAdmin(w http.ResponseWriter, s meta.Session) bool {
+	if s.Role != "admin" {
+		writeErr(w, http.StatusForbidden, "forbidden", "Only admins may manage roles.")
+		return false
+	}
+	return true
+}
+
+func (p *Panel) registerAdminRoutes(base string) {
+	p.api("GET "+base+"/api/roles", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.requireAdmin(w, s) {
+			return
+		}
+		roles, err := p.meta.Roles(r.Context())
+		if err != nil {
+			coreErr(w, err)
+			return
+		}
+		rs, _ := p.resources(r.Context())
+		keys := []string{}
+		for _, res := range rs {
+			keys = append(keys, res.Key())
+		}
+		sort.Strings(keys)
+		users, _ := p.meta.Users(r.Context())
+		plugins := []string{}
+		for _, pl := range p.plugins() {
+			plugins = append(plugins, pl.Name)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"roles": roles, "resources": keys, "operations": Operations, "users": users, "plugins": plugins})
+	})
+	p.api("PUT "+base+"/api/roles/{name}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.requireAdmin(w, s) {
+			return
+		}
+		name := r.PathValue("name")
+		if !roleName.MatchString(name) {
+			writeErr(w, http.StatusUnprocessableEntity, "validation", "Role names use lowercase letters, digits, - and _.")
+			return
+		}
+		var body meta.Role
+		if err := decode(r, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
+			return
+		}
+		body.Name = name
+		if body.Label == "" {
+			body.Label = name
+		}
+		if name == "admin" {
+			body.Grants = map[string][]string{"*": {"*"}}
+		}
+		if err := p.meta.PutRole(r.Context(), body); err != nil {
+			coreErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, body)
+	})
+	p.api("DELETE "+base+"/api/roles/{name}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.requireAdmin(w, s) {
+			return
+		}
+		if r.PathValue("name") == "admin" {
+			writeErr(w, http.StatusUnprocessableEntity, "validation", "The admin role cannot be deleted.")
+			return
+		}
+		if err := p.meta.DeleteRole(r.Context(), r.PathValue("name")); err != nil {
+			coreErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+	p.api("PUT "+base+"/api/users/{username}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.requireAdmin(w, s) {
+			return
+		}
+		var body struct {
+			Name string `json:"name"`
+			Role string `json:"role"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
+			return
+		}
+		if _, ok := p.role(r.Context(), body.Role); !ok {
+			writeErr(w, http.StatusUnprocessableEntity, "validation", "Unknown role.")
+			return
+		}
+		if err := p.meta.PutUser(r.Context(), r.PathValue("username"), body.Name, body.Role); err != nil {
+			coreErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+}

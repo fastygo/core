@@ -1,0 +1,1172 @@
+{
+  "account": {
+    "iconoir": "user",
+    "variant": "regular",
+    "lucide": "UserRound",
+    "path": "regular/account.svg"
+  },
+  "activity": {
+    "iconoir": "activity",
+    "variant": "regular",
+    "lucide": "Activity",
+    "path": "regular/activity.svg",
+    "aliases": [
+      "activity"
+    ]
+  },
+  "add": {
+    "iconoir": "plus-circle",
+    "variant": "solid",
+    "lucide": "Plus",
+    "path": "solid/add.svg"
+  },
+  "arrow-down-right": {
+    "iconoir": "arrow-down-right-circle",
+    "variant": "solid",
+    "lucide": "ArrowDownRight",
+    "path": "solid/arrow-down-right.svg"
+  },
+  "arrow-right": {
+    "iconoir": "arrow-right-circle",
+    "variant": "solid",
+    "lucide": "ArrowRight",
+    "path": "solid/arrow-right.svg"
+  },
+  "arrow-up-right": {
+    "iconoir": "arrow-up-right-circle",
+    "variant": "solid",
+    "lucide": "ArrowUpRight",
+    "path": "solid/arrow-up-right.svg"
+  },
+  "award": {
+    "iconoir": "medal",
+    "variant": "solid",
+    "lucide": "Award",
+    "path": "solid/award.svg",
+    "aliases": [
+      "award"
+    ]
+  },
+  "banknote": {
+    "iconoir": "cash",
+    "variant": "solid",
+    "lucide": "Banknote",
+    "path": "solid/banknote.svg",
+    "aliases": [
+      "banknote",
+      "money"
+    ]
+  },
+  "bed-double": {
+    "iconoir": "bed",
+    "variant": "regular",
+    "lucide": "BedDouble",
+    "path": "regular/bed-double.svg",
+    "aliases": [
+      "bed",
+      "bed-double"
+    ]
+  },
+  "bell": {
+    "iconoir": "bell-notification",
+    "variant": "solid",
+    "lucide": "Bell",
+    "path": "solid/bell.svg",
+    "aliases": [
+      "bell"
+    ]
+  },
+  "bold": {
+    "iconoir": "bold-square",
+    "variant": "solid",
+    "lucide": "Bold",
+    "path": "solid/bold.svg"
+  },
+  "book-open": {
+    "iconoir": "book",
+    "variant": "solid",
+    "lucide": "BookOpen",
+    "path": "solid/book-open.svg",
+    "aliases": [
+      "book",
+      "book-open"
+    ]
+  },
+  "bookmark": {
+    "iconoir": "bookmark",
+    "variant": "solid",
+    "lucide": "Bookmark",
+    "path": "solid/bookmark.svg",
+    "aliases": [
+      "bookmark"
+    ]
+  },
+  "bookmark-plus": {
+    "iconoir": "bookmark",
+    "variant": "regular",
+    "lucide": "BookmarkPlus",
+    "path": "regular/bookmark-plus.svg"
+  },
+  "box": {
+    "iconoir": "box-iso",
+    "variant": "regular",
+    "lucide": "Box",
+    "path": "regular/box.svg",
+    "aliases": [
+      "box"
+    ]
+  },
+  "briefcase": {
+    "iconoir": "suitcase",
+    "variant": "regular",
+    "lucide": "Briefcase",
+    "path": "regular/briefcase.svg",
+    "aliases": [
+      "briefcase"
+    ]
+  },
+  "bug": {
+    "iconoir": "bug",
+    "variant": "solid",
+    "lucide": "Bug",
+    "path": "solid/bug.svg",
+    "aliases": [
+      "bug"
+    ]
+  },
+  "building": {
+    "iconoir": "building",
+    "variant": "regular",
+    "lucide": "Building2",
+    "path": "regular/building.svg",
+    "aliases": [
+      "building",
+      "building-2"
+    ]
+  },
+  "calendar": {
+    "iconoir": "calendar-check",
+    "variant": "solid",
+    "lucide": "Calendar",
+    "path": "solid/calendar.svg",
+    "aliases": [
+      "calendar"
+    ]
+  },
+  "calendar-check": {
+    "iconoir": "calendar-check",
+    "variant": "solid",
+    "lucide": "CalendarCheck",
+    "path": "solid/calendar-check.svg",
+    "aliases": [
+      "calendar-check"
+    ]
+  },
+  "calendar-days": {
+    "iconoir": "calendar-check",
+    "variant": "solid",
+    "lucide": "CalendarDays",
+    "path": "solid/calendar-days.svg",
+    "aliases": [
+      "calendar-days"
+    ]
+  },
+  "camera": {
+    "iconoir": "camera",
+    "variant": "solid",
+    "lucide": "Camera",
+    "path": "solid/camera.svg",
+    "aliases": [
+      "camera"
+    ]
+  },
+  "car": {
+    "iconoir": "car",
+    "variant": "regular",
+    "lucide": "Car",
+    "path": "regular/car.svg",
+    "aliases": [
+      "car"
+    ]
+  },
+  "chart-column": {
+    "iconoir": "reports",
+    "variant": "solid",
+    "lucide": "ChartColumn",
+    "path": "solid/chart-column.svg",
+    "aliases": [
+      "bar-chart",
+      "chart",
+      "chart-column"
+    ]
+  },
+  "chart-pie": {
+    "iconoir": "stats-report",
+    "variant": "regular",
+    "lucide": "ChartPie",
+    "path": "regular/chart-pie.svg",
+    "aliases": [
+      "chart-pie",
+      "pie-chart"
+    ]
+  },
+  "check": {
+    "iconoir": "check-circle",
+    "variant": "solid",
+    "lucide": "Check",
+    "path": "solid/check.svg"
+  },
+  "chevron-down": {
+    "iconoir": "nav-arrow-down",
+    "variant": "solid",
+    "lucide": "ChevronDown",
+    "path": "solid/chevron-down.svg"
+  },
+  "chevron-left": {
+    "iconoir": "nav-arrow-left",
+    "variant": "solid",
+    "lucide": "ChevronLeft",
+    "path": "solid/chevron-left.svg"
+  },
+  "chevron-right": {
+    "iconoir": "nav-arrow-right",
+    "variant": "solid",
+    "lucide": "ChevronRight",
+    "path": "solid/chevron-right.svg"
+  },
+  "circle": {
+    "iconoir": "circle",
+    "variant": "regular",
+    "lucide": "Circle",
+    "path": "regular/circle.svg"
+  },
+  "clipboard-list": {
+    "iconoir": "clipboard-check",
+    "variant": "regular",
+    "lucide": "ClipboardList",
+    "path": "regular/clipboard-list.svg",
+    "aliases": [
+      "clipboard",
+      "report"
+    ]
+  },
+  "clock": {
+    "iconoir": "clock",
+    "variant": "solid",
+    "lucide": "Clock",
+    "path": "solid/clock.svg",
+    "aliases": [
+      "clock"
+    ]
+  },
+  "close": {
+    "iconoir": "xmark-circle",
+    "variant": "solid",
+    "lucide": "X",
+    "path": "solid/close.svg"
+  },
+  "cloud": {
+    "iconoir": "cloud-square",
+    "variant": "solid",
+    "lucide": "Cloud",
+    "path": "solid/cloud.svg",
+    "aliases": [
+      "cloud"
+    ]
+  },
+  "code": {
+    "iconoir": "code-brackets",
+    "variant": "regular",
+    "lucide": "Code",
+    "path": "regular/code.svg",
+    "aliases": [
+      "code"
+    ]
+  },
+  "coffee": {
+    "iconoir": "coffee-cup",
+    "variant": "regular",
+    "lucide": "Coffee",
+    "path": "regular/coffee.svg",
+    "aliases": [
+      "coffee"
+    ]
+  },
+  "columns": {
+    "iconoir": "view-columns-3",
+    "variant": "regular",
+    "lucide": "Columns3",
+    "path": "regular/columns.svg"
+  },
+  "copy": {
+    "iconoir": "copy",
+    "variant": "regular",
+    "lucide": "Copy",
+    "path": "regular/copy.svg"
+  },
+  "corner-down-left": {
+    "iconoir": "corner-bottom-left",
+    "variant": "regular",
+    "lucide": "CornerDownLeft",
+    "path": "regular/corner-down-left.svg"
+  },
+  "credit-card": {
+    "iconoir": "credit-card",
+    "variant": "solid",
+    "lucide": "CreditCard",
+    "path": "solid/credit-card.svg",
+    "aliases": [
+      "credit-card"
+    ]
+  },
+  "dashboard": {
+    "iconoir": "dashboard",
+    "variant": "regular",
+    "lucide": "LayoutDashboard",
+    "path": "regular/dashboard.svg"
+  },
+  "database": {
+    "iconoir": "database",
+    "variant": "solid",
+    "lucide": "Database",
+    "path": "solid/database.svg",
+    "aliases": [
+      "database"
+    ]
+  },
+  "delete": {
+    "iconoir": "trash",
+    "variant": "solid",
+    "lucide": "Trash2",
+    "path": "solid/delete.svg"
+  },
+  "door-open": {
+    "iconoir": "home-simple-door",
+    "variant": "regular",
+    "lucide": "DoorOpen",
+    "path": "regular/door-open.svg",
+    "aliases": [
+      "door",
+      "door-open"
+    ]
+  },
+  "dot": {
+    "iconoir": "circle",
+    "variant": "regular",
+    "lucide": "Dot",
+    "path": "regular/dot.svg"
+  },
+  "download": {
+    "iconoir": "download-circle",
+    "variant": "solid",
+    "lucide": "Download",
+    "path": "solid/download.svg"
+  },
+  "dumbbell": {
+    "iconoir": "gym",
+    "variant": "regular",
+    "lucide": "Dumbbell",
+    "path": "regular/dumbbell.svg",
+    "aliases": [
+      "dumbbell"
+    ]
+  },
+  "edit": {
+    "iconoir": "design-nib",
+    "variant": "solid",
+    "lucide": "Pencil",
+    "path": "solid/edit.svg"
+  },
+  "error": {
+    "iconoir": "warning-circle",
+    "variant": "solid",
+    "lucide": "CircleAlert",
+    "path": "solid/error.svg"
+  },
+  "external-link": {
+    "iconoir": "arrow-up-right-square",
+    "variant": "solid",
+    "lucide": "ExternalLink",
+    "path": "solid/external-link.svg"
+  },
+  "file-text": {
+    "iconoir": "page",
+    "variant": "regular",
+    "lucide": "FileText",
+    "path": "regular/file-text.svg",
+    "aliases": [
+      "file",
+      "file-text",
+      "invoice"
+    ]
+  },
+  "file-up": {
+    "iconoir": "upload-square",
+    "variant": "solid",
+    "lucide": "FileUp",
+    "path": "solid/file-up.svg"
+  },
+  "flag": {
+    "iconoir": "white-flag",
+    "variant": "solid",
+    "lucide": "Flag",
+    "path": "solid/flag.svg",
+    "aliases": [
+      "flag"
+    ]
+  },
+  "folder": {
+    "iconoir": "folder",
+    "variant": "regular",
+    "lucide": "Folder",
+    "path": "regular/folder.svg",
+    "aliases": [
+      "folder"
+    ]
+  },
+  "gauge": {
+    "iconoir": "dashboard-speed",
+    "variant": "regular",
+    "lucide": "Gauge",
+    "path": "regular/gauge.svg",
+    "aliases": [
+      "gauge"
+    ]
+  },
+  "gift": {
+    "iconoir": "gift",
+    "variant": "regular",
+    "lucide": "Gift",
+    "path": "regular/gift.svg",
+    "aliases": [
+      "gift"
+    ]
+  },
+  "globe": {
+    "iconoir": "planet",
+    "variant": "solid",
+    "lucide": "Globe",
+    "path": "solid/globe.svg",
+    "aliases": [
+      "globe"
+    ]
+  },
+  "graduation-cap": {
+    "iconoir": "graduation-cap",
+    "variant": "solid",
+    "lucide": "GraduationCap",
+    "path": "solid/graduation-cap.svg",
+    "aliases": [
+      "graduation-cap",
+      "school"
+    ]
+  },
+  "hammer": {
+    "iconoir": "hammer",
+    "variant": "regular",
+    "lucide": "Hammer",
+    "path": "regular/hammer.svg",
+    "aliases": [
+      "hammer"
+    ]
+  },
+  "heading": {
+    "iconoir": "h-square",
+    "variant": "regular",
+    "lucide": "Heading2",
+    "path": "regular/heading.svg"
+  },
+  "headphones": {
+    "iconoir": "headset",
+    "variant": "solid",
+    "lucide": "Headphones",
+    "path": "solid/headphones.svg",
+    "aliases": [
+      "headphones"
+    ]
+  },
+  "heart": {
+    "iconoir": "heart",
+    "variant": "solid",
+    "lucide": "Heart",
+    "path": "solid/heart.svg",
+    "aliases": [
+      "heart"
+    ]
+  },
+  "help": {
+    "iconoir": "help-circle",
+    "variant": "solid",
+    "lucide": "CircleQuestionMark",
+    "path": "solid/help.svg"
+  },
+  "hide": {
+    "iconoir": "eye-closed",
+    "variant": "regular",
+    "lucide": "EyeOff",
+    "path": "regular/hide.svg"
+  },
+  "history": {
+    "iconoir": "clock-rotate-right",
+    "variant": "regular",
+    "lucide": "History",
+    "path": "regular/history.svg"
+  },
+  "home": {
+    "iconoir": "home",
+    "variant": "regular",
+    "lucide": "House",
+    "path": "regular/home.svg",
+    "aliases": [
+      "home",
+      "house"
+    ]
+  },
+  "hotel": {
+    "iconoir": "building",
+    "variant": "regular",
+    "lucide": "Hotel",
+    "path": "regular/hotel.svg",
+    "aliases": [
+      "hotel"
+    ]
+  },
+  "image": {
+    "iconoir": "media-image",
+    "variant": "regular",
+    "lucide": "Image",
+    "path": "regular/image.svg",
+    "aliases": [
+      "image"
+    ]
+  },
+  "image-plus": {
+    "iconoir": "media-image-plus",
+    "variant": "regular",
+    "lucide": "ImagePlus",
+    "path": "regular/image-plus.svg"
+  },
+  "image-thumbnail": {
+    "iconoir": "media-image",
+    "variant": "regular",
+    "lucide": "ImageIcon",
+    "path": "regular/image-thumbnail.svg"
+  },
+  "image-up": {
+    "iconoir": "upload",
+    "variant": "regular",
+    "lucide": "ImageUp",
+    "path": "regular/image-up.svg"
+  },
+  "inbox": {
+    "iconoir": "archive",
+    "variant": "regular",
+    "lucide": "Inbox",
+    "path": "regular/inbox.svg",
+    "aliases": [
+      "inbox"
+    ]
+  },
+  "info": {
+    "iconoir": "info-circle",
+    "variant": "solid",
+    "lucide": "Info",
+    "path": "solid/info.svg"
+  },
+  "italic": {
+    "iconoir": "italic-square",
+    "variant": "solid",
+    "lucide": "Italic",
+    "path": "solid/italic.svg"
+  },
+  "key": {
+    "iconoir": "key",
+    "variant": "regular",
+    "lucide": "Key",
+    "path": "regular/key.svg",
+    "aliases": [
+      "key"
+    ]
+  },
+  "key-round": {
+    "iconoir": "key",
+    "variant": "regular",
+    "lucide": "KeyRound",
+    "path": "regular/key-round.svg"
+  },
+  "keyboard": {
+    "iconoir": "type",
+    "variant": "regular",
+    "lucide": "Keyboard",
+    "path": "regular/keyboard.svg"
+  },
+  "landmark": {
+    "iconoir": "bank",
+    "variant": "regular",
+    "lucide": "Landmark",
+    "path": "regular/landmark.svg",
+    "aliases": [
+      "landmark"
+    ]
+  },
+  "languages": {
+    "iconoir": "chat-bubble-translate",
+    "variant": "solid",
+    "lucide": "Languages",
+    "path": "solid/languages.svg"
+  },
+  "layers": {
+    "iconoir": "multiple-pages",
+    "variant": "regular",
+    "lucide": "Layers",
+    "path": "regular/layers.svg",
+    "aliases": [
+      "layers"
+    ]
+  },
+  "layout-grid": {
+    "iconoir": "dots-grid-3x3",
+    "variant": "solid",
+    "lucide": "LayoutGrid",
+    "path": "solid/layout-grid.svg",
+    "aliases": [
+      "grid",
+      "layout-grid"
+    ]
+  },
+  "leaf": {
+    "iconoir": "leaf",
+    "variant": "regular",
+    "lucide": "Leaf",
+    "path": "regular/leaf.svg",
+    "aliases": [
+      "leaf"
+    ]
+  },
+  "life-buoy": {
+    "iconoir": "help-circle",
+    "variant": "solid",
+    "lucide": "LifeBuoy",
+    "path": "solid/life-buoy.svg",
+    "aliases": [
+      "life-buoy",
+      "support"
+    ]
+  },
+  "link": {
+    "iconoir": "link",
+    "variant": "regular",
+    "lucide": "Link2",
+    "path": "regular/link.svg"
+  },
+  "list": {
+    "iconoir": "list",
+    "variant": "regular",
+    "lucide": "List",
+    "path": "regular/list.svg",
+    "aliases": [
+      "list"
+    ]
+  },
+  "list-checks": {
+    "iconoir": "check-square",
+    "variant": "solid",
+    "lucide": "ListChecks",
+    "path": "solid/list-checks.svg",
+    "aliases": [
+      "list-checks",
+      "tasks"
+    ]
+  },
+  "list-ordered": {
+    "iconoir": "list",
+    "variant": "regular",
+    "lucide": "ListOrdered",
+    "path": "regular/list-ordered.svg"
+  },
+  "loading": {
+    "iconoir": "refresh-circle",
+    "variant": "solid",
+    "lucide": "LoaderCircle",
+    "path": "solid/loading.svg"
+  },
+  "lock": {
+    "iconoir": "lock",
+    "variant": "regular",
+    "lucide": "Lock",
+    "path": "regular/lock.svg",
+    "aliases": [
+      "lock"
+    ]
+  },
+  "logout": {
+    "iconoir": "log-out",
+    "variant": "regular",
+    "lucide": "LogOut",
+    "path": "regular/logout.svg"
+  },
+  "mail": {
+    "iconoir": "mail",
+    "variant": "solid",
+    "lucide": "Mail",
+    "path": "solid/mail.svg",
+    "aliases": [
+      "mail"
+    ]
+  },
+  "mail-check": {
+    "iconoir": "mail",
+    "variant": "regular",
+    "lucide": "MailCheck",
+    "path": "regular/mail-check.svg"
+  },
+  "map": {
+    "iconoir": "compass",
+    "variant": "solid",
+    "lucide": "Map",
+    "path": "solid/map.svg",
+    "aliases": [
+      "map"
+    ]
+  },
+  "map-pin": {
+    "iconoir": "pin",
+    "variant": "solid",
+    "lucide": "MapPin",
+    "path": "solid/map-pin.svg",
+    "aliases": [
+      "map-pin"
+    ]
+  },
+  "mark-all-read": {
+    "iconoir": "double-check",
+    "variant": "regular",
+    "lucide": "CheckCheck",
+    "path": "regular/mark-all-read.svg"
+  },
+  "megaphone": {
+    "iconoir": "megaphone",
+    "variant": "regular",
+    "lucide": "Megaphone",
+    "path": "regular/megaphone.svg",
+    "aliases": [
+      "campaign",
+      "megaphone"
+    ]
+  },
+  "message-circle": {
+    "iconoir": "chat-bubble",
+    "variant": "solid",
+    "lucide": "MessageCircle",
+    "path": "solid/message-circle.svg",
+    "aliases": [
+      "message-circle"
+    ]
+  },
+  "message-square": {
+    "iconoir": "message",
+    "variant": "solid",
+    "lucide": "MessageSquare",
+    "path": "solid/message-square.svg",
+    "aliases": [
+      "message",
+      "message-square"
+    ]
+  },
+  "monitor": {
+    "iconoir": "hd-display",
+    "variant": "solid",
+    "lucide": "Monitor",
+    "path": "solid/monitor.svg"
+  },
+  "moon": {
+    "iconoir": "half-moon",
+    "variant": "regular",
+    "lucide": "Moon",
+    "path": "regular/moon.svg"
+  },
+  "more": {
+    "iconoir": "more-horiz",
+    "variant": "regular",
+    "lucide": "Ellipsis",
+    "path": "regular/more.svg"
+  },
+  "newspaper": {
+    "iconoir": "post",
+    "variant": "solid",
+    "lucide": "Newspaper",
+    "path": "solid/newspaper.svg",
+    "aliases": [
+      "news",
+      "newspaper"
+    ]
+  },
+  "package": {
+    "iconoir": "box",
+    "variant": "regular",
+    "lucide": "Package",
+    "path": "regular/package.svg",
+    "aliases": [
+      "package"
+    ]
+  },
+  "palette": {
+    "iconoir": "fill-color",
+    "variant": "solid",
+    "lucide": "Palette",
+    "path": "solid/palette.svg",
+    "aliases": [
+      "palette"
+    ]
+  },
+  "percent": {
+    "iconoir": "percentage-circle",
+    "variant": "solid",
+    "lucide": "Percent",
+    "path": "solid/percent.svg",
+    "aliases": [
+      "discount",
+      "percent"
+    ]
+  },
+  "phone": {
+    "iconoir": "phone",
+    "variant": "solid",
+    "lucide": "Phone",
+    "path": "solid/phone.svg",
+    "aliases": [
+      "phone"
+    ]
+  },
+  "plane": {
+    "iconoir": "airplane",
+    "variant": "regular",
+    "lucide": "Plane",
+    "path": "regular/plane.svg",
+    "aliases": [
+      "plane"
+    ]
+  },
+  "puzzle": {
+    "iconoir": "puzzle",
+    "variant": "regular",
+    "lucide": "Puzzle",
+    "path": "regular/puzzle.svg",
+    "aliases": [
+      "plugin",
+      "puzzle"
+    ]
+  },
+  "quote": {
+    "iconoir": "quote",
+    "variant": "solid",
+    "lucide": "Quote",
+    "path": "solid/quote.svg"
+  },
+  "receipt": {
+    "iconoir": "printing-page",
+    "variant": "regular",
+    "lucide": "Receipt",
+    "path": "regular/receipt.svg",
+    "aliases": [
+      "order",
+      "receipt"
+    ]
+  },
+  "remove": {
+    "iconoir": "minus-circle",
+    "variant": "solid",
+    "lucide": "Minus",
+    "path": "solid/remove.svg"
+  },
+  "remove-formatting": {
+    "iconoir": "erase",
+    "variant": "solid",
+    "lucide": "RemoveFormatting",
+    "path": "solid/remove-formatting.svg"
+  },
+  "search": {
+    "iconoir": "search",
+    "variant": "regular",
+    "lucide": "Search",
+    "path": "regular/search.svg"
+  },
+  "server": {
+    "iconoir": "server",
+    "variant": "solid",
+    "lucide": "Server",
+    "path": "solid/server.svg",
+    "aliases": [
+      "server"
+    ]
+  },
+  "settings": {
+    "iconoir": "settings",
+    "variant": "regular",
+    "lucide": "Settings",
+    "path": "regular/settings.svg",
+    "aliases": [
+      "settings"
+    ]
+  },
+  "share2": {
+    "iconoir": "share-android",
+    "variant": "solid",
+    "lucide": "Share2",
+    "path": "solid/share2.svg"
+  },
+  "shield": {
+    "iconoir": "shield",
+    "variant": "regular",
+    "lucide": "Shield",
+    "path": "regular/shield.svg",
+    "aliases": [
+      "shield"
+    ]
+  },
+  "shield-check": {
+    "iconoir": "shield-check",
+    "variant": "regular",
+    "lucide": "ShieldCheck",
+    "path": "regular/shield-check.svg"
+  },
+  "shield-off": {
+    "iconoir": "shield-xmark",
+    "variant": "regular",
+    "lucide": "ShieldOff",
+    "path": "regular/shield-off.svg"
+  },
+  "ship": {
+    "iconoir": "sea-waves",
+    "variant": "regular",
+    "lucide": "Ship",
+    "path": "regular/ship.svg",
+    "aliases": [
+      "ship"
+    ]
+  },
+  "shopping-bag": {
+    "iconoir": "shopping-bag",
+    "variant": "regular",
+    "lucide": "ShoppingBag",
+    "path": "regular/shopping-bag.svg",
+    "aliases": [
+      "shopping-bag"
+    ]
+  },
+  "shopping-cart": {
+    "iconoir": "cart",
+    "variant": "regular",
+    "lucide": "ShoppingCart",
+    "path": "regular/shopping-cart.svg",
+    "aliases": [
+      "shopping-cart"
+    ]
+  },
+  "sort": {
+    "iconoir": "sort",
+    "variant": "regular",
+    "lucide": "ChevronsUpDown",
+    "path": "regular/sort.svg"
+  },
+  "sort-ascending": {
+    "iconoir": "arrow-up-circle",
+    "variant": "solid",
+    "lucide": "ArrowUp",
+    "path": "solid/sort-ascending.svg"
+  },
+  "sort-descending": {
+    "iconoir": "arrow-down-circle",
+    "variant": "solid",
+    "lucide": "ArrowDown",
+    "path": "solid/sort-descending.svg"
+  },
+  "sparkles": {
+    "iconoir": "sparks",
+    "variant": "solid",
+    "lucide": "Sparkles",
+    "path": "solid/sparkles.svg",
+    "aliases": [
+      "sparkles"
+    ]
+  },
+  "star": {
+    "iconoir": "star",
+    "variant": "solid",
+    "lucide": "Star",
+    "path": "solid/star.svg",
+    "aliases": [
+      "star"
+    ]
+  },
+  "stethoscope": {
+    "iconoir": "hospital-circle",
+    "variant": "solid",
+    "lucide": "Stethoscope",
+    "path": "solid/stethoscope.svg",
+    "aliases": [
+      "stethoscope"
+    ]
+  },
+  "store": {
+    "iconoir": "shop",
+    "variant": "regular",
+    "lucide": "Store",
+    "path": "regular/store.svg",
+    "aliases": [
+      "shop",
+      "store"
+    ]
+  },
+  "success": {
+    "iconoir": "check-circle",
+    "variant": "solid",
+    "lucide": "CircleCheck",
+    "path": "solid/success.svg"
+  },
+  "sun": {
+    "iconoir": "sun-light",
+    "variant": "regular",
+    "lucide": "Sun",
+    "path": "regular/sun.svg"
+  },
+  "tag": {
+    "iconoir": "label",
+    "variant": "solid",
+    "lucide": "Tag",
+    "path": "solid/tag.svg",
+    "aliases": [
+      "tag"
+    ]
+  },
+  "tags": {
+    "iconoir": "label",
+    "variant": "solid",
+    "lucide": "Tags",
+    "path": "solid/tags.svg",
+    "aliases": [
+      "tags"
+    ]
+  },
+  "terminal": {
+    "iconoir": "terminal",
+    "variant": "regular",
+    "lucide": "Terminal",
+    "path": "regular/terminal.svg",
+    "aliases": [
+      "terminal"
+    ]
+  },
+  "ticket": {
+    "iconoir": "label",
+    "variant": "regular",
+    "lucide": "Ticket",
+    "path": "regular/ticket.svg",
+    "aliases": [
+      "coupon",
+      "ticket"
+    ]
+  },
+  "trending-up": {
+    "iconoir": "stats-up-square",
+    "variant": "solid",
+    "lucide": "TrendingUp",
+    "path": "solid/trending-up.svg",
+    "aliases": [
+      "trending-up"
+    ]
+  },
+  "truck": {
+    "iconoir": "delivery-truck",
+    "variant": "regular",
+    "lucide": "Truck",
+    "path": "regular/truck.svg",
+    "aliases": [
+      "shipping",
+      "truck"
+    ]
+  },
+  "upload": {
+    "iconoir": "upload-square",
+    "variant": "solid",
+    "lucide": "Upload",
+    "path": "solid/upload.svg"
+  },
+  "user": {
+    "iconoir": "user",
+    "variant": "regular",
+    "lucide": "User",
+    "path": "regular/user.svg",
+    "aliases": [
+      "user"
+    ]
+  },
+  "users": {
+    "iconoir": "group",
+    "variant": "regular",
+    "lucide": "Users",
+    "path": "regular/users.svg",
+    "aliases": [
+      "users"
+    ]
+  },
+  "utensils": {
+    "iconoir": "cutlery",
+    "variant": "regular",
+    "lucide": "Utensils",
+    "path": "regular/utensils.svg",
+    "aliases": [
+      "restaurant",
+      "utensils"
+    ]
+  },
+  "video": {
+    "iconoir": "facetime",
+    "variant": "solid",
+    "lucide": "Video",
+    "path": "solid/video.svg",
+    "aliases": [
+      "video"
+    ]
+  },
+  "view": {
+    "iconoir": "eye",
+    "variant": "solid",
+    "lucide": "Eye",
+    "path": "solid/view.svg"
+  },
+  "wallet": {
+    "iconoir": "wallet",
+    "variant": "solid",
+    "lucide": "Wallet",
+    "path": "solid/wallet.svg",
+    "aliases": [
+      "wallet"
+    ]
+  },
+  "warehouse": {
+    "iconoir": "garage",
+    "variant": "regular",
+    "lucide": "Warehouse",
+    "path": "regular/warehouse.svg",
+    "aliases": [
+      "warehouse"
+    ]
+  },
+  "warning": {
+    "iconoir": "warning-triangle",
+    "variant": "solid",
+    "lucide": "TriangleAlert",
+    "path": "solid/warning.svg"
+  },
+  "wrench": {
+    "iconoir": "wrench",
+    "variant": "regular",
+    "lucide": "Wrench",
+    "path": "regular/wrench.svg",
+    "aliases": [
+      "tool",
+      "wrench"
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "FormField",
+  "description": "Form field with label, control, optional hint and error.",
+  "primitive": "Form",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "gap": 8
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "label": {
+      "base": {
+        "typography": {
+          "$token": "typography.label"
+        },
+        "foreground": {
+          "$token": "color.foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "disabled": {
+          "opacity": "disabled"
+        },
+        "error": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        }
+      }
+    },
+    "control": {
+      "base": {
+        "width": "full"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "error": {
+          "borderColor": {
+            "$token": "color.destructive"
+          }
+        },
+        "disabled": {
+          "opacity": "disabled",
+          "cursor": "not-allowed"
+        }
+      }
+    },
+    "hint": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "error": {
+      "base": {
+        "typography": {
+          "$token": "typography.small"
+        },
+        "foreground": {
+          "$token": "color.destructive"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "icon": {
+        "name": "error",
+        "position": "start"
+      }
+    },
+    "required-marker": {
+      "base": {
+        "foreground": {
+          "$token": "color.destructive"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  }
+}

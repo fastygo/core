@@ -1,0 +1,252 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "Table",
+  "description": "Data table with sticky header, sortable columns and selectable rows; numeric cells are end-aligned.",
+  "primitive": "Box",
+  "control": true,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "block",
+        "width": "full",
+        "overflow": "auto",
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "header": {
+      "base": {
+        "position": "sticky",
+        "height": {
+          "$token": "density.tableHeaderHeight"
+        },
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "indicator": {
+          "thickness": 1,
+          "position": "bottom",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "row": {
+      "base": {
+        "height": {
+          "$token": "density.tableRowHeight"
+        },
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "indicator": {
+          "thickness": 1,
+          "position": "bottom",
+          "color": {
+            "$token": "color.border"
+          }
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "background": {
+            "$token": "color.muted"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 0
+        },
+        "selected": {
+          "background": {
+            "$token": "color.accent"
+          },
+          "foreground": {
+            "$token": "color.accent-foreground"
+          }
+        }
+      }
+    },
+    "cell": {
+      "base": {
+        "height": {
+          "$token": "density.tableRowHeight"
+        },
+        "padding": {
+          "$token": "density.tableCellPadding"
+        },
+        "align": "center",
+        "typography": {
+          "$token": "typography.body"
+        },
+        "textAlign": "start"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "error": {
+          "foreground": {
+            "$token": "color.destructive"
+          }
+        }
+      }
+    },
+    "sort-button": {
+      "base": {
+        "display": "inline-flex",
+        "align": "center",
+        "gap": 4,
+        "height": {
+          "$token": "density.smallControlHeight"
+        },
+        "padding": {
+          "block": 0,
+          "inline": 4
+        },
+        "borderWidth": 0,
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.muted-foreground"
+        },
+        "typography": {
+          "$token": "typography.label"
+        },
+        "cursor": "pointer",
+        "radius": {
+          "$token": "radius.sm"
+        },
+        "touchTargetHeight": {
+          "$token": "density.touchTargetHeight"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      },
+      "states": {
+        "default": {},
+        "hover": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        },
+        "focus-visible": {
+          "focusColor": {
+            "$token": "color.ring"
+          },
+          "focusWidth": 2,
+          "focusOffset": 2
+        },
+        "selected": {
+          "foreground": {
+            "$token": "color.foreground"
+          }
+        }
+      },
+      "icon": {
+        "name": "sort",
+        "position": "end"
+      },
+      "responsive": {
+        "lg": {
+          "touchTargetHeight": {
+            "$token": "density.smallControlHeight"
+          }
+        }
+      }
+    },
+    "selection-cell": {
+      "base": {
+        "width": 40,
+        "padding": {
+          "inlineStart": 16,
+          "inlineEnd": 0
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    },
+    "footer": {
+      "base": {
+        "height": {
+          "$token": "density.tableRowHeight"
+        },
+        "background": {
+          "$token": "color.muted"
+        },
+        "typography": {
+          "$token": "typography.body-strong"
+        }
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  },
+  "variants": {
+    "default": {},
+    "numeric": {
+      "cell": {
+        "base": {
+          "textAlign": "end"
+        }
+      }
+    }
+  },
+  "interactive": true,
+  "noJs": {
+    "element": "link",
+    "serverParam": [
+      "sort",
+      "dir"
+    ],
+    "fallback": {
+      "behavior": "navigate"
+    }
+  }
+}

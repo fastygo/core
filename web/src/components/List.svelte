@@ -1,0 +1,383 @@
+<script lang="ts">
+  import Icon from "../lib/Icon.svelte";
+  import Cell from "./Cell.svelte";
+  import { api, ApiError, base, download, key, type Field, type Resource, type Row } from "../lib/api";
+  import { formatMoneyTotal } from "../lib/money";
+  import { app, t, toast, can, loadMeta } from "../lib/state.svelte";
+  import { router, navigate, href } from "../lib/router.svelte";
+
+  let { dataset, collection }: { dataset: string; collection: string } = $props();
+
+  let resource = $state<Resource | null>(null);
+  let rows = $state<Row[]>([]);
+  let total = $state<number | null>(null);
+  let nextCursor = $state("");
+  let hasMore = $state(false);
+  let prevCursors = $state<string[]>([]);
+  let tabs = $state<{ value: string; count?: number }[]>([]);
+  let totals = $state<Record<string, number>>({});
+  let currencyTotals = $state<Record<string, Record<string, number>>>({});
+  function totalText(f: Field): string {
+    const n = totals[f.name];
+    if (n === undefined) return "";
+    return f.column === "money" ? formatMoneyTotal(n, currencyTotals[f.name], f.type, app.locale) : n.toLocaleString(app.locale);
+  }
+  let trashCount = $state(0);
+  let loading = $state(true);
+  let error = $state("");
+  let selected = $state<string[]>([]);
+  let showFilters = $state(false);
+  let showColumns = $state(false);
+  let hidden = $state<string[]>([]);
+  type SavedView = { id: string; name: string; query: string; shared: boolean };
+  let views = $state<SavedView[]>([]);
+  let csvInput = $state<HTMLInputElement | null>(null);
+  let importing = $state(false);
+
+  const params = $derived(new URLSearchParams(router.search));
+  const trash = $derived(params.get("trash") === "1");
+  const rk = $derived(dataset + "/" + collection);
+  const cursor = $derived(params.get("cursor") || "");
+  const perPage = $derived(Number(params.get("limit") || params.get("perPage") || 24));
+  const sort = $derived(params.get("sort") || "");
+    const visibleFields = $derived((resource?.fields ?? []).filter((f) => !hidden.includes(f.name)));
+
+  function setParam(changes: Record<string, string | null>, resetCursor = true) {
+    const p = new URLSearchParams(router.search);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null || v === "") p.delete(k);
+      else p.set(k, v);
+    }
+    if (resetCursor) {
+      p.delete("cursor");
+      p.delete("page");
+      prevCursors = [];
+    }
+    const s = p.toString();
+    navigate("/r/" + rk + (s ? "?" + s : ""), true);
+  }
+
+  function goFirst() {
+    prevCursors = [];
+    setParam({ cursor: null }, false);
+  }
+  function goPrev() {
+    if (prevCursors.length === 0) {
+      goFirst();
+      return;
+    }
+    const prev = prevCursors[prevCursors.length - 1];
+    prevCursors = prevCursors.slice(0, -1);
+    setParam({ cursor: prev || null }, false);
+  }
+  function goNext() {
+    if (!nextCursor) return;
+    prevCursors = [...prevCursors, cursor];
+    setParam({ cursor: nextCursor }, false);
+  }
+
+  let seq = 0;
+  async function load() {
+    const mine = ++seq;
+    loading = true;
+    error = "";
+    try {
+      const out = await api("/resources/" + rk + "/records?" + params.toString());
+      if (mine !== seq) return;
+      resource = out.resource;
+      rows = out.records ?? [];
+      total = typeof out.total === "number" ? out.total : null;
+      nextCursor = out.nextCursor ?? "";
+      hasMore = Boolean(out.hasMore);
+      tabs = out.tabs ?? [];
+      totals = out.totals ?? {};
+      currencyTotals = out.currencyTotals ?? {};
+      trashCount = out.trashCount ?? 0;
+      selected = [];
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : String(e);
+    } finally {
+      if (mine === seq) loading = false;
+    }
+  }
+  async function loadViews() {
+    try { views = (await api("/views?resource=" + encodeURIComponent(rk))).views ?? []; } catch { views = []; }
+  }
+  $effect(() => {
+    router.search;
+    dataset;
+    collection;
+    load();
+  });
+  $effect(() => {
+    dataset;
+    collection;
+    loadViews();
+  });
+
+  function toggleSort(name: string) {
+    setParam({ sort: sort === name ? "-" + name : sort === "-" + name ? name : name });
+  }
+
+  const filterFields = $derived((resource?.fields ?? []).filter((f) => ["enum", "boolean", "belongsTo"].includes(f.control) || ["status", "stage", "kind", "pipeline"].includes(f.name) || ["date", "datetime"].includes(f.control) || f.name.endsWith("At")));
+  let optionCache = $state<Record<string, { id: string; label: string }[]>>({});
+  async function optionsFor(target: string) {
+    if (optionCache[target]) return;
+    try { optionCache[target] = (await api("/resources/" + dataset + "/" + target + "/options")).options ?? []; } catch {}
+  }
+
+  const allChecked = $derived(rows.length > 0 && selected.length === rows.length);
+  function toggleAll() {
+    selected = allChecked ? [] : rows.map((r) => r.id);
+  }
+
+  async function bulk(action: string) {
+    if (action === "delete" && !confirm(t("confirmDelete"))) return;
+    if (action === "forceDelete" && !confirm(t("confirmForce"))) return;
+    try {
+      const out = await api("/resources/" + rk + "/bulk", { method: "POST", json: { action, ids: selected } });
+      toast(action === "restore" ? t("restored") : t("deleted") + " (" + out.done + ")");
+      await load();
+      await loadMeta();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+
+  async function toggle(row: Row, field: string, value: boolean) {
+    try {
+      await api("/resources/" + rk + "/records/" + row.id, { method: "PATCH", json: { version: row.version, data: { [field]: value } } });
+      await load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+
+  async function exportCsv() {
+    const p = new URLSearchParams(params);
+    if (selected.length) p.set("ids", selected.join(","));
+    await download("/resources/" + rk + "/export.csv?" + p.toString(), collection + ".csv");
+  }
+
+  async function exportXlsx() {
+    const p = new URLSearchParams(params);
+    if (selected.length) p.set("ids", selected.join(","));
+    await download("/resources/" + rk + "/export.xlsx?" + p.toString(), collection + ".xlsx");
+  }
+
+  async function importCsv(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!f) return;
+    importing = true;
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const res = await fetch(base + "/api/resources/" + rk + "/import.csv", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: app.me?.csrf ? { "X-CSRF-Token": app.me.csrf } : {},
+        body: fd,
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out?.error?.message ?? res.statusText);
+      toast(t("saved") + " (" + out.imported + (out.failed ? ", " + out.failed + " failed" : "") + ")");
+      await load();
+      await loadMeta();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    } finally {
+      importing = false;
+      if (csvInput) csvInput.value = "";
+    }
+  }
+
+  async function saveCurrentView() {
+    const name = prompt(t("viewName"));
+    if (!name?.trim()) return;
+    try {
+      await api("/views", { method: "POST", json: { resource: rk, name: name.trim(), query: params.toString(), shared: false } });
+      toast(t("saved"));
+      await loadViews();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
+
+  async function deleteView(id: string) {
+    try {
+      await api("/views/" + id, { method: "DELETE" });
+      await loadViews();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
+
+  const activeFilters = $derived([...params.keys()].filter((k) => k.startsWith("filter.")).length);
+</script>
+
+{#if error}
+  <div class="card empty" role="alert">{error}</div>
+{:else if resource}
+  <div class="crumbs"><a href={href("/")}>{t("dashboard")}</a><span>/</span><span>{resource.label}</span></div>
+  <div class="page-head">
+    <h1>{resource.label}{#if trash} · {t("trash")}{/if}</h1>
+    {#if can(rk, "export")}<button onclick={exportCsv}><Icon name="download" />{t("export")}</button><button onclick={exportXlsx}><Icon name="download" />{t("exportExcel")}</button>{/if}
+    {#if can(rk, "create") && !resource?.readonly && !trash}
+      <input bind:this={csvInput} type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
+      <button disabled={importing} onclick={() => csvInput?.click()}><Icon name="file-up" />{t("importCsv")}</button>
+    {/if}
+    {#if trash}
+      <button onclick={() => setParam({ trash: null })}><Icon name="chevron-left" />{t("back")}</button>
+    {:else}
+      <button onclick={() => setParam({ trash: "1" })}><Icon name="delete" />{t("trash")}{#if trashCount} ({trashCount}){/if}</button>
+      {#if can(rk, "create") && !resource?.readonly}<button class="primary" onclick={() => navigate("/r/" + rk + "/new")}><Icon name="add" />{t("new")}</button>{/if}
+    {/if}
+  </div>
+
+  <div class="card">
+    {#if tabs.length && !trash}
+      <div class="tabs" role="tablist">
+        {#each tabs as tab}
+          <button role="tab" aria-selected={(params.get("tab") || "") === tab.value} onclick={() => setParam({ tab: tab.value || null })}>
+            {tab.value || t("all")}{#if tab.count !== undefined}<span class="badge pill">{tab.count}</span>{/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <div class="toolbar">
+      <div class="search">
+        <Icon name="search" />
+        <input type="search" placeholder={t("search")} aria-label={t("search")} value={params.get("q") || ""} oninput={(e) => setParam({ q: e.currentTarget.value })} />
+      </div>
+      <button onclick={saveCurrentView}><Icon name="bookmark-plus" />{t("saveView")}</button>
+      <button aria-expanded={showFilters} onclick={() => (showFilters = !showFilters)}><Icon name="list-checks" />{t("filters")}{#if activeFilters} ({activeFilters}){/if}</button>
+      <div class="menu">
+        <button aria-expanded={showColumns} onclick={() => (showColumns = !showColumns)}><Icon name="columns" />{t("columns")}</button>
+        {#if showColumns}
+          <div class="menu-list">
+            {#each resource.fields as f}
+              <label class="row" style="padding: 4px 12px; font-weight: 400"><input type="checkbox" checked={!hidden.includes(f.name)} onchange={() => (hidden = hidden.includes(f.name) ? hidden.filter((x) => x !== f.name) : [...hidden, f.name])} />{f.label}</label>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </div>
+    {#if views.length}
+      <div class="row" style="padding: 4px 16px 8px; flex-wrap: wrap; gap: 8px">
+        <span class="muted" style="font-size: 12px">{t("savedViews")}:</span>
+        {#each views as v (v.id)}
+          <span class="row" style="gap: 4px">
+            <button class="sm" onclick={() => { prevCursors = []; navigate("/r/" + rk + (v.query ? "?" + v.query : ""), true); }}><Icon name="bookmark" small />{v.name}</button>
+            <button class="icon ghost sm" aria-label={t("delete")} onclick={() => deleteView(v.id)}><Icon name="close" small /></button>
+          </span>
+        {/each}
+      </div>
+    {/if}
+    {#if showFilters}
+      <div class="filters">
+        {#each filterFields as f}
+          {#if f.control === "date" || f.control === "datetime" || f.name.endsWith("At")}
+            <div class="field">
+              <label for={"f-" + f.name}>{f.label}</label>
+              <div class="row">
+                <input id={"f-" + f.name} type="date" aria-label={f.label + " " + t("from")} value={params.get("filter." + f.name + ".from") || ""} onchange={(e) => setParam({ ["filter." + f.name + ".from"]: e.currentTarget.value })} />
+                <input type="date" aria-label={f.label + " " + t("to")} value={params.get("filter." + f.name + ".to") || ""} onchange={(e) => setParam({ ["filter." + f.name + ".to"]: e.currentTarget.value })} />
+              </div>
+            </div>
+          {:else if f.control === "belongsTo" && f.target}
+            <div class="field">
+              <label for={"f-" + f.name}>{f.label}</label>
+              <select id={"f-" + f.name} value={params.get("filter." + f.name) || ""} onfocus={() => optionsFor(f.target!)} onchange={(e) => setParam({ ["filter." + f.name]: e.currentTarget.value })}>
+                <option value="">{t("all")}</option>
+                {#each optionCache[f.target] ?? [] as o}<option value={o.id}>{o.label}</option>{/each}
+              </select>
+            </div>
+          {:else if f.control === "boolean"}
+            <div class="field">
+              <label for={"f-" + f.name}>{f.label}</label>
+              <select id={"f-" + f.name} value={params.get("filter." + f.name) || ""} onchange={(e) => setParam({ ["filter." + f.name]: e.currentTarget.value })}>
+                <option value="">{t("all")}</option><option value="true">{t("yes")}</option><option value="false">{t("no")}</option>
+              </select>
+            </div>
+          {:else}
+            <div class="field">
+              <label for={"f-" + f.name}>{f.label}</label>
+              <input id={"f-" + f.name} value={params.get("filter." + f.name) || ""} onchange={(e) => setParam({ ["filter." + f.name]: e.currentTarget.value })} />
+            </div>
+          {/if}
+        {/each}
+        <div class="field" style="justify-content: flex-end"><button onclick={() => { const p: Record<string, null> = {}; for (const k of params.keys()) if (k.startsWith("filter.")) p[k] = null; setParam(p); }}>{t("clear")}</button></div>
+      </div>
+    {/if}
+
+    {#if selected.length}
+      <div class="bulkbar" role="toolbar" aria-label={t("actions")}>
+        <strong>{selected.length} {t("selected")}</strong>
+        {#if trash}
+          {#if can(rk, "restore")}<button class="sm" onclick={() => bulk("restore")}><Icon name="history" small />{t("restore")}</button>{/if}
+          {#if can(rk, "forceDelete")}<button class="sm danger" onclick={() => bulk("forceDelete")}><Icon name="delete" small />{t("deleteForever")}</button>{/if}
+        {:else if can(rk, "delete")}
+          <button class="sm danger" onclick={() => bulk("delete")}><Icon name="delete" small />{t("delete")}</button>
+        {/if}
+      </div>
+    {/if}
+
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th class="check"><input type="checkbox" aria-label={t("all")} checked={allChecked} onchange={toggleAll} /></th>
+            {#each visibleFields as f}
+              <th class={{ num: ["number", "money"].includes(f.column) }} aria-sort={sort === f.name ? "ascending" : sort === "-" + f.name ? "descending" : "none"}>
+                {#if f.sortable}<button onclick={() => toggleSort(f.name)}>{f.label}{#if sort === f.name}<Icon name="sort-ascending" small />{:else if sort === "-" + f.name}<Icon name="chevron-down" small />{/if}</button>{:else}{f.label}{/if}
+              </th>
+            {/each}
+            {#if trash}<th>{t("deletedAt")}</th>{:else}<th><button onclick={() => toggleSort("updatedAt")}>{t("updatedAt")}</button></th>{/if}
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as row (row.id)}
+            <tr>
+              <td class="check"><input type="checkbox" aria-label={row.id} checked={selected.includes(row.id)} onchange={() => (selected = selected.includes(row.id) ? selected.filter((x) => x !== row.id) : [...selected, row.id])} /></td>
+              {#each visibleFields as f}
+                <td class={{ num: ["number", "money"].includes(f.column) }}>
+                  {#if f.name === resource.titleField && !trash}
+                    <a href={href("/r/" + rk + "/" + row.id)}><strong>{row.data[f.name + "__label"] ?? row.data[f.name] ?? row.id}</strong></a>
+                  {:else}
+                    <Cell {row} field={f} {dataset} ontoggle={(v) => toggle(row, f.name, v)} editable={!trash && can(rk, "update")} />
+                  {/if}
+                </td>
+              {/each}
+              <td class="muted">{new Date(trash ? row.deletedAt! : row.updatedAt).toLocaleString(app.locale)}</td>
+            </tr>
+          {:else}
+            <tr><td colspan={visibleFields.length + 2}><div class="empty"><Icon name="database" />{trash ? t("emptyTrash") : loading ? t("loading") : t("empty")}</div></td></tr>
+          {/each}
+        </tbody>
+        {#if Object.keys(totals).length && rows.length}
+          <tfoot>
+            <tr>
+              <td></td>
+              {#each visibleFields as f}<td class={{ num: ["number", "money"].includes(f.column) }}>{totalText(f)}</td>{/each}
+              <td></td>
+            </tr>
+          </tfoot>
+        {/if}
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted" aria-live="polite">{total !== null ? total : rows.length} {t("records")}{#if total === null && hasMore}+{/if}</span>
+      <div class="spacer"></div>
+      <label class="row">{t("perPage")}
+        <select style="width: auto" value={String(perPage)} onchange={(e) => setParam({ limit: e.currentTarget.value, perPage: null })}>
+          {#each [24, 48, 96] as n}<option value={String(n)}>{n}</option>{/each}
+        </select>
+      </label>
+      <button class="sm" disabled={loading || (!cursor && prevCursors.length === 0)} onclick={goFirst}>{t("first")}</button>
+      <button class="icon" aria-label={t("previous")} disabled={loading || (!cursor && prevCursors.length === 0)} onclick={goPrev}><Icon name="chevron-left" /></button>
+      <button class="icon" aria-label={t("next")} disabled={loading || !hasMore} onclick={goNext}><Icon name="chevron-right" /></button>
+    </div>
+  </div>
+{:else}
+  <div class="skeleton"></div>
+{/if}
