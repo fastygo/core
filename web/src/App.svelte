@@ -15,7 +15,7 @@
   import { app, loadMe, loadMeta, t } from "./lib/state.svelte";
   import { router, navigate } from "./lib/router.svelte";
   import { applyTheme, getTheme, watchSystemTheme } from "./lib/prefs";
-  import { matchSpecRoute } from "./lib/compose";
+  import { generatedScreensEnabled, matchSpecRoute } from "./lib/compose";
   import { moduleScreens } from "./lib/module-screens";
 
   $effect(() => {
@@ -35,7 +35,7 @@
   });
 
   const parts = $derived(router.path.split("/").filter(Boolean).map(decodeURIComponent));
-  const specMatch = $derived(matchSpecRoute(router.path, moduleScreens));
+  const specMatch = $derived(generatedScreensEnabled(router.search) ? matchSpecRoute(router.path, moduleScreens) : null);
 </script>
 
 {#if !app.ready}
