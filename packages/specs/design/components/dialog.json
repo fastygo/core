@@ -3,6 +3,7 @@
   "kind": "design-component",
   "name": "Dialog",
   "description": "Top-layer modal dialog that traps focus and returns it to the element that opened it.",
+  "overlayLayer": "modal",
   "primitive": "Dialog",
   "control": false,
   "parts": {

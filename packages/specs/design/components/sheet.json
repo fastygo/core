@@ -3,6 +3,7 @@
   "kind": "design-component",
   "name": "Sheet",
   "description": "Top-layer side sheet used below 1024px; traps focus and returns it to the element that opened it.",
+  "overlayLayer": "modal",
   "primitive": "Dialog",
   "control": false,
   "parts": {
