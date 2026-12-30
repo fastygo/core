@@ -31,26 +31,29 @@ export function matchSpecRoute(
   if (new URLSearchParams(qs).get("trash") === "1") return null;
   const clean = rawPath.replace(/\/+$/, "") || "/";
   const segs = clean.split("/").filter(Boolean).map(decodeURIComponent);
+  let best: { route: SpecRoute; params: Record<string, string>; score: number } | null = null;
   for (const r of routes) {
     const rSegs = r.route.replace(/\/+$/, "").split("/").filter(Boolean);
     if (rSegs.length !== segs.length) continue;
     const params: Record<string, string> = {};
     let ok = true;
+    let score = 0;
     for (let i = 0; i < rSegs.length; i++) {
       if (rSegs[i].startsWith(":")) {
+        if (rSegs[i] === ":id" && segs[i] === "new") { ok = false; break; }
         params[rSegs[i].slice(1)] = segs[i];
-      } else if (rSegs[i] !== segs[i]) {
+      } else if (rSegs[i] === segs[i]) {
+        score += 10 + (i === rSegs.length - 1 ? 5 : 0);
+      } else {
         ok = false;
         break;
       }
     }
-    if (ok) return { route: r, params };
+    if (ok && (!best || score > best.score)) best = { route: r, params, score };
   }
-  return null;
+  return best ? { route: best.route, params: best.params } : null;
 }
 
-
-/** Resolves a navigate route and its params to a panel href, like runAction does for navigate actions. */
 export function specHref(route: string, params: Record<string, any> = {}): string {
   let target = route;
   const query = new URLSearchParams();
