@@ -52,8 +52,8 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Benchmark | benchmark | done (`go test ./panel -bench .`) | 5df2f61 |
 | Password recovery | admin/reset.go | planned (no password forgot/reset flow; production sign-in waits for Authfly) | — |
 | Password confirmation and idle handling | admin/docs/security.md, admin/idle.go | planned (no password re-confirmation for sensitive actions or idle warning) | — |
-| User dashboards | admin/dashboards.go | partial (modules and apps register dashboards with hardened money/PII aggregation and per-widget loading/empty/error states; users cannot build or share dashboards in the UI) | Phase 4 |
-| Custom pages | admin/pages.go | planned (no widget, Markdown, table and form pages at custom URLs) | — |
+| User dashboards | admin/dashboards.go | done (registered dashboards plus user-built and shared dashboards composed from RBAC- and tenant-checked widgets, with hardened money/PII aggregation and per-widget states) | Phase 4 |
+| Custom pages | admin/pages.go | done (Panel.AddPage supports Markdown, widgets, tables and forms at /page/{slug} with RBAC checks and HTML sanitization) | Phase 4 |
 | Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete; PII fields store only `{field, changed: true}` with one-off scrub migration and mobile wrapping) | Phase 4 |
 | MCP API keys | plugins/mcp/keys.go | done (scoped, SHA-256 hashed at rest, revocable, expiring, explicit pii.read scope only, secret shown once on creation, bearer auth on /mcp and UI management) | Phase 4 |
 | Form sections, tabs, wizards and repeaters | admin/docs/forms.md | planned (no verified equivalent for sectioned forms, wizard steps, conditional fields or repeaters) | — |

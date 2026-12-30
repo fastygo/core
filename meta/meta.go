@@ -43,7 +43,7 @@ type tx struct {
 	s *Store
 }
 
-var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|meta_migrations)\b`)
+var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|user_dashboards|meta_migrations)\b`)
 
 // rewrite maps a query written with SQLite syntax and unprefixed table names to the store dialect.
 func (s *Store) rewrite(q string) string {
@@ -230,6 +230,17 @@ CREATE TABLE IF NOT EXISTS mcp_keys (
 );
 CREATE INDEX IF NOT EXISTS mcp_keys_tenant ON mcp_keys (tenant_id, created_at);
 CREATE INDEX IF NOT EXISTS mcp_keys_digest ON mcp_keys (digest);
+CREATE TABLE IF NOT EXISTS user_dashboards (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  owner TEXT NOT NULL,
+  title TEXT NOT NULL,
+  shared INTEGER NOT NULL DEFAULT 0,
+  widgets TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS user_dashboards_tenant ON user_dashboards (tenant_id, owner);
 `
 
 // Open opens (or creates) the panel store at path. Use ":memory:" for tests.

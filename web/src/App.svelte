@@ -3,6 +3,7 @@
   import Login from "./components/Login.svelte";
   import Dashboard from "./components/Dashboard.svelte";
   import CustomDashboard from "./components/CustomDashboard.svelte";
+  import CustomPage from "./components/CustomPage.svelte";
   import List from "./components/List.svelte";
   import Form from "./components/Form.svelte";
   import Detail from "./components/Detail.svelte";
@@ -57,6 +58,8 @@
       <Plugin name={parts[1]} />
     {:else if parts[0] === "d" && parts[1]}
       <CustomDashboard id={parts[1]} />
+    {:else if parts[0] === "page" && parts[1]}
+      <CustomPage slug={parts[1]} />
     {:else if parts[0] === "roles"}
       <Roles />
     {:else if parts[0] === "appearance"}

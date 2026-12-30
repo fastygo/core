@@ -1,10 +1,17 @@
 <script lang="ts">
   import { api } from "../lib/api";
-  import { app, t } from "../lib/state.svelte";
+  import { app, t, toast } from "../lib/state.svelte";
+  import { navigate } from "../lib/router.svelte";
   import { formatMoney } from "../lib/money";
 
   let { id }: { id: string } = $props();
   let dash = $state<any>(null);
+  let catalog = $state<any[]>([]);
+  let editing = $state(false);
+  let formTitle = $state("");
+  let formShared = $state(false);
+  let formWidgets = $state<Record<string, boolean>>({});
+  let saving = $state(false);
   let data = $state<Record<string, any>>({});
   let status = $state<Record<string, "loading" | "ready" | "error">>({});
   let widgetError = $state<Record<string, string>>({});
@@ -32,7 +39,14 @@
       loading = true;
       try {
         const out = await api("/dashboards");
-        dash = (out.dashboards ?? []).find((d: any) => d.id === did) ?? null;
+        catalog = out.catalog ?? [];
+        dash = did === "new" ? null : (out.dashboards ?? []).find((d: any) => d.id === did) ?? null;
+        editing = did === "new";
+        formTitle = dash?.title ?? "";
+        formShared = !!dash?.shared;
+        const sel: Record<string, boolean> = {};
+        for (const k of dash?.widgetKeys ?? []) sel[k] = true;
+        formWidgets = sel;
         data = {};
         status = {};
         widgetError = {};
@@ -96,9 +110,67 @@
     if (w.type === "stat") return (d.result?.count ?? 0) === 0;
     return !(d.result?.buckets ?? []).length;
   }
+  async function saveDash(e: SubmitEvent) {
+    e.preventDefault();
+    saving = true;
+    try {
+      const widgets = Object.keys(formWidgets).filter((k) => formWidgets[k]);
+      if (id === "new") {
+        const out = await api("/dashboards", { method: "POST", json: { title: formTitle, shared: formShared, widgets } });
+        toast(t("saved"));
+        navigate("/d/" + out.dashboard.id);
+      } else {
+        await api("/dashboards/" + encodeURIComponent(id), { method: "PATCH", json: { title: formTitle, shared: formShared, widgets } });
+        editing = false;
+        tick++;
+        toast(t("saved"));
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    } finally {
+      saving = false;
+    }
+  }
+  async function deleteDash() {
+    if (!confirm(t("deleteConfirm"))) return;
+    try {
+      await api("/dashboards/" + encodeURIComponent(id), { method: "DELETE" });
+      toast(t("deleted"));
+      navigate("/");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
 </script>
 
-<div class="page-head"><h1>{dash?.title ?? id}</h1></div>
+<div class="page-head">
+  <h1>{id === "new" ? t("newDashboard") : (dash?.title ?? id)}</h1>
+  {#if dash && dash.canEdit && !editing}
+    <div class="row">
+      <button class="sm" type="button" onclick={() => (editing = true)}>{t("edit")}</button>
+      <button class="sm danger" type="button" onclick={deleteDash}>{t("delete")}</button>
+    </div>
+  {/if}
+</div>
+{#if editing}
+  <form class="card" onsubmit={saveDash}>
+    <div class="card-body stack">
+      <div class="field"><label for="ud-title">{t("dashboardTitle")}</label><input id="ud-title" bind:value={formTitle} required /></div>
+      <label class="row" style="gap: 8px"><input type="checkbox" bind:checked={formShared} /><span>{t("sharedDashboard")}</span></label>
+      <div class="stack" style="gap: 4px">
+        <span class="muted">{t("widgets")}</span>
+        {#each catalog as w}
+          <label class="row" style="gap: 8px"><input type="checkbox" bind:checked={formWidgets[w.key]} /><span>{w.title} <span class="muted">({w.type})</span></span></label>
+        {/each}
+      </div>
+    </div>
+    <div class="card-foot">
+      {#if id !== "new"}<button type="button" onclick={() => (editing = false)}>{t("cancel")}</button>{/if}
+      <div class="spacer"></div>
+      <button class="primary" type="submit" disabled={saving}>{t("save")}</button>
+    </div>
+  </form>
+{/if}
 {#if error}<div class="card empty" role="alert">{error} <button class="btn" type="button" onclick={() => tick++}>{t("retry")}</button></div>{/if}
 {#if !loading && !error && dash && !(dash.widgets ?? []).length}<div class="card empty">{t("empty")}</div>{/if}
 <div class="stats">

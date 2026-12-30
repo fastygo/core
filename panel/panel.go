@@ -89,6 +89,7 @@ type Panel struct {
 	extPlugins map[string]ExternalPlugin
 	aggregator Aggregator
 	dashboards []Dashboard
+	pages      []CustomPage
 
 	mediaMu    sync.Mutex
 	mediaReady bool
@@ -229,7 +230,14 @@ func (p *Panel) routes() {
 	p.api("GET "+base+"/api/search", p.handleSearch)
 	p.api("GET "+base+"/api/dashboard", p.handleDashboard)
 	p.api("GET "+base+"/api/dashboards", p.handleDashboards)
+	p.api("POST "+base+"/api/dashboards", p.handleDashboardCreate)
+	p.api("PATCH "+base+"/api/dashboards/{id}", p.handleDashboardUpdate)
+	p.api("DELETE "+base+"/api/dashboards/{id}", p.handleDashboardDelete)
 	p.api("GET "+base+"/api/dashboards/{id}/widgets/{widget}", p.handleDashboardWidget)
+	p.api("GET "+base+"/api/pages", p.handlePagesList)
+	p.api("GET "+base+"/api/pages/{slug}", p.handlePageGet)
+	p.api("GET "+base+"/api/pages/{slug}/widgets/{widget}", p.handlePageWidget)
+	p.api("POST "+base+"/api/pages/{slug}/submit", p.handlePageSubmit)
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/aggregate", p.handleAggregate)
 	p.api("GET "+base+"/api/activity", p.handleActivity)
 	p.api("GET "+base+"/api/uploads", p.handleUploadsList)

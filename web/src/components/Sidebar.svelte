@@ -9,9 +9,12 @@
   const datasets = $derived([...new Set(app.resources.map((r) => r.dataset))]);
   const active = (p: string) => router.path === p || router.path.startsWith(p + "/");
   let dashboards = $state<{ id: string; title: string }[]>([]);
+  let hasCatalog = $state(false);
+  let pages = $state<{ slug: string; title: string; icon: string }[]>([]);
   $effect(() => {
     app.tenantSeq;
-    api("/dashboards").then((out) => (dashboards = out.dashboards ?? [])).catch(() => (dashboards = []));
+    api("/dashboards").then((out) => { dashboards = out.dashboards ?? []; hasCatalog = (out.catalog ?? []).length > 0; }).catch(() => { dashboards = []; hasCatalog = false; });
+    api("/pages").then((out) => (pages = out.pages ?? [])).catch(() => (pages = []));
   });
   const isAdmin = $derived(app.me?.can?.admin?.includes("roles") ?? false);
 </script>
@@ -24,6 +27,12 @@
   <a href={href("/")} class={{ active: router.path === "/" }} aria-current={router.path === "/" ? "page" : undefined} onclick={onnavigate}><Icon name="dashboard" />{t("dashboard")}</a>
     {#each dashboards as d}
       <a href={href("/d/" + d.id)} class={{ active: active("/d/" + d.id) }} aria-current={active("/d/" + d.id) ? "page" : undefined} onclick={onnavigate}><Icon name="chart" />{d.title}</a>
+    {/each}
+    {#if hasCatalog}
+      <a href={href("/d/new")} class={{ active: active("/d/new") }} aria-current={active("/d/new") ? "page" : undefined} onclick={onnavigate}><Icon name="plus" />{t("newDashboard")}</a>
+    {/if}
+    {#each pages as pg}
+      <a href={href("/page/" + pg.slug)} class={{ active: active("/page/" + pg.slug) }} aria-current={active("/page/" + pg.slug) ? "page" : undefined} onclick={onnavigate}><Icon name={pg.icon || "file"} />{pg.title}</a>
     {/each}
   {#each datasets as ds}
     <div class="group">{datasets.length > 1 ? ds : t("resources")}</div>

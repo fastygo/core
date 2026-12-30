@@ -1,9 +1,14 @@
 package panel
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
+	"time"
+
+	"github.com/fastygo/core/meta"
 )
 
 // Widget is one dashboard widget registered by a module or app.
@@ -49,20 +54,208 @@ func splitResource(key string) (string, string) {
 	return key, ""
 }
 
+func (p *Panel) widgetCatalog(ctx context.Context, s Session) (map[string]Widget, []map[string]any) {
+	byKey := map[string]Widget{}
+	list := []map[string]any{}
+	for _, d := range p.dashboards {
+		for _, wd := range d.Widgets {
+			if !p.Can(ctx, s.Role, wd.Resource, "read") {
+				continue
+			}
+			key := d.ID + "/" + wd.ID
+			byKey[key] = wd
+			list = append(list, map[string]any{"key": key, "dashboard": d.ID, "id": wd.ID, "title": wd.Title, "type": wd.Type, "resource": wd.Resource})
+		}
+	}
+	return byKey, list
+}
+
 func (p *Panel) handleDashboards(w http.ResponseWriter, r *http.Request, s Session) {
+	ctx := r.Context()
 	out := []map[string]any{}
 	for _, d := range p.dashboards {
 		widgets := []Widget{}
 		for _, wd := range d.Widgets {
-			if p.Can(r.Context(), s.Role, wd.Resource, "read") {
+			if p.Can(ctx, s.Role, wd.Resource, "read") {
 				widgets = append(widgets, wd)
 			}
 		}
 		if len(widgets) > 0 {
-			out = append(out, map[string]any{"id": d.ID, "title": d.Title, "widgets": widgets})
+			out = append(out, map[string]any{"id": d.ID, "title": d.Title, "widgets": widgets, "builtin": true})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"dashboards": out})
+	byKey, catalog := p.widgetCatalog(ctx, s)
+	if userDashes, err := p.meta.ListUserDashboards(ctx, activeTenantID(ctx), actor(s)); err == nil {
+		for _, ud := range userDashes {
+			widgets := []Widget{}
+			keys := []string{}
+			for _, k := range ud.Widgets {
+				if wd, ok := byKey[k]; ok {
+					wd.ID = strings.ReplaceAll(k, "/", "__")
+					widgets = append(widgets, wd)
+					keys = append(keys, k)
+				}
+			}
+			out = append(out, map[string]any{
+				"id":         ud.ID,
+				"title":      ud.Title,
+				"owner":      ud.Owner,
+				"shared":     ud.Shared,
+				"widgetKeys": keys,
+				"widgets":    widgets,
+				"builtin":    false,
+				"canEdit":    ud.Owner == actor(s) || s.Role == "admin",
+			})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dashboards": out, "catalog": catalog})
+}
+
+func (p *Panel) handleDashboardCreate(w http.ResponseWriter, r *http.Request, s Session) {
+	var body struct {
+		Title   string   `json:"title"`
+		Shared  bool     `json:"shared"`
+		Widgets []string `json:"widgets"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
+		return
+	}
+	title := strings.TrimSpace(body.Title)
+	if title == "" {
+		writeFieldErrs(w, map[string]string{"title": "required"})
+		return
+	}
+	byKey, _ := p.widgetCatalog(r.Context(), s)
+	valid := []string{}
+	for _, k := range body.Widgets {
+		if _, ok := byKey[k]; !ok {
+			writeFieldErrs(w, map[string]string{"widgets": "invalid"})
+			return
+		}
+		valid = append(valid, k)
+	}
+	now := time.Now().UTC()
+	ud := meta.UserDashboard{
+		ID:        "ud_" + randomToken(8),
+		TenantID:  activeTenantID(r.Context()),
+		Owner:     actor(s),
+		Title:     title,
+		Shared:    body.Shared,
+		Widgets:   valid,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := p.meta.PutUserDashboard(r.Context(), ud); err != nil {
+		coreErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"dashboard": ud})
+}
+
+func (p *Panel) handleDashboardUpdate(w http.ResponseWriter, r *http.Request, s Session) {
+	tid := activeTenantID(r.Context())
+	ud, err := p.meta.GetUserDashboard(r.Context(), tid, r.PathValue("id"))
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	if ud.Owner != actor(s) && s.Role != "admin" {
+		writeErr(w, http.StatusForbidden, "forbidden", "Forbidden.")
+		return
+	}
+	var body struct {
+		Title   string   `json:"title"`
+		Shared  *bool    `json:"shared"`
+		Widgets []string `json:"widgets"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
+		return
+	}
+	if t := strings.TrimSpace(body.Title); t != "" {
+		ud.Title = t
+	}
+	if body.Shared != nil {
+		ud.Shared = *body.Shared
+	}
+	if body.Widgets != nil {
+		byKey, _ := p.widgetCatalog(r.Context(), s)
+		valid := []string{}
+		for _, k := range body.Widgets {
+			if _, ok := byKey[k]; !ok {
+				writeFieldErrs(w, map[string]string{"widgets": "invalid"})
+				return
+			}
+			valid = append(valid, k)
+		}
+		ud.Widgets = valid
+	}
+	if err := p.meta.PutUserDashboard(r.Context(), ud); err != nil {
+		coreErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dashboard": ud})
+}
+
+func (p *Panel) handleDashboardDelete(w http.ResponseWriter, r *http.Request, s Session) {
+	tid := activeTenantID(r.Context())
+	ud, err := p.meta.GetUserDashboard(r.Context(), tid, r.PathValue("id"))
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	if ud.Owner != actor(s) && s.Role != "admin" {
+		writeErr(w, http.StatusForbidden, "forbidden", "Forbidden.")
+		return
+	}
+	if err := p.meta.DeleteUserDashboard(r.Context(), tid, ud.ID); err != nil {
+		coreErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, wd Widget) {
+	if !p.Can(r.Context(), s.Role, wd.Resource, "read") {
+		writeErr(w, http.StatusNotFound, "not_found", "Not found.")
+		return
+	}
+	ds, col := splitResource(wd.Resource)
+	if wd.Type == "table" {
+		res, err := p.Resource(r.Context(), ds, col)
+		if err != nil {
+			writeErr(w, http.StatusNotFound, "not_found", "Not found.")
+			return
+		}
+		rows, err := p.queryAllPushed(r.Context(), s, res, nil)
+		if err != nil {
+			coreErr(w, err)
+			return
+		}
+		sort.SliceStable(rows, func(i, j int) bool { return rows[i].UpdatedAt.After(rows[j].UpdatedAt) })
+		limit := wd.Limit
+		if limit <= 0 {
+			limit = 5
+		}
+		if len(rows) > limit {
+			rows = rows[:limit]
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": rows, "fields": res.Fields})
+		return
+	}
+	q := wd.Query
+	q.Dataset, q.Collection = ds, col
+	res, err := p.agg().Aggregate(r.Context(), p, s, q)
+	if err != nil {
+		coreErr(w, err)
+		return
+	}
+	out := map[string]any{"widget": wd, "result": res}
+	if rr, err := p.Resource(r.Context(), ds, col); err == nil {
+		out["fields"] = rr.Fields
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (p *Panel) handleDashboardWidget(w http.ResponseWriter, r *http.Request, s Session) {
@@ -72,49 +265,24 @@ func (p *Panel) handleDashboardWidget(w http.ResponseWriter, r *http.Request, s 
 			continue
 		}
 		for _, wd := range d.Widgets {
-			if wd.ID != wid {
-				continue
-			}
-			if !p.Can(r.Context(), s.Role, wd.Resource, "read") {
-				writeErr(w, http.StatusNotFound, "not_found", "Not found.")
+			if wd.ID == wid {
+				p.serveWidget(w, r, s, wd)
 				return
 			}
-			ds, col := splitResource(wd.Resource)
-			if wd.Type == "table" {
-				res, err := p.Resource(r.Context(), ds, col)
-				if err != nil {
-					writeErr(w, http.StatusNotFound, "not_found", "Not found.")
-					return
+		}
+	}
+	if ud, err := p.meta.GetUserDashboard(r.Context(), activeTenantID(r.Context()), id); err == nil {
+		if ud.Owner == actor(s) || ud.Shared {
+			byKey, _ := p.widgetCatalog(r.Context(), s)
+			for _, k := range ud.Widgets {
+				if strings.ReplaceAll(k, "/", "__") == wid {
+					if wd, ok := byKey[k]; ok {
+						wd.ID = wid
+						p.serveWidget(w, r, s, wd)
+						return
+					}
 				}
-				rows, err := p.queryAllPushed(r.Context(), s, res, nil)
-				if err != nil {
-					coreErr(w, err)
-					return
-				}
-				sort.SliceStable(rows, func(i, j int) bool { return rows[i].UpdatedAt.After(rows[j].UpdatedAt) })
-				limit := wd.Limit
-				if limit <= 0 {
-					limit = 5
-				}
-				if len(rows) > limit {
-					rows = rows[:limit]
-				}
-				writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": rows, "fields": res.Fields})
-				return
 			}
-			q := wd.Query
-			q.Dataset, q.Collection = ds, col
-			res, err := p.agg().Aggregate(r.Context(), p, s, q)
-			if err != nil {
-				coreErr(w, err)
-				return
-			}
-			out := map[string]any{"widget": wd, "result": res}
-			if r, err := p.Resource(r.Context(), ds, col); err == nil {
-				out["fields"] = r.Fields
-			}
-			writeJSON(w, http.StatusOK, out)
-			return
 		}
 	}
 	writeErr(w, http.StatusNotFound, "not_found", "Not found.")
