@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -104,6 +105,7 @@ type Plugin struct {
 	Label     string `json:"label"`
 	Icon      string `json:"icon"`
 	SuperOnly bool   `json:"superOnly"`
+	External  bool   `json:"external,omitempty"`
 }
 
 func (p *Panel) plugins() []Plugin {
@@ -116,16 +118,27 @@ func (p *Panel) plugins() []Plugin {
 		{Name: "calendar", Label: "Calendar", Icon: "calendar-check"},
 		{Name: "mcp", Label: "AI assistants", Icon: "sparkles"},
 	}
-	if p.cfg.Plugins == nil {
-		return all
-	}
-	out := []Plugin{}
-	for _, pl := range all {
-		if contains(p.cfg.Plugins, pl.Name) {
-			out = append(out, pl)
+	if p.cfg.Plugins != nil {
+		out := []Plugin{}
+		for _, pl := range all {
+			if contains(p.cfg.Plugins, pl.Name) {
+				out = append(out, pl)
+			}
 		}
+		all = out
 	}
-	return out
+	p.mu.Lock()
+	names := make([]string, 0, len(p.extPlugins))
+	for name := range p.extPlugins {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		ep := p.extPlugins[name]
+		all = append(all, Plugin{Name: ep.Name, Label: ep.Label, Icon: ep.Icon, SuperOnly: ep.SuperOnly, External: true})
+	}
+	p.mu.Unlock()
+	return all
 }
 
 func (p *Panel) pluginList(ctx context.Context, s meta.Session) []Plugin {
@@ -474,6 +487,31 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 		}
 		out["datasets"].(map[string]any)[d.ID] = snap
 	}
+	// Panel metadata and upload bytes are part of the backup.
+	panelMeta := map[string]any{}
+	if roles, err := p.meta.Roles(ctx); err == nil {
+		panelMeta["roles"] = roles
+	}
+	if users, err := p.meta.Users(ctx); err == nil {
+		panelMeta["users"] = users
+	}
+	if acts, err := p.meta.RecentActivity(ctx, tid, 10000); err == nil {
+		panelMeta["activity"] = acts
+	}
+	uploads := []map[string]any{}
+	if ups, err := p.meta.ListUploads(ctx, tid); err == nil {
+		for _, u := range ups {
+			item := map[string]any{"digest": u.Digest, "name": u.Name, "mime": u.MIME, "image": u.Image, "size": u.Size, "uploadedBy": u.UploadedBy, "createdAt": u.CreatedAt}
+			if p.cfg.Media != nil {
+				if b, err := p.cfg.Media.GetBlob(ctx, u.Digest); err == nil {
+					item["data"] = base64.StdEncoding.EncodeToString(b)
+				}
+			}
+			uploads = append(uploads, item)
+		}
+	}
+	panelMeta["uploads"] = uploads
+	out["panel"] = panelMeta
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return meta.Backup{}, err

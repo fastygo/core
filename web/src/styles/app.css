@@ -421,3 +421,7 @@ dialog#nav-sheet { background: var(--sidebar); color: var(--sidebar-foreground);
     width: 48px; height: 48px; min-height: 48px; flex: none;
   }
 }
+
+/* Money values rendered from the format metadata hint. */
+.money { font-variant-numeric: tabular-nums; }
+td.num .money { display: inline-block; text-align: right; }

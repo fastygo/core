@@ -4,7 +4,7 @@
   import { listFilterFields } from "../lib/filters";
   import { api, ApiError, base, download, key, type Field, type Resource, type Row } from "../lib/api";
   import { formatMoneyTotal } from "../lib/money";
-  import { app, t, toast, can, loadMeta } from "../lib/state.svelte";
+  import { app, t, toast, can, loadMeta , formatDateTime } from "../lib/state.svelte";
   import { router, navigate, href } from "../lib/router.svelte";
 
   let { dataset, collection }: { dataset: string; collection: string } = $props();
@@ -293,6 +293,14 @@
                 {#each optionCache[f.target] ?? [] as o}<option value={o.id}>{o.label}</option>{/each}
               </select>
             </div>
+          {:else if f.filterChoices?.length}
+            <div class="field">
+              <label for={"f-" + f.name}>{f.label}</label>
+              <select id={"f-" + f.name} value={params.get("filter." + f.name) || ""} onchange={(e) => setParam({ ["filter." + f.name]: e.currentTarget.value })}>
+                <option value="">{t("all")}</option>
+                {#each f.filterChoices as o}<option value={o}>{o}</option>{/each}
+              </select>
+            </div>
           {:else if f.control === "boolean"}
             <div class="field">
               <label for={"f-" + f.name}>{f.label}</label>
@@ -341,7 +349,7 @@
             <tr>
               <td class="check"><input type="checkbox" aria-label={row.id} checked={selected.includes(row.id)} onchange={() => (selected = selected.includes(row.id) ? selected.filter((x) => x !== row.id) : [...selected, row.id])} /></td>
               {#each visibleFields as f}
-                <td class={{ num: ["number", "money"].includes(f.column) }}>
+                <td class={{ num: ["number", "money"].includes(f.column) || f.format === "money" }}>
                   {#if f.name === resource.titleField && !trash}
                     <a href={href("/r/" + rk + "/" + row.id)}><strong>{row.data[f.name + "__label"] ?? row.data[f.name] ?? row.id}</strong></a>
                   {:else}
@@ -349,7 +357,7 @@
                   {/if}
                 </td>
               {/each}
-              <td class="muted">{new Date(trash ? row.deletedAt! : row.updatedAt).toLocaleString(app.locale)}</td>
+              <td class="muted">{formatDateTime(trash ? row.deletedAt! : row.updatedAt, app.locale)}</td>
             </tr>
           {:else}
             <tr><td colspan={visibleFields.length + 2}><div class="empty"><Icon name="database" />{trash ? t("emptyTrash") : loading ? t("loading") : t("empty")}</div></td></tr>
@@ -359,7 +367,7 @@
           <tfoot>
             <tr>
               <td></td>
-              {#each visibleFields as f}<td class={{ num: ["number", "money"].includes(f.column) }}>{totalText(f)}</td>{/each}
+              {#each visibleFields as f}<td class={{ num: ["number", "money"].includes(f.column) || f.format === "money" }}>{totalText(f)}</td>{/each}
               <td></td>
             </tr>
           </tfoot>

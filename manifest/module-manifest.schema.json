@@ -83,7 +83,7 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "display": {"enum": ["badge"]},
+                "display": {"enum": ["badge", "media"]},
                 "filterable": {"type": "boolean"},
                 "filterChoices": {"type": "array", "items": {"type": "string"}},
                 "format": {"enum": ["date", "datetime", "money"]}

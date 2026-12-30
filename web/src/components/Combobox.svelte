@@ -10,6 +10,7 @@
     disabled = false,
     invalid = false,
     onchange,
+    onsearch,
   }: {
     id: string;
     mode?: "single" | "multiple";
@@ -18,6 +19,8 @@
     disabled?: boolean;
     invalid?: boolean;
     onchange: (next: string | string[]) => void;
+    /** Asks the server for options matching the typed text, so matches beyond the first page are found. */
+    onsearch?: (q: string) => void;
   } = $props();
 
   let query = $state("");
@@ -103,7 +106,7 @@
       value={shown}
       onfocus={() => { open = true; activeIdx = 0; }}
       onblur={() => setTimeout(() => { open = false; typing = false; query = ""; }, 150)}
-      oninput={(e) => { query = e.currentTarget.value; typing = true; open = true; activeIdx = 0; }}
+      oninput={(e) => { query = e.currentTarget.value; typing = true; open = true; activeIdx = 0; onsearch?.(query.trim()); }}
       onkeydown={onkey}
     />
     {#if mode === "single" && selectedIds[0] && !disabled}

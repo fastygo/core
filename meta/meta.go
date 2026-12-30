@@ -191,6 +191,19 @@ CREATE TABLE IF NOT EXISTS profiles (
   timezone TEXT NOT NULL DEFAULT 'UTC',
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS record_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  at INTEGER NOT NULL,
+  actor TEXT NOT NULL,
+  dataset TEXT NOT NULL,
+  collection TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  before_data TEXT NOT NULL DEFAULT '',
+  after_data TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS record_history_record ON record_history (tenant_id, dataset, collection, record_id, id);
 `
 
 // Open opens (or creates) the panel store at path. Use ":memory:" for tests.

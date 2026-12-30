@@ -1,0 +1,37 @@
+{
+  "specVersion": 1,
+  "kind": "design-component",
+  "name": "DashboardWidget",
+  "description": "Minimal draft for dashboard widgets (stat, trend, table, chart). Uses the existing card, stat and chart styles. Needs review by Figma Designer.",
+  "primitive": "Box",
+  "control": false,
+  "parts": {
+    "root": {
+      "base": {
+        "display": "flex",
+        "direction": "column",
+        "background": {
+          "$token": "color.card"
+        },
+        "foreground": {
+          "$token": "color.card-foreground"
+        },
+        "borderWidth": 1,
+        "borderColor": {
+          "$token": "color.border"
+        },
+        "radius": {
+          "$token": "radius.default"
+        },
+        "shadow": {
+          "$token": "shadow.sm"
+        },
+        "overflow": "hidden"
+      },
+      "density": {
+        "comfortable": {},
+        "compact": {}
+      }
+    }
+  }
+}

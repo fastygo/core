@@ -410,11 +410,27 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		res = temporalResource(res, rows)
 
 		cheapSinglePage := lq.Cursor == "" && page.NextCursor == ""
-		tabs := schemaTabs(res, rows, cheapSinglePage && lq.Tab == "")
-		totals := map[string]float64{}
-		if cheapSinglePage {
-			totals = computeTotals(res, rows)
+		// Tabs and totals cover every filtered row, not only the current page.
+		allRows := rows
+		if !cheapSinglePage {
+			if all, err := p.queryAllPushed(r.Context(), s, res, pushedFilters(res, lq, false)); err == nil {
+				allRows = all
+			}
 		}
+		tabRows := make([]Row, 0, len(allRows))
+		for _, row := range allRows {
+			if matches(row, res, lq, true) {
+				tabRows = append(tabRows, row)
+			}
+		}
+		filteredRows := make([]Row, 0, len(allRows))
+		for _, row := range allRows {
+			if matches(row, res, lq, false) {
+				filteredRows = append(filteredRows, row)
+			}
+		}
+		tabs := schemaTabs(res, tabRows, true)
+		totals := computeTotals(res, filteredRows)
 		resp := map[string]any{
 			"resource":       res,
 			"records":        rows,
@@ -423,11 +439,9 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 			"perPage":        lq.PerPage,
 			"tabs":           tabs,
 			"totals":         totals,
-			"currencyTotals": currencyTotals(res, rows),
+			"currencyTotals": currencyTotals(res, filteredRows),
 			"trashCount":     trashCount,
-		}
-		if cheapSinglePage {
-			resp["total"] = len(rows)
+			"total":          len(filteredRows),
 		}
 		writeJSON(w, http.StatusOK, resp)
 		return
@@ -579,6 +593,9 @@ func normalize(res schema.Resource, in map[string]any, partial bool) (map[string
 	for _, f := range res.Fields {
 		v, present := in[f.Name]
 		if f.Readonly {
+			if present && f.Name != res.TenantField {
+				errs[f.Name] = "readonly"
+			}
 			continue
 		}
 		if !present {
@@ -667,6 +684,18 @@ func writeFieldErrs(w http.ResponseWriter, errs map[string]string) {
 
 func (p *Panel) activity(ctx context.Context, s meta.Session, res schema.Resource, id, action string) {
 	_ = p.meta.LogActivity(ctx, meta.Activity{TenantID: activeTenantID(ctx), At: time.Now(), Actor: actor(s), Dataset: res.Dataset, Collection: res.Collection, RecordID: id, Action: action})
+	switch action {
+	case "created", "updated", "deleted", "restored", "deleted forever":
+		url := "/r/" + res.Key()
+		if id != "" && action != "deleted" && action != "deleted forever" {
+			url += "/" + id
+		}
+		label := id
+		if label == "" {
+			label = res.Label
+		}
+		_ = p.meta.AddNotification(ctx, activeTenantID(ctx), s.Username, res.Singular+" "+action, label, url)
+	}
 }
 
 func actor(s meta.Session) string {
@@ -706,6 +735,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "created")
+	_ = p.meta.AddHistory(r.Context(), activeTenantID(r.Context()), actor(s), res.Dataset, res.Collection, rec.ID, "created", nil, rec.Data)
 	writeJSON(w, http.StatusCreated, rowOf(rec))
 }
 
@@ -802,12 +832,17 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 			return
 		}
 	}
+	var beforePatch map[string]any
+	if prev, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id")); err == nil {
+		beforePatch = prev.Data
+	}
 	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"), data, body.Version)
 	if err != nil {
 		coreErr(w, err)
 		return
 	}
 	p.activity(r.Context(), s, res, rec.ID, "updated")
+	_ = p.meta.AddHistory(r.Context(), activeTenantID(r.Context()), actor(s), res.Dataset, res.Collection, rec.ID, "updated", beforePatch, rec.Data)
 	writeJSON(w, http.StatusOK, rowOf(rec))
 }
 
@@ -850,6 +885,7 @@ func (p *Panel) softDelete(ctx context.Context, s meta.Session, res schema.Resou
 		return err
 	}
 	p.activity(ctx, s, res, id, "deleted")
+	_ = p.meta.AddHistory(ctx, activeTenantID(ctx), actor(s), res.Dataset, res.Collection, id, "deleted", nil, nil)
 	return nil
 }
 

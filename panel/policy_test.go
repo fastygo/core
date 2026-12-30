@@ -69,14 +69,14 @@ func TestFieldPolicyMarksProcessManagedFields(t *testing.T) {
 
 	c := &client{t: t, h: managed.Handler()}
 	c.login("admin", "admin@123")
-	if rec, _ := c.do("PATCH", "/admin/api/resources/shop/orders/records/o1", map[string]any{"version": 1, "data": map[string]any{"state": "done", "title": "Changed"}}); rec.Code != http.StatusOK {
-		t.Fatalf("patch: %d %s", rec.Code, rec.Body)
+	if rec, _ := c.do("PATCH", "/admin/api/resources/shop/orders/records/o1", map[string]any{"version": 1, "data": map[string]any{"state": "done", "title": "Changed"}}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("patch of a read-only field: %d %s, want 422", rec.Code, rec.Body)
 	}
 	got, err := svc.GetRecord(ctx, admin, "shop", "orders", "o1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Data["state"] != "new" || got.Data["title"] != "Changed" {
-		t.Fatalf("managed field write was not ignored: %v", got.Data)
+	if got.Data["state"] != "new" || got.Data["title"] == "Changed" {
+		t.Fatalf("managed field write was not rejected: %v", got.Data)
 	}
 }

@@ -1,12 +1,18 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import TenantSwitcher from "./TenantSwitcher.svelte";
+  import { api } from "../lib/api";
   import { app, t } from "../lib/state.svelte";
   import { router, href } from "../lib/router.svelte";
 
   let { onnavigate }: { onnavigate?: () => void } = $props();
   const datasets = $derived([...new Set(app.resources.map((r) => r.dataset))]);
   const active = (p: string) => router.path === p || router.path.startsWith(p + "/");
+  let dashboards = $state<{ id: string; title: string }[]>([]);
+  $effect(() => {
+    app.tenantSeq;
+    api("/dashboards").then((out) => (dashboards = out.dashboards ?? [])).catch(() => (dashboards = []));
+  });
   const isAdmin = $derived(app.me?.can?.admin?.includes("roles") ?? false);
 </script>
 
@@ -16,6 +22,9 @@
 {/if}
 <nav class="nav" aria-label={t("menu")}>
   <a href={href("/")} class={{ active: router.path === "/" }} aria-current={router.path === "/" ? "page" : undefined} onclick={onnavigate}><Icon name="dashboard" />{t("dashboard")}</a>
+    {#each dashboards as d}
+      <a href={href("/d/" + d.id)} class={{ active: active("/d/" + d.id) }} onclick={onnavigate}><Icon name="chart" />{d.title}</a>
+    {/each}
   {#each datasets as ds}
     <div class="group">{datasets.length > 1 ? ds : t("resources")}</div>
     {#each app.resources.filter((r) => r.dataset === ds) as r}

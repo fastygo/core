@@ -144,6 +144,16 @@ func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.
 		sortField = "id"
 	}
 	sortRows(filtered, sortField, lq.Desc)
+	if ids := r.URL.Query().Get("ids"); ids != "" {
+		want := strings.Split(ids, ",")
+		kept := filtered[:0]
+		for _, row := range filtered {
+			if contains(want, row.ID) {
+				kept = append(kept, row)
+			}
+		}
+		filtered = kept
+	}
 
 	xlsxBytes, err := buildXLSX(res, filtered)
 	if err != nil {

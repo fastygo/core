@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Field, Row } from "../lib/api";
+  import { base, type Field, type Row } from "../lib/api";
   import { app, t } from "../lib/state.svelte";
   import { href } from "../lib/router.svelte";
   import { formatMoney } from "../lib/money";
@@ -15,15 +15,23 @@
     if (typeof x === "object") return JSON.stringify(x);
     return String(x);
   }
+  // format from resource metadata decides rendering; the column renderer is the fallback.
+  const kind = $derived(field.format ?? (field.column === "money" || field.column === "date" || field.column === "datetime" ? field.column : ""));
   function money(n: number): string {
     const amount = field.type === "money" ? n / 100 : n;
-    return formatMoney(amount, row.data.currency, app.locale);
+    return formatMoney(amount, row.data[field.currencyField || "currency"], app.locale);
   }
   function fmtDate(x: string, withTime: boolean): string {
     // Plain YYYY-MM-DD dates are parsed as local dates to avoid a timezone day shift.
     const d = /^\d{4}-\d{2}-\d{2}$/.test(x) ? new Date(x + "T00:00:00") : new Date(x);
     if (Number.isNaN(d.getTime())) return x;
-    return withTime ? d.toLocaleString(app.locale, { dateStyle: "short", timeStyle: "short" }) : d.toLocaleDateString(app.locale);
+    if (!withTime) return d.toLocaleDateString(app.locale);
+    // Timestamps are shown in the profile timezone.
+    try {
+      return d.toLocaleString(app.locale, { dateStyle: "short", timeStyle: "short", timeZone: app.timezone });
+    } catch {
+      return d.toLocaleString(app.locale, { dateStyle: "short", timeStyle: "short" });
+    }
   }
   const tone = (x: unknown) => {
     const s = String(x).toLowerCase();
@@ -41,13 +49,15 @@
   {#if v}<a href={href("/r/" + dataset + "/" + field.target + "/" + v)}>{label ?? fmt(v)}</a>{:else}<span class="muted">{t("none")}</span>{/if}
 {:else if field.column === "manyToMany"}
   {fmt(label ?? v)}
-{:else if field.column === "money"}
-  {typeof v === "number" ? money(v) : fmt(v)}
+{:else if field.column === "media"}
+  {#if v}<a href={base + "/api/uploads/" + v}>{String(v).slice(0, 12)}</a>{:else}<span class="muted">{t("none")}</span>{/if}
+{:else if kind === "money" && !["toggle", "badge", "belongsTo", "manyToMany", "media"].includes(field.column)}
+  <span class="money">{typeof v === "number" ? money(v) : fmt(v)}</span>
 {:else if field.column === "number"}
   {typeof v === "number" ? v.toLocaleString(app.locale) : fmt(v)}
-{:else if field.column === "date"}
+{:else if kind === "date" && !["toggle", "badge", "belongsTo", "manyToMany", "media", "number"].includes(field.column)}
   {v ? fmtDate(String(v), false) : t("none")}
-{:else if field.column === "datetime"}
+{:else if kind === "datetime" && !["toggle", "badge", "belongsTo", "manyToMany", "media", "number"].includes(field.column)}
   {v ? fmtDate(String(v), !isDateOnly(v)) : t("none")}
 {:else if typeof v === "boolean"}
   {v ? t("yes") : t("no")}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import { api, type Resource } from "../lib/api";
-  import { app, t } from "../lib/state.svelte";
+  import { app, t, formatDateTime } from "../lib/state.svelte";
   import { formatMoneyTotal } from "../lib/money";
   import { href } from "../lib/router.svelte";
 
@@ -43,7 +43,7 @@
   function dayLabel(v: string | undefined) {
     if (!v) return "";
     const d = new Date(v + (v.length === 10 ? "T00:00:00" : ""));
-    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(app.locale, { month: "short", day: "numeric" });
+    return Number.isNaN(d.getTime()) ? v : formatDateTime(d, app.locale, { month: "short", day: "numeric" });
   }
   function sumText(s: (typeof stats)[number]): string {
     const f = s.resource.fields.find((x) => x.name === s.sumField);
@@ -99,7 +99,7 @@
     <table class="data">
       <tbody>
         {#each activity as a}
-          <tr><td class="muted">{new Date(a.at).toLocaleString(app.locale)}</td><td>{a.actor}</td><td><span class="badge">{a.action}</span></td><td>{a.collection}</td><td>{a.recordId}</td></tr>
+          <tr><td class="muted">{formatDateTime(a.at, app.locale)}</td><td>{a.actor}</td><td><span class="badge">{a.action}</span></td><td>{a.collection}</td><td>{a.recordId}</td></tr>
         {:else}
           <tr><td><div class="empty"><Icon name="history" />{t("noActivity")}</div></td></tr>
         {/each}

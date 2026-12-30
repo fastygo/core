@@ -85,6 +85,8 @@ type Panel struct {
 	trashMu    sync.Mutex
 	attempts   map[string][]time.Time
 	extPlugins map[string]ExternalPlugin
+	aggregator Aggregator
+	dashboards []Dashboard
 
 	mediaMu    sync.Mutex
 	mediaReady bool
@@ -119,7 +121,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 	if cfg.Auth.Passwords == nil && cfg.Auth.Redirect == nil && cfg.Dev {
 		cfg.Auth.Passwords = []auth.PasswordProvider{auth.Dev{}}
 	}
-	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), log: cfg.Logger, attempts: map[string][]time.Time{}, extPlugins: map[string]ExternalPlugin{}}
+	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), log: slog.New(logTee{Handler: cfg.Logger.Handler(), meta: m}), attempts: map[string][]time.Time{}, extPlugins: map[string]ExternalPlugin{}}
 	for _, ep := range cfg.ExternalPlugins {
 		p.RegisterPlugin(ep)
 	}
@@ -166,8 +168,32 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 			writeErr(w, status, code, msg)
 			return
 		}
-		h(w, r.WithContext(ctx), s)
+		lw := &statusWriter{ResponseWriter: w}
+		h(lw, r.WithContext(ctx), s)
+		if lw.status >= 500 {
+			_ = p.meta.WriteLog(context.WithoutCancel(ctx), activeTenantID(ctx), "error", r.Method+" "+r.URL.Path+" failed", map[string]any{"status": lw.status})
+		}
 	})
+}
+
+// statusWriter records the response status so server errors reach the log viewer.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(b)
 }
 
 func (p *Panel) routes() {
@@ -187,6 +213,7 @@ func (p *Panel) routes() {
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records", p.handleList)
 	p.api("POST "+base+"/api/resources/{dataset}/{collection}/records", p.handleCreate)
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records/{id}", p.handleGet)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records/{id}/history", p.handleHistory)
 	p.api("PATCH "+base+"/api/resources/{dataset}/{collection}/records/{id}", p.handlePatch)
 	p.api("DELETE "+base+"/api/resources/{dataset}/{collection}/records/{id}", p.handleDelete)
 	p.api("POST "+base+"/api/resources/{dataset}/{collection}/bulk", p.handleBulk)
@@ -199,6 +226,9 @@ func (p *Panel) routes() {
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/options", p.handleOptions)
 	p.api("GET "+base+"/api/search", p.handleSearch)
 	p.api("GET "+base+"/api/dashboard", p.handleDashboard)
+	p.api("GET "+base+"/api/dashboards", p.handleDashboards)
+	p.api("GET "+base+"/api/dashboards/{id}/widgets/{widget}", p.handleDashboardWidget)
+	p.api("GET "+base+"/api/resources/{dataset}/{collection}/aggregate", p.handleAggregate)
 	p.api("GET "+base+"/api/activity", p.handleActivity)
 	p.api("GET "+base+"/api/uploads", p.handleUploadsList)
 	p.api("POST "+base+"/api/uploads", p.handleUpload)
@@ -211,6 +241,7 @@ func (p *Panel) routes() {
 	p.api("PATCH "+base+"/api/profile", p.handleProfilePatch)
 	p.api("POST "+base+"/api/plugins/mcp/call", p.handleMCPCall)
 	p.api("GET "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
+	p.api("POST "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
 	p.registerAdminRoutes(base)
 	p.registerPluginRoutes(base)
 
@@ -545,6 +576,7 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		"plugins":   p.pluginList(r.Context(), s),
 		"trash":     counts,
 		"me":        p.me(r.Context(), s),
+		"timezone":  p.profileTimezone(r.Context(), s),
 	}
 	if tp := p.tenancyPayload(r.Context()); tp != nil {
 		resp["tenancy"] = tp

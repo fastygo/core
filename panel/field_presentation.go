@@ -8,7 +8,7 @@ import (
 
 // FieldDisplayHint describes how one field is displayed and filtered.
 type FieldDisplayHint struct {
-	// Display selects the renderer. Currently "badge" is supported; empty keeps the inferred renderer.
+	// Display selects the renderer. "badge" and "media" (attachment) are supported; empty keeps the inferred renderer.
 	Display string
 	// Filterable adds the field to the list filters.
 	Filterable bool
@@ -62,6 +62,10 @@ func (p *Panel) applyFieldPresentations(res schema.Resource) schema.Resource {
 			}
 			if h.Display == "badge" {
 				fields[i].Column = "badge"
+			}
+			if h.Display == "media" {
+				// Media attachment field: the value is the digest of an upload.
+				fields[i].Control, fields[i].Column = "media", "media"
 			}
 			if h.Filterable {
 				fields[i].Filterable = true

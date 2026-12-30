@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import Combobox from "./Combobox.svelte";
-  import { api, ApiError, type Field, type Resource, type Row } from "../lib/api";
+  import { api, base, ApiError, type Field, type Resource, type Row } from "../lib/api";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { t, toast } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
@@ -21,6 +21,8 @@
 
   function initial(f: Field, v: any) {
     if (f.control === "toggle") return v === true;
+    // Money is stored in minor units and displayed divided by 100; edit it in major units too.
+    if (f.type === "money" && typeof v === "number") return v / 100;
     if (f.control === "manyToMany") return Array.isArray(v) ? v : [];
     if (f.control === "json") return v === undefined || v === null ? "" : JSON.stringify(v, null, 2);
     const temporal = temporalControl(f, v);
@@ -69,6 +71,7 @@
       let v = values[f.name];
       if (tc(f) === "datetime") v = saveDateTime(v, record?.data[f.name]);
       if (f.control === "number" || f.control === "money" || f.control === "decimal") v = v === "" ? null : Number(String(v).replace(",", "."));
+      if (f.type === "money" && typeof v === "number") v = Math.round(v * 100);
       data[f.name] = v;
     }
     try {
@@ -99,8 +102,45 @@
   const full = (f: Field) => ["textarea", "json", "manyToMany"].includes(f.control);
   function wrapRich(name: string, openTag: string, closeTag: string) {
     const cur = String(values[name] ?? "");
+    const el = document.getElementById("in-" + name) as HTMLTextAreaElement | null;
+    const start = el?.selectionStart ?? cur.length;
+    const end = el?.selectionEnd ?? cur.length;
+    if (el && end > start) {
+      // Wrap the selected text and keep it selected.
+      values[name] = cur.slice(0, start) + openTag + cur.slice(start, end) + closeTag + cur.slice(end);
+      changed();
+      queueMicrotask(() => {
+        el.focus();
+        el.setSelectionRange(start + openTag.length, end + openTag.length);
+      });
+      return;
+    }
     values[name] = cur + (cur ? "\n" : "") + openTag + "text" + closeTag;
     changed();
+  }
+  async function uploadMedia(name: string, file: File | undefined) {
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const out = await api("/uploads", { method: "POST", body: fd });
+      values[name] = out.digest;
+      changed();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }
+  const searchTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+  function searchOptions(target: string, q: string) {
+    clearTimeout(searchTimers[target]);
+    searchTimers[target] = setTimeout(async () => {
+      try {
+        const found: { id: string; label: string }[] = (await api("/resources/" + dataset + "/" + target + "/options?q=" + encodeURIComponent(q))).options ?? [];
+        const known = options[target] ?? [];
+        const ids = new Set(known.map((o) => o.id));
+        options[target] = [...known, ...found.filter((o) => !ids.has(o.id))];
+      } catch {}
+    }, 150);
   }
   const errText = (code: string) => (code === "required" ? t("required") : code);
 </script>
@@ -118,14 +158,19 @@
           {#if f.control === "textarea"}
             {#if !f.readonly}
               <div class="row" style="gap: 4px">
-                <button type="button" class="icon ghost sm" aria-label="Bold" onclick={() => wrapRich(f.name, "<strong>", "</strong>")}><Icon name="bold" small /></button>
-                <button type="button" class="icon ghost sm" aria-label="Italic" onclick={() => wrapRich(f.name, "<em>", "</em>")}><Icon name="italic" small /></button>
-                <button type="button" class="icon ghost sm" aria-label="Heading" onclick={() => wrapRich(f.name, "<h3>", "</h3>")}><Icon name="heading" small /></button>
-                <button type="button" class="icon ghost sm" aria-label="List" onclick={() => wrapRich(f.name, "<ul><li>", "</li></ul>")}><Icon name="list" small /></button>
-                <button type="button" class="icon ghost sm" aria-label="Link" onclick={() => wrapRich(f.name, '<a href="https://">', "</a>")}><Icon name="link" small /></button>
+                <button type="button" class="icon ghost sm" aria-label="Bold" onmousedown={(e) => e.preventDefault()} onclick={() => wrapRich(f.name, "<strong>", "</strong>")}><Icon name="bold" small /></button>
+                <button type="button" class="icon ghost sm" aria-label="Italic" onmousedown={(e) => e.preventDefault()} onclick={() => wrapRich(f.name, "<em>", "</em>")}><Icon name="italic" small /></button>
+                <button type="button" class="icon ghost sm" aria-label="Heading" onmousedown={(e) => e.preventDefault()} onclick={() => wrapRich(f.name, "<h3>", "</h3>")}><Icon name="heading" small /></button>
+                <button type="button" class="icon ghost sm" aria-label="List" onmousedown={(e) => e.preventDefault()} onclick={() => wrapRich(f.name, "<ul><li>", "</li></ul>")}><Icon name="list" small /></button>
+                <button type="button" class="icon ghost sm" aria-label="Link" onmousedown={(e) => e.preventDefault()} onclick={() => wrapRich(f.name, '<a href="https://">', "</a>")}><Icon name="link" small /></button>
               </div>
             {/if}
             <textarea id={"in-" + f.name} bind:value={values[f.name]} oninput={changed} aria-invalid={errors[f.name] ? "true" : undefined}></textarea>
+          {:else if f.control === "media"}
+            <div class="row">
+              {#if values[f.name]}<a href={base + "/api/uploads/" + values[f.name]} target="_blank" rel="noopener">{String(values[f.name]).slice(0, 12)}</a><button type="button" class="sm" onclick={() => { values[f.name] = ""; changed(); }}>{t("clear")}</button>{/if}
+              <input id={"in-" + f.name} type="file" onchange={(e) => uploadMedia(f.name, e.currentTarget.files?.[0])} aria-invalid={errors[f.name] ? "true" : undefined} />
+            </div>
           {:else if f.control === "json"}
             <textarea id={"in-" + f.name} bind:value={values[f.name]} oninput={changed} style="font-family: var(--font-mono)" aria-invalid={errors[f.name] ? "true" : undefined}></textarea>
           {:else if f.control === "toggle"}
@@ -136,9 +181,9 @@
               {#each f.options ?? [] as o}<option value={o}>{o}</option>{/each}
             </select>
           {:else if f.control === "belongsTo" && f.target}
-            <Combobox id={"in-" + f.name} mode="single" value={String(values[f.name] ?? "")} options={options[f.target] ?? []} disabled={Boolean(f.readonly)} invalid={Boolean(errors[f.name])} onchange={(v) => { values[f.name] = v; changed(); }} />
+            <Combobox id={"in-" + f.name} mode="single" value={String(values[f.name] ?? "")} options={options[f.target] ?? []} disabled={Boolean(f.readonly)} invalid={Boolean(errors[f.name])} onchange={(v) => { values[f.name] = v; changed(); }} onsearch={(q) => searchOptions(f.target!, q)} />
           {:else if f.control === "manyToMany" && f.target}
-            <Combobox id={"in-" + f.name} mode="multiple" value={Array.isArray(values[f.name]) ? values[f.name] : []} options={options[f.target] ?? []} disabled={Boolean(f.readonly)} invalid={Boolean(errors[f.name])} onchange={(v) => { values[f.name] = v; changed(); }} />
+            <Combobox id={"in-" + f.name} mode="multiple" value={Array.isArray(values[f.name]) ? values[f.name] : []} options={options[f.target] ?? []} disabled={Boolean(f.readonly)} invalid={Boolean(errors[f.name])} onchange={(v) => { values[f.name] = v; changed(); }} onsearch={(q) => searchOptions(f.target!, q)} />
           {:else if f.control === "number" || f.control === "money" || f.control === "decimal"}
             <input id={"in-" + f.name} type="number" step={f.control === "number" && f.type === "integer" ? "1" : "any"} bind:value={values[f.name]} oninput={changed} aria-invalid={errors[f.name] ? "true" : undefined} />
           {:else if tc(f) === "date"}

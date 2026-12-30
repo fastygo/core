@@ -147,8 +147,8 @@ func Validate(doc []byte) []error {
 			for k, val := range h {
 				switch k {
 				case "display":
-					if val != "badge" {
-						fail("fieldPresentations[%d].fields.%s.display must be badge", i, fname)
+					if val != "badge" && val != "media" {
+						fail("fieldPresentations[%d].fields.%s.display must be badge or media", i, fname)
 					}
 				case "format":
 					if val != "date" && val != "datetime" && val != "money" {

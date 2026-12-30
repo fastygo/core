@@ -2,6 +2,7 @@
   import Shell from "./components/Shell.svelte";
   import Login from "./components/Login.svelte";
   import Dashboard from "./components/Dashboard.svelte";
+  import CustomDashboard from "./components/CustomDashboard.svelte";
   import List from "./components/List.svelte";
   import Form from "./components/Form.svelte";
   import Detail from "./components/Detail.svelte";
@@ -54,6 +55,8 @@
       {/if}
     {:else if parts[0] === "p" && parts[1]}
       <Plugin name={parts[1]} />
+    {:else if parts[0] === "d" && parts[1]}
+      <CustomDashboard id={parts[1]} />
     {:else if parts[0] === "roles"}
       <Roles />
     {:else if parts[0] === "appearance"}

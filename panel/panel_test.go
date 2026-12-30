@@ -293,8 +293,8 @@ func TestCursorPaginationAndPushedDownFilters(t *testing.T) {
 	if len(rows1) != 2 || page1["hasMore"] != true {
 		t.Fatalf("expected 2 rows and hasMore=true, got len=%d hasMore=%v", len(rows1), page1["hasMore"])
 	}
-	if _, hasTotal := page1["total"]; hasTotal {
-		t.Fatalf("multi-page fast path should omit expensive total count, got %v", page1["total"])
+	if page1["total"] != float64(3) {
+		t.Fatalf("multi-page fast path total should count all filtered rows, got %v", page1["total"])
 	}
 	cur, _ := page1["nextCursor"].(string)
 	if cur == "" {

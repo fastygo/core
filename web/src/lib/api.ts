@@ -95,7 +95,7 @@ export async function download(path: string, filename: string) {
 
 export type Field = {
   name: string; label: string; type: string; control: string; column: string;
-  required: boolean; pii: boolean; options?: string[]; target?: string; sortable: boolean; readonly?: boolean; filterable?: boolean; filterOrder?: number;
+  required: boolean; pii: boolean; options?: string[]; target?: string; sortable: boolean; readonly?: boolean; filterable?: boolean; filterOrder?: number; filterChoices?: string[]; format?: "date" | "datetime" | "money"; currencyField?: string;
 };
 export type Resource = {
   dataset: string; collection: string; label: string; singular: string; icon: string;

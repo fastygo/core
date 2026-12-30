@@ -3,7 +3,7 @@
   import Cell from "./Cell.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { api, ApiError, type Resource, type Row } from "../lib/api";
-  import { app, t, toast, can, loadMeta } from "../lib/state.svelte";
+  import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
 
   let { dataset, collection, id }: { dataset: string; collection: string; id: string } = $props();
@@ -12,6 +12,12 @@
   let record = $state<Row | null>(null);
   let related = $state<{ resource: Resource; field: string; records: Row[]; total: number }[]>([]);
   let error = $state("");
+  let history = $state<{ id: number; at: string; actor: string; action: string; before?: Record<string, any>; after?: Record<string, any> }[]>([]);
+  $effect(() => {
+    const d = dataset, c = collection, rid = id;
+    editing;
+    api("/resources/" + d + "/" + c + "/records/" + rid + "/history").then((out) => (history = out.history ?? [])).catch(() => (history = []));
+  });
   let editing = $state<string | null>(null);
   let draft = $state<any>("");
 
@@ -35,7 +41,8 @@
     try {
       const field = resource?.fields.find((x) => x.name === f);
       const original = record!.data[f];
-      const value = field && temporalControl(field, original) === "datetime" ? saveDateTime(draft, original) : draft;
+      let value = field && temporalControl(field, original) === "datetime" ? saveDateTime(draft, original) : draft;
+      if (field?.type === "money" && draft !== "" && draft !== null && !Number.isNaN(Number(String(draft).replace(",", ".")))) value = Math.round(Number(String(draft).replace(",", ".")) * 100);
       await api("/resources/" + rk + "/records/" + id, { method: "PATCH", json: { version: record!.version, data: { [f]: value } } });
       editing = null;
       toast(t("saved"));
@@ -86,16 +93,16 @@
                 <button class="sm primary" onclick={() => saveInline(f.name)}>{t("save")}</button>
                 <button class="sm" onclick={() => (editing = null)}>{t("cancel")}</button>
               {:else}
-                <Cell row={record} field={f} {dataset} editable={can(rk, "update")} ontoggle={async (v) => { draft = v; editing = f.name; await saveInline(f.name); }} />
-                {#if can(rk, "update") && !["toggle", "belongsTo", "manyToMany"].includes(f.control)}
-                  <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? toLocalInput(original) : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
+                <Cell row={record} field={f} {dataset} editable={can(rk, "update") && !f.readonly} ontoggle={async (v) => { draft = v; editing = f.name; await saveInline(f.name); }} />
+                {#if can(rk, "update") && !f.readonly && !["toggle", "belongsTo", "manyToMany"].includes(f.control)}
+                  <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? toLocalInput(original) : f.type === "money" && typeof original === "number" ? original / 100 : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
                 {/if}
               {/if}
             </dd>
           </div>
         {/each}
-        <div class="detail-item"><dt>{t("createdAt")}</dt><dd>{new Date(record.createdAt).toLocaleString(app.locale)}</dd></div>
-        <div class="detail-item"><dt>{t("updatedAt")}</dt><dd>{new Date(record.updatedAt).toLocaleString(app.locale)}</dd></div>
+        <div class="detail-item"><dt>{t("createdAt")}</dt><dd>{formatDateTime(record.createdAt, app.locale)}</dd></div>
+        <div class="detail-item"><dt>{t("updatedAt")}</dt><dd>{formatDateTime(record.updatedAt, app.locale)}</dd></div>
       </dl>
     </div>
   </section>
@@ -118,4 +125,22 @@
       </div>
     </section>
   {/each}
+{/if}
+
+{#if history.length}
+  <section class="card">
+    <div class="card-head"><h2>History</h2><span class="badge">{history.length}</span></div>
+    <div class="table-wrap">
+      <table class="data">
+        <tbody>
+          {#each history as h}
+            <tr>
+              <td class="muted">{formatDateTime(h.at, app.locale)}</td><td>{h.actor}</td><td><span class="badge">{h.action}</span></td>
+              <td class="muted">{Object.keys(h.after ?? {}).filter((k) => JSON.stringify(h.before?.[k]) !== JSON.stringify(h.after?.[k])).map((k) => k + ": " + JSON.stringify(h.before?.[k] ?? null) + " → " + JSON.stringify(h.after?.[k])).join(", ")}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </section>
 {/if}

@@ -2,7 +2,7 @@ import { api, base, beginTenantTransition, endTenantTransition, setCsrf, setTena
 import { navigate } from "./router.svelte";
 import { detectLocale, translate, type Locale } from "./i18n";
 
-export type Plugin = { name: string; label: string; icon: string; superOnly: boolean };
+export type Plugin = { name: string; label: string; icon: string; superOnly: boolean; external?: boolean };
 export type Tenant = { id: string; name: string };
 export type TenancyInfo = { label?: string; current: Tenant; tenants: Tenant[] };
 export type Me = { user: { id: string; username: string; name: string; role: string }; csrf: string; impersonator: string; can: Record<string, string[]> };
@@ -19,6 +19,7 @@ export const app = $state({
   tenantSeq: 0,
   tenantSwitching: false,
   locale: detectLocale() as Locale,
+  timezone: "UTC",
   toasts: [] as { id: number; text: string; error: boolean }[],
 });
 
@@ -55,7 +56,7 @@ export async function loadMe(): Promise<boolean> {
   }
 }
 
-type Meta = { brand: string; dev: boolean; resources: Resource[]; plugins: Plugin[]; trash: Record<string, number>; tenancy?: TenancyInfo | null; me: Me };
+type Meta = { brand: string; dev: boolean; resources: Resource[]; plugins: Plugin[]; trash: Record<string, number>; tenancy?: TenancyInfo | null; me: Me; timezone?: string };
 
 function applyMeta(m: Meta) {
   setTenantReads(m.tenancy?.current.id ?? "");
@@ -66,6 +67,7 @@ function applyMeta(m: Meta) {
   app.trash = m.trash ?? {};
   app.tenancy = m.tenancy ?? null;
   app.me = m.me;
+  app.timezone = m.timezone || "UTC";
   setCsrf(m.me.csrf);
 }
 
@@ -110,4 +112,15 @@ export async function switchTenant(id: string) {
 
 export function findResource(dataset: string, collection: string): Resource | undefined {
   return app.resources.find((r) => r.dataset === dataset && r.collection === collection);
+}
+
+/** Format a timestamp in the profile timezone. */
+export function formatDateTime(v: unknown, locale: string, opts: Intl.DateTimeFormatOptions = {}): string {
+  const d = v instanceof Date ? v : new Date(String(v));
+  if (Number.isNaN(d.getTime())) return String(v ?? "");
+  try {
+    return d.toLocaleString(locale, { ...opts, timeZone: app.timezone });
+  } catch {
+    return d.toLocaleString(locale, opts);
+  }
 }

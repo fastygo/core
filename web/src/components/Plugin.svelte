@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import { api, base, download } from "../lib/api";
-  import { app, t, toast, loadMeta } from "../lib/state.svelte";
+  import { app, t, toast, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { navigate } from "../lib/router.svelte";
 
   let { name }: { name: string } = $props();
@@ -33,6 +33,7 @@
     try {
       if (name === "logs") data = await api("/plugins/logs?q=" + encodeURIComponent(logQ));
       else if (name === "calendar") data = await api("/plugins/calendar?month=" + month);
+      else if (plugin?.external) data = await api("/plugins/ext/" + name);
       else data = await api("/plugins/" + name);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -117,7 +118,7 @@
     <thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead>
     <tbody>
       {#each data.logs ?? [] as l}
-        <tr><td class="muted">{new Date(l.at).toLocaleString(app.locale)}</td><td><span class={["badge", { danger: l.level === "error" }]}>{l.level}</span></td><td>{l.message}</td></tr>
+        <tr><td class="muted">{formatDateTime(l.at, app.locale)}</td><td><span class={["badge", { danger: l.level === "error" }]}>{l.level}</span></td><td>{l.message}</td></tr>
       {:else}<tr><td colspan="3" class="empty">{t("empty")}</td></tr>{/each}
     </tbody>
   </table></div></section>
@@ -127,7 +128,7 @@
     <thead><tr><th>Name</th><th>Created</th><th>Size</th><th>Kind</th><th></th></tr></thead>
     <tbody>
       {#each data.backups ?? [] as b}
-        <tr><td>{b.name}</td><td>{new Date(b.createdAt).toLocaleString(app.locale)}</td><td>{bytes(b.size)}</td><td>{b.kind}</td>
+        <tr><td>{b.name}</td><td>{formatDateTime(b.createdAt, app.locale)}</td><td>{bytes(b.size)}</td><td>{b.kind}</td>
           <td class="row"><button class="sm" onclick={() => download("/plugins/backups/" + b.name, b.name)}>{t("download")}</button><button class="sm danger" onclick={() => act("/plugins/backups/" + b.name, "DELETE")}>{t("delete")}</button></td></tr>
       {:else}<tr><td colspan="5" class="empty">{t("empty")}</td></tr>{/each}
     </tbody>
