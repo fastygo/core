@@ -1,6 +1,19 @@
 export function formatMoney(n: number, currency: unknown, locale: string): string {
   if (typeof currency === "string" && /^[A-Z]{3}$/.test(currency)) {
-    try { return n.toLocaleString(locale, { style: "currency", currency }); } catch {}
+    try {
+      const parts = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        currencyDisplay: "narrowSymbol",
+      }).formatToParts(n);
+      return parts
+        .map((p) =>
+          p.type === "currency" && /[A-Za-z]/.test(p.value) && /[^A-Za-z]/.test(p.value)
+            ? `\u2066${p.value}\u2069`
+            : p.value,
+        )
+        .join("");
+    } catch {}
   }
   return n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

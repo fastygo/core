@@ -2,6 +2,7 @@
   import Icon from "../lib/Icon.svelte";
   import Cell from "./Cell.svelte";
   import Lightbox from "./Lightbox.svelte";
+  import History from "./History.svelte";
   import Dialog from "./Dialog.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { api, base, localizedValue, ApiError, type Resource, type ResourceAction, type Row } from "../lib/api";
@@ -198,29 +199,7 @@
   {/each}
 {/if}
 
-<section class="card">
-    <div class="card-head"><h2>{t("history")}</h2>{#if historyState === "ready"}<span class="badge">{history.length}</span>{/if}</div>
-    {#if historyState === "loading"}
-      <div class="card-body muted" aria-busy="true">{t("loading")}</div>
-    {:else if historyState === "error"}
-      <div class="card-body" role="alert">{t("historyError")} <button class="btn" type="button" onclick={() => historyTick++}>{t("retry")}</button></div>
-    {:else if !history.length}
-      <div class="card-body muted">{t("historyEmpty")}</div>
-    {:else}
-    <div class="table-wrap">
-      <table class="data history">
-        <tbody>
-          {#each history as h}
-            <tr>
-              <td class="muted">{formatDateTime(h.at, app.locale)}</td><td>{h.actor}</td><td><span class="badge">{historyAction(h.action)}</span></td>
-              <td class="muted history-diff">{historyDiff(h)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    {/if}
-  </section>
+<History entries={history} state={historyState} fields={resource?.fields ?? []} onretry={() => historyTick++} />
 
 <Lightbox items={record && Array.isArray(record.data[lightboxField]) ? record.data[lightboxField] : []} current={lightbox} onclose={() => (lightbox = null)} />
 

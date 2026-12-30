@@ -3,6 +3,7 @@
   import { app, t, toast } from "../lib/state.svelte";
   import { navigate } from "../lib/router.svelte";
   import { formatMoney } from "../lib/money";
+  import DashboardWidget from "./DashboardWidget.svelte";
 
   let { id }: { id: string } = $props();
   let dash = $state<any>(null);
@@ -175,32 +176,33 @@
 {#if !loading && !error && dash && !(dash.widgets ?? []).length}<div class="card empty">{t("empty")}</div>{/if}
 <div class="stats">
   {#each (dash?.widgets ?? []).filter((w: any) => w.type === "stat") as w}
-    <div class="card stat">
-      <span class="muted">{w.titles?.[app.locale] ?? w.title}</span>
+    <section class="card stat" role="region" aria-labelledby={"stat-title-" + w.id}>
+      <span id={"stat-title-" + w.id} class="muted">{w.titles?.[app.locale] ?? w.title}</span>
       {#if status[w.id] === "error"}
         <span role="alert">{widgetError[w.id]}</span>
         <button class="btn" type="button" onclick={() => loadWidget(id, w.id)}>{t("retry")}</button>
       {:else if status[w.id] !== "ready"}
-        <span class="muted" aria-busy="true">{t("loading")}</span>
+        <span class="skeleton skeleton-line" style="width: 60%; height: 24px" aria-busy="true"></span>
       {:else if isEmpty(w)}
         <span class="muted">{t("empty")}</span>
       {:else}
         <span class="value" class:money={isMoney(fieldOf(w.id, w.query?.field))} style={isMoney(fieldOf(w.id, w.query?.field)) ? "text-align: right" : ""}>{statText(w)}</span>
       {/if}
-    </div>
+    </section>
   {/each}
 </div>
 <div class="charts">
   {#each (dash?.widgets ?? []).filter((w: any) => w.type !== "stat") as w}
-    <section class="card">
-      <div class="card-head"><h2>{w.titles?.[app.locale] ?? w.title}</h2></div>
-      {#if status[w.id] === "error"}
-        <div class="card-body" role="alert">{widgetError[w.id]} <button class="btn" type="button" onclick={() => loadWidget(id, w.id)}>{t("retry")}</button></div>
-      {:else if status[w.id] !== "ready"}
-        <div class="card-body muted" aria-busy="true">{t("loading")}</div>
-      {:else if isEmpty(w)}
-        <div class="card-body muted">{t("empty")}</div>
-      {:else if w.type === "table"}
+    {#if w.type === "table"}
+      <DashboardWidget
+        id={w.id}
+        title={w.titles?.[app.locale] ?? w.title}
+        variant="table"
+        status={status[w.id] ?? "loading"}
+        error={widgetError[w.id] ?? ""}
+        empty={isEmpty(w)}
+        onretry={() => loadWidget(id, w.id)}
+      >
         <div class="table-wrap">
           <table class="data">
             <tbody>
@@ -210,16 +212,18 @@
             </tbody>
           </table>
         </div>
-      {:else}
-        <div class="card-body stack" style="gap: 8px">
-          {#each data[w.id]?.result?.buckets ?? [] as b}
-            <div>
-              <div class="row"><span>{b.key}</span><span class="muted" class:money={isMoney(fieldOf(w.id, w.query?.field))} style="margin-inline-start: auto">{bucketText(w, b)}</span></div>
-              <div style="height: 8px; background: var(--muted); border-radius: 4px"><div style={"height: 8px; border-radius: 4px; background: var(--chart-2); width: " + (Math.abs(b.value) * 100) / max(data[w.id]?.result?.buckets ?? []) + "%"}></div></div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </section>
+      </DashboardWidget>
+    {:else}
+      <DashboardWidget
+        id={w.id}
+        title={w.titles?.[app.locale] ?? w.title}
+        variant={w.type === "trend" ? "trend" : "chart"}
+        status={status[w.id] ?? "loading"}
+        error={widgetError[w.id] ?? ""}
+        empty={isEmpty(w)}
+        buckets={(data[w.id]?.result?.buckets ?? []).map((b: any) => ({ key: b.key, value: b.value, text: bucketText(w, b) }))}
+        onretry={() => loadWidget(id, w.id)}
+      />
+    {/if}
   {/each}
 </div>

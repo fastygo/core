@@ -28,6 +28,8 @@ jobs:
         run: bun scripts/sync-manifest-specs.ts --check
       - name: Specs are valid
         run: bun run specs:check && bun run specs:test
+      - name: Composed design CSS and compiler tests
+        run: bun run compose:check && bun run compose:test
       - name: Skin contrast
         run: python3 packages/tokens/scripts/check-contrast.py
       - run: bun run check:ui

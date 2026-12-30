@@ -47,7 +47,7 @@
 <Dialog open={current !== null} label={t("preview")} {onclose}>
   <div class="lightbox-head">
     {#if many}<span class="muted ltr" dir="ltr">{index + 1} / {list.length}</span>{/if}
-    <button type="button" class="sm" onclick={() => onclose()}>{t("close")}</button>
+    <button type="button" onclick={() => onclose()}>{t("close")}</button>
   </div>
   <div class="lightbox-stage" onpointerdown={down} onpointerup={up} role="presentation">
     {#if many}

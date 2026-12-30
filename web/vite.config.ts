@@ -1,5 +1,10 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+
+const screensEntry = process.env.ADMINITY_SCREENS_ENTRY
+  ? resolve(process.env.ADMINITY_SCREENS_ENTRY)
+  : undefined;
 
 // The build goes into web/dist; a starter embeds it or copies it into its binary.
 export default defineConfig({
@@ -7,6 +12,15 @@ export default defineConfig({
   base: "./",
   build: { outDir: "dist", emptyOutDir: true },
   server: { proxy: { "/admin/api": "http://127.0.0.1:8080" } },
-  resolve: { conditions: ["browser"] },
+  resolve: {
+    conditions: ["browser"],
+    alias: screensEntry
+      ? [
+          { find: /^\.\/lib\/module-screens$/, replacement: screensEntry },
+          { find: "@adminity/module-screens", replacement: screensEntry },
+          { find: "@adminity/core-web", replacement: resolve(__dirname, "src") },
+        ]
+      : [{ find: "@adminity/core-web", replacement: resolve(__dirname, "src") }],
+  },
   test: { environment: "jsdom", env: { TZ: "Europe/Moscow" } },
 });

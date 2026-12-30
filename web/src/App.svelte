@@ -15,6 +15,8 @@
   import { app, loadMe, loadMeta, t } from "./lib/state.svelte";
   import { router, navigate } from "./lib/router.svelte";
   import { applyTheme, getTheme, watchSystemTheme } from "./lib/prefs";
+  import { matchSpecRoute } from "./lib/compose";
+  import { moduleScreens } from "./lib/module-screens";
 
   $effect(() => {
     (async () => {
@@ -33,6 +35,7 @@
   });
 
   const parts = $derived(router.path.split("/").filter(Boolean).map(decodeURIComponent));
+  const specMatch = $derived(matchSpecRoute(router.path, moduleScreens));
 </script>
 
 {#if !app.ready}
@@ -42,7 +45,10 @@
 {:else}
   <Shell>
     {#key app.tenantSeq}
-    {#if parts.length === 0}
+    {#if specMatch}
+      {@const SpecScreen = specMatch.route.component}
+      <SpecScreen routeParams={specMatch.params} />
+    {:else if parts.length === 0}
       <Dashboard />
     {:else if parts[0] === "r" && parts.length >= 3}
       {#if parts[3] === "new"}

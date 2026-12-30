@@ -1,0 +1,554 @@
+// Compiles core-specs v1/v2 screen specifications into Svelte 5 components.
+// Domain-neutral: knows nothing about CRM, CMS or any specific module.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+
+type Json = Record<string, any>;
+
+export interface CompileScreenOptions {
+  specPath: string;
+  spec: Json;
+  i18n?: Record<string, Record<string, string>>;
+  runtimeImport?: string;
+}
+
+export interface CompiledScreen {
+  id: string;
+  componentName: string;
+  fileName: string;
+  route: string;
+  code: string;
+}
+
+function toPascal(id: string): string {
+  return id
+    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("");
+}
+
+function escHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/{/g, "&#123;").replace(/}/g, "&#125;");
+}
+
+function jsStr(s: string): string {
+  return JSON.stringify(s);
+}
+
+/** Compile a spec value/expression into a JS expression string. */
+function compileExpr(expr: any, locals: Set<string>): string {
+  if (expr === null || expr === undefined) return "undefined";
+  if (typeof expr === "string" || typeof expr === "number" || typeof expr === "boolean") {
+    return JSON.stringify(expr);
+  }
+  if (Array.isArray(expr)) {
+    return "[" + expr.map((x) => compileExpr(x, locals)).join(", ") + "]";
+  }
+  if (typeof expr === "object") {
+    if ("t" in expr && typeof expr.t === "string") {
+      return `tr(${jsStr(expr.t)})`;
+    }
+    if ("$" in expr && typeof expr.$ === "string") {
+      return compileRef(expr.$, locals);
+    }
+    if ("not" in expr) {
+      return `!(${compileExpr(expr.not, locals)})`;
+    }
+    if ("equals" in expr && Array.isArray(expr.equals) && expr.equals.length === 2) {
+      return `(${compileExpr(expr.equals[0], locals)} === ${compileExpr(expr.equals[1], locals)})`;
+    }
+    if ("all" in expr && Array.isArray(expr.all)) {
+      if (expr.all.length === 0) return "true";
+      return "(" + expr.all.map((x: any) => compileExpr(x, locals)).join(" && ") + ")";
+    }
+    if ("any" in expr && Array.isArray(expr.any)) {
+      if (expr.any.length === 0) return "false";
+      return "(" + expr.any.map((x: any) => compileExpr(x, locals)).join(" || ") + ")";
+    }
+    if ("permission" in expr && typeof expr.permission === "string") {
+      return `hasPerm(${jsStr(expr.permission)})`;
+    }
+    const entries = Object.entries(expr).map(([k, v]) => `${jsStr(k)}: ${compileExpr(v, locals)}`);
+    return `({ ${entries.join(", ")} })`;
+  }
+  return "undefined";
+}
+
+function compileRef(path: string, locals: Set<string>): string {
+  const parts = path.split(".");
+  const head = parts[0];
+  if (locals.has(head)) {
+    return parts.length === 1 ? head : `getPath(${head}, ${jsStr(parts.slice(1).join("."))})`;
+  }
+  if (head === "route") {
+    return `getPath(routeParams, ${jsStr(parts.slice(1).join("."))})`;
+  }
+  if (head === "filters") {
+    return `getPath(filters, ${jsStr(parts.slice(1).join("."))})`;
+  }
+  if (head === "state") {
+    return `getPath(uiState, ${jsStr(parts.slice(1).join("."))})`;
+  }
+  return `getPath(ctx(), ${jsStr(path)})`;
+}
+
+function compileVisible(vis: any, locals: Set<string>): string | null {
+  if (vis === undefined || vis === null) return null;
+  return compileExpr(vis, locals);
+}
+
+function compileAria(aria: any, locals: Set<string>): string {
+  if (!aria || typeof aria !== "object") return "";
+  const attrs: string[] = [];
+  if (typeof aria.role === "string") attrs.push(`role=${jsStr(aria.role)}`);
+  if (aria.attributes && typeof aria.attributes === "object") {
+    for (const [k, v] of Object.entries(aria.attributes)) {
+      if (typeof v === "boolean") {
+        attrs.push(`${k}={${v ? '"true"' : '"false"'}}`);
+      } else if (typeof v === "string") {
+        attrs.push(`${k}=${jsStr(v)}`);
+      } else if (v && typeof v === "object" && !("parts" in v)) {
+        attrs.push(`${k}={${compileExpr(v, locals)}}`);
+      }
+    }
+  }
+  return attrs.length ? " " + attrs.join(" ") : "";
+}
+
+function extraClasses(node: Json): string[] {
+  const cls: string[] = [];
+  if (node.align === "end") cls.push("spec-align-end");
+  if (node.align === "center") cls.push("spec-align-center");
+  if (node.fontVariantNumeric === "tabular-nums") cls.push("spec-tabular");
+  if (node.truncate) cls.push("spec-truncate");
+  return cls;
+}
+
+function compileActionCall(actionName: string, extraParams: any, locals: Set<string>): string {
+  const scopeObj = [...locals].length
+    ? `{ ${[...locals].map((l) => `${l}`).join(", ")} }`
+    : "{}";
+  if (extraParams) {
+    return `runAction(${jsStr(actionName)}, ${scopeObj}, ${compileExpr(extraParams, locals)})`;
+  }
+  return `runAction(${jsStr(actionName)}, ${scopeObj})`;
+}
+
+function collectActionFromNode(node: Json, event: string, locals: Set<string>): string | null {
+  if (node.bind?.actions?.[event]) {
+    const a = node.bind.actions[event];
+    return compileActionCall(a.action, a.params, locals);
+  }
+  if (node.on?.[event]) {
+    return compileActionCall(node.on[event], null, locals);
+  }
+  return null;
+}
+
+function compileTextValue(node: Json, locals: Set<string>): string {
+  const rawExpr = node.text !== undefined ? compileExpr(node.text, locals) : node.label !== undefined ? compileExpr(node.label, locals) : '""';
+  if (node.format === "money") {
+    const curExpr = node.currencyField ? compileRef(node.currencyField, locals) : '""';
+    return `fmtSpecValue(${rawExpr}, "money", ${curExpr})`;
+  }
+  if (node.format === "date" || node.format === "datetime") {
+    return `fmtSpecValue(${rawExpr}, ${jsStr(node.format)})`;
+  }
+  return `fmtSpecValue(${rawExpr})`;
+}
+
+let widgetCounter = 0;
+
+function compileNode(node: any, locals: Set<string>, indent = "  "): string {
+  if (!node || typeof node !== "object") return "";
+  if (Array.isArray(node)) {
+    return node.map((n) => compileNode(n, locals, indent)).filter(Boolean).join("\n");
+  }
+
+  // Control flow: when / then / else
+  if ("when" in node && "then" in node) {
+    const cond = compileExpr(node.when, locals);
+    const thenCode = compileNode(node.then, locals, indent + "  ");
+    if (node.else) {
+      const elseCode = compileNode(node.else, locals, indent + "  ");
+      return `${indent}{#if ${cond}}\n${thenCode}\n${indent}{:else}\n${elseCode}\n${indent}{/if}`;
+    }
+    return `${indent}{#if ${cond}}\n${thenCode}\n${indent}{/if}`;
+  }
+
+  // Control flow: each / as / key / do
+  if ("each" in node && "as" in node && "do" in node) {
+    const listExpr = `asList(${compileExpr(node.each, locals)})`;
+    const itemVar = String(node.as).replace(/[^a-zA-Z0-9_]/g, "_");
+    const nextLocals = new Set(locals);
+    nextLocals.add(itemVar);
+    const keyExpr = node.key ? compileExpr(node.key, nextLocals) : "i";
+    const body = compileNode(node.do, nextLocals, indent + "  ");
+    return `${indent}{#each ${listExpr} as ${itemVar}, i (${keyExpr} ?? i)}\n${body}\n${indent}{/each}`;
+  }
+
+  if (!node.use) return "";
+
+  const vis = compileVisible(node.visible, locals);
+  const inner = compileComponent(node, locals, vis ? indent + "  " : indent);
+  if (vis) {
+    return `${indent}{#if ${vis}}\n${inner}\n${indent}{/if}`;
+  }
+  return inner;
+}
+
+function compileComponent(node: Json, locals: Set<string>, indent: string): string {
+  const use = String(node.use);
+  const aria = compileAria(node.aria, locals);
+  const extras = extraClasses(node);
+  const children = () => compileNode(node.children ?? [], locals, indent + "  ");
+
+  switch (use) {
+    case "Box": {
+      const tag = typeof node.as === "string" && /^[a-z][a-z0-9-]*$/.test(node.as) ? node.as : "div";
+      const cls = [...extras];
+      const styles: string[] = [];
+      if (node.props?.columns === 2) cls.push("spec-grid-2");
+      else if (typeof node.props?.columns === "number" && node.props.columns > 1) {
+        styles.push(`display: grid; grid-template-columns: repeat(${node.props.columns}, minmax(0, 1fr))`);
+      }
+      if (node.overflowX === "auto" || node.scrollSnap) {
+        cls.push("spec-kanban-board");
+      } else if (node.name === "toolbar" || node.name === "actions" || node.name === "header") {
+        cls.push("row");
+      } else if (node.name === "filters") {
+        cls.push("card", "card-body");
+      } else if (!node.props?.columns && tag === "section") {
+        cls.push("spec-screen");
+      } else if (!node.props?.columns) {
+        cls.push("row");
+      }
+      if (typeof node.props?.gap === "number") styles.push(`gap: ${node.props.gap}px`);
+      const clsAttr = cls.length ? ` class="${cls.join(" ")}"` : "";
+      const styleAttr = styles.length ? ` style="${styles.join("; ")}"` : "";
+      const body = children();
+      return `${indent}<${tag}${clsAttr}${styleAttr}${aria}>\n${body}\n${indent}</${tag}>`;
+    }
+
+    case "Card": {
+      const cls = ["card", ...extras];
+      const head = node.slots?.header ? compileNode(node.slots.header, locals, indent + "    ") : "";
+      const body = node.slots?.body ? compileNode(node.slots.body, locals, indent + "    ") : children();
+      const parts: string[] = [];
+      if (head) parts.push(`${indent}  <div class="card-head">\n${head}\n${indent}  </div>`);
+      if (body) parts.push(`${indent}  <div class="card-body stack">\n${body}\n${indent}  </div>`);
+      return `${indent}<section class="${cls.join(" ")}"${aria}>\n${parts.join("\n")}\n${indent}</section>`;
+    }
+
+    case "DashboardWidget": {
+      const id = `spec-w-${++widgetCounter}`;
+      const cls = ["card", "spec-widget", ...extras];
+      const body = children();
+      return `${indent}<section class="${cls.join(" ")}" role="region" aria-labelledby="${id}" data-widget-variant=${jsStr(node.variant ?? "default")}${aria}>\n${indent}  <div class="card-body stack" id="${id}">\n${body}\n${indent}  </div>\n${indent}</section>`;
+    }
+
+    case "KpiTile": {
+      const cls = ["card", "spec-kpi-tile", ...extras];
+      const body = children();
+      return `${indent}<div class="${cls.join(" ")}" role="group" data-variant=${jsStr(node.variant ?? "neutral")}${aria}>\n${body}\n${indent}</div>`;
+    }
+
+    case "KanbanColumn": {
+      const cls = ["card", "spec-kanban-column", ...extras];
+      const body = children();
+      return `${indent}<section class="${cls.join(" ")}"${aria}>\n${indent}  <div class="card-body stack" style="gap: 8px">\n${body}\n${indent}  </div>\n${indent}</section>`;
+    }
+
+    case "KanbanCard": {
+      const cls = ["card", "spec-kanban-card", ...extras];
+      const body = children();
+      return `${indent}<article class="${cls.join(" ")}" role="group"${aria}>\n${body}\n${indent}</article>`;
+    }
+
+    case "Timeline": {
+      const cls = ["spec-timeline", ...extras];
+      const body = children();
+      return `${indent}<div class="${cls.join(" ")}"${aria}>\n${body}\n${indent}</div>`;
+    }
+
+    case "Form": {
+      const onSubmit = collectActionFromNode(node, "submit", locals);
+      const submitAttr = onSubmit ? ` onsubmit={(e) => { e.preventDefault(); ${onSubmit}; }}` : "";
+      const body = children();
+      return `${indent}<form class="row" style="gap: 12px; align-items: flex-end; flex-wrap: wrap"${submitAttr}${aria}>\n${body}\n${indent}</form>`;
+    }
+
+    case "FormField": {
+      const lbl = node.slots?.label ? compileNode(node.slots.label, locals, indent + "  ") : "";
+      const ctrl = node.slots?.control ? compileNode(node.slots.control, locals, indent + "  ") : children();
+      return `${indent}<div class="field"${aria}>\n${lbl}\n${ctrl}\n${indent}</div>`;
+    }
+
+    case "Label": {
+      const val = compileTextValue(node, locals);
+      const forAttr = node.name ? ` for=${jsStr("f-" + node.name)}` : "";
+      return `${indent}<label class="spec-label"${forAttr}${aria}>{${val}}</label>`;
+    }
+
+    case "Input": {
+      const idAttr = node.name ? ` id=${jsStr("f-" + node.name)}` : "";
+      const ph = node.label ? ` placeholder={${compileExpr(node.label, locals)}}` : "";
+      const valPath = node.bind?.value?.$;
+      const valAttr = valPath ? ` value={getFilter(${jsStr(valPath)})}` : "";
+      const onChange = collectActionFromNode(node, "change", locals);
+      const onSubmit = collectActionFromNode(node, "submit", locals);
+      const inputHandler = valPath
+        ? ` oninput={(e) => setFilter(${jsStr(valPath)}, e.currentTarget.value)}`
+        : "";
+      const changeHandler = onChange ? ` onchange={() => { ${onChange}; }}` : "";
+      const keyHandler = onSubmit ? ` onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); ${onSubmit}; } }}` : "";
+      return `${indent}<input type="text"${idAttr}${ph}${valAttr}${inputHandler}${changeHandler}${keyHandler}${aria} />`;
+    }
+
+    case "DateInput": {
+      const idAttr = node.name ? ` id=${jsStr("f-" + node.name)}` : "";
+      const valPath = node.bind?.value?.$;
+      const valAttr = valPath ? ` value={getFilter(${jsStr(valPath)})}` : "";
+      const onChange = collectActionFromNode(node, "change", locals);
+      const changeHandler = valPath
+        ? ` onchange={(e) => { setFilter(${jsStr(valPath)}, e.currentTarget.value); ${onChange ? onChange + ";" : ""} }}`
+        : onChange
+          ? ` onchange={() => { ${onChange}; }}`
+          : "";
+      return `${indent}<input type="date"${idAttr}${valAttr}${changeHandler}${aria} />`;
+    }
+
+    case "Select": {
+      const idAttr = node.name ? ` id=${jsStr("f-" + node.name)}` : "";
+      const valPath = node.bind?.value?.$;
+      const valAttr = valPath ? ` value={getFilter(${jsStr(valPath)})}` : "";
+      const onChange = collectActionFromNode(node, "change", locals);
+      const changeHandler = valPath
+        ? ` onchange={(e) => { setFilter(${jsStr(valPath)}, e.currentTarget.value); ${onChange ? onChange + ";" : ""} }}`
+        : onChange
+          ? ` onchange={() => { ${onChange}; }}`
+          : "";
+      const optSrc = node.bind?.options;
+      const optExpr = optSrc ? `asList(getPath(ctx(), ${jsStr(optSrc.source + "." + (optSrc.field ?? "options"))}))` : "[]";
+      return `${indent}<select${idAttr}${valAttr}${changeHandler}${aria}>\n${indent}  <option value="">{t("all")}</option>\n${indent}  {#each ${optExpr} as opt}<option value={opt.id ?? opt.value ?? opt}>{opt.label ?? opt.id ?? opt}</option>{/each}\n${indent}</select>`;
+    }
+
+    case "Checkbox": {
+      const chkPath = node.bind?.checked?.$;
+      const chkExpr = chkPath ? compileRef(chkPath, locals) : "false";
+      const onChange = collectActionFromNode(node, "change", locals);
+      const changeHandler = onChange ? ` onchange={() => { ${onChange}; }}` : "";
+      const lbl = node.label ? ` <span>{${compileExpr(node.label, locals)}}</span>` : "";
+      return `${indent}<label class="row" style="gap: 6px"><input type="checkbox" checked={Boolean(${chkExpr})}${changeHandler}${aria} />${lbl}</label>`;
+    }
+
+    case "Button": {
+      const cls = [...extras];
+      if (node.variant === "primary") cls.push("primary");
+      if (node.variant === "danger" || node.variant === "destructive") cls.push("danger");
+      if (node.variant === "ghost") cls.push("ghost");
+      if (node.size === "sm") cls.push("sm");
+      const clsAttr = cls.length ? ` class="${cls.join(" ")}"` : "";
+      const onClick = collectActionFromNode(node, "click", locals);
+      const clickAttr = onClick ? ` onclick={() => { ${onClick}; }}` : "";
+      const iconHtml = node.icon ? `<Icon name=${jsStr(node.icon)} small />` : "";
+      const textExpr = node.text !== undefined ? compileTextValue(node, locals) : node.label !== undefined ? compileTextValue(node, locals) : "";
+      const inner = textExpr ? `${iconHtml}{${textExpr}}` : iconHtml;
+      return `${indent}<button type="button"${clsAttr}${clickAttr}${aria}>${inner}</button>`;
+    }
+
+    case "Link": {
+      const cls = [...extras];
+      const clsAttr = cls.length ? ` class="${cls.join(" ")}"` : "";
+      const onClick = collectActionFromNode(node, "click", locals);
+      const clickAttr = onClick ? ` onclick={(e) => { e.preventDefault(); ${onClick}; }}` : "";
+      const textExpr = compileTextValue(node, locals);
+      return `${indent}<a href="#/"${clsAttr}${clickAttr}${aria}>{${textExpr}}</a>`;
+    }
+
+    case "Badge": {
+      const cls = ["badge", ...extras];
+      if (node.variant === "danger" || node.variant === "destructive") cls.push("danger");
+      if (node.variant === "positive" || node.variant === "success") cls.push("positive");
+      const textExpr = compileTextValue(node, locals);
+      return `${indent}<span class="${cls.join(" ")}"${aria}>{localizeValue(app.locale, ${textExpr})}</span>`;
+    }
+
+    case "Text": {
+      const tag = typeof node.as === "string" && /^[a-z][a-z0-9-]*$/.test(node.as) ? node.as : "span";
+      const cls = [...extras];
+      if (node.format === "money") cls.push("money");
+      const clsAttr = cls.length ? ` class="${cls.join(" ")}"` : "";
+      const textExpr = compileTextValue(node, locals);
+      return `${indent}<${tag}${clsAttr}${aria}>{${textExpr}}</${tag}>`;
+    }
+
+    case "Skeleton": {
+      const v = typeof node.variant === "string" ? node.variant : "line";
+      return `${indent}<div class="skeleton skeleton-${v}" aria-hidden="true"${aria}></div>`;
+    }
+
+    case "EmptyState": {
+      const iconHtml = node.icon ? `<Icon name=${jsStr(node.icon)} />` : "";
+      const textExpr = node.text !== undefined || node.label !== undefined ? `<span>{${compileTextValue(node, locals)}}</span>` : "";
+      const body = children();
+      return `${indent}<div class="empty"${aria}>${iconHtml}${textExpr}${body}</div>`;
+    }
+
+    case "Table": {
+      const headNodes = node.slots?.header ?? [];
+      const bodyNodes = node.slots?.body ?? [];
+      const headCells = (Array.isArray(headNodes) ? headNodes : [headNodes])
+        .map((c: any) => `${indent}        <th${c.align === "end" ? ' class="num"' : ""}>${compileNode(c, locals, "").trim()}</th>`)
+        .join("\n");
+      const rowSrc = node.bind?.rows;
+      let bodyHtml: string;
+      if (rowSrc && !Array.isArray(bodyNodes) && bodyNodes && "each" in bodyNodes) {
+        bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+      } else if (Array.isArray(bodyNodes) && bodyNodes.some((n: any) => n && "each" in n)) {
+        bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+      } else if (rowSrc) {
+        const nextLocals = new Set(locals);
+        nextLocals.add("row");
+        const cells = (Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes])
+          .map((c: any) => `${indent}          <td${c.align === "end" ? ' class="num"' : ""}>${compileNode(c, nextLocals, "").trim()}</td>`)
+          .join("\n");
+        bodyHtml = `${indent}      {#each asList(getPath(ctx(), ${jsStr(rowSrc.source + "." + (rowSrc.field ?? "records"))})) as row, i (row.id ?? i)}\n${indent}        <tr>\n${cells}\n${indent}        </tr>\n${indent}      {/each}`;
+      } else {
+        bodyHtml = compileNode(bodyNodes, locals, indent + "      ");
+      }
+      return `${indent}<div class="table-wrap"${aria}>\n${indent}  <table class="data">\n${indent}    <thead><tr>\n${headCells}\n${indent}    </tr></thead>\n${indent}    <tbody>\n${bodyHtml}\n${indent}    </tbody>\n${indent}  </table>\n${indent}</div>`;
+    }
+
+    case "Pagination": {
+      return `${indent}<div class="pager row" style="justify-content: flex-end; gap: 8px"${aria}></div>`;
+    }
+
+    default: {
+      const body = children();
+      return `${indent}<div class="${["spec-node", ...extras].join(" ")}" data-use=${jsStr(use)}${aria}>\n${body}\n${indent}</div>`;
+    }
+  }
+}
+
+export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
+  widgetCounter = 0;
+  const { spec, i18n = {}, runtimeImport = "@adminity/core-web/lib/compose" } = opts;
+  const id = String(spec.id ?? basename(opts.specPath, ".json"));
+  const componentName = toPascal(id) + "Screen";
+  const fileName = componentName + ".svelte";
+  const route = String(spec.route ?? "");
+
+  const dataDef = spec.data ?? {};
+  const actionsDef = spec.actions ?? {};
+  const viewHtml = compileNode(spec.view, new Set<string>(), "  ");
+
+  const code = `<!-- Generated by tools/compose from ${basename(opts.specPath)}. Do not edit by hand. -->
+<script lang="ts">
+  import Icon from "@adminity/core-web/lib/Icon.svelte";
+  import { app, t, can } from "@adminity/core-web/lib/state.svelte";
+  import { localizeValue } from "@adminity/core-web/lib/i18n";
+  import { navigate } from "@adminity/core-web/lib/router.svelte";
+  import {
+    asList,
+    createScreenRuntime,
+    fmtSpecValue,
+    getPath,
+  } from ${jsStr(runtimeImport)};
+
+  let { routeParams = {} }: { routeParams?: Record<string, string> } = $props();
+
+  const screenData = ${JSON.stringify(dataDef, null, 2)};
+  const screenActions = ${JSON.stringify(actionsDef, null, 2)};
+  const screenI18n: Record<string, Record<string, string>> = ${JSON.stringify(i18n, null, 2)};
+  const screenRoute = ${jsStr(route)};
+
+  let data = $state<Record<string, any>>({});
+  let filters = $state<Record<string, any>>({});
+  let uiState = $state<Record<string, any>>({ showFilters: false });
+
+  const rt = createScreenRuntime({
+    route: screenRoute,
+    dataDef: screenData,
+    actionsDef: screenActions,
+    i18n: screenI18n,
+    getRouteParams: () => routeParams,
+    getData: () => data,
+    setData: (k, v) => { data = { ...data, [k]: v }; },
+    getFilters: () => filters,
+    setFilters: (next) => { filters = next; },
+    getUiState: () => uiState,
+    setUiState: (next) => { uiState = next; },
+    navigate,
+  });
+
+  const tr = (key: string) => rt.tr(key, app.locale);
+  const ctx = () => rt.context();
+  const getFilter = (path: string) => getPath({ filters }, path) ?? "";
+  const setFilter = (path: string, value: any) => rt.setFilter(path, value);
+  const hasPerm = (perm: string) => rt.hasPermission(perm, can);
+  const runAction = (name: string, scope: Record<string, any> = {}, extra?: Record<string, any>) =>
+    rt.runAction(name, scope, extra);
+
+  $effect(() => {
+    void routeParams;
+    void app.tenantSeq;
+    rt.loadAll();
+  });
+</script>
+
+${viewHtml}
+`;
+
+  return { id, componentName, fileName, route, code };
+}
+
+export function compileManifestScreens(manifestPath: string, outDir: string, checkOnly = false): { files: string[]; diffs: string[] } {
+  const absManifest = resolve(manifestPath);
+  const repoRoot = resolve(dirname(absManifest), "../../..");
+  const manifest = JSON.parse(readFileSync(absManifest, "utf8"));
+  const i18n: Record<string, Record<string, string>> = {};
+  for (const [locale, rel] of Object.entries<string>(manifest.i18n ?? {})) {
+    const p = resolve(repoRoot, rel);
+    if (existsSync(p)) i18n[locale] = JSON.parse(readFileSync(p, "utf8"));
+  }
+
+  const compiled: CompiledScreen[] = [];
+  for (const rel of (manifest.screens ?? []) as string[]) {
+    const specPath = resolve(repoRoot, rel);
+    const spec = JSON.parse(readFileSync(specPath, "utf8"));
+    compiled.push(compileScreen({ specPath, spec, i18n }));
+  }
+
+  const regLines = [
+    "// Generated by tools/compose. Do not edit by hand.",
+    'import type { SpecRoute } from "@adminity/core-web/lib/compose";',
+    ...compiled.map((c) => `import ${c.componentName} from "./${c.fileName}";`),
+    "",
+    "export const moduleScreens: SpecRoute[] = [",
+    ...compiled
+      .filter((c) => c.route)
+      .map((c) => `  { id: ${jsStr(c.id)}, route: ${jsStr(c.route)}, component: ${c.componentName} },`),
+    "];",
+    "",
+  ];
+  const expected = new Map<string, string>();
+  for (const c of compiled) expected.set(c.fileName, c.code);
+  expected.set("registry.ts", regLines.join("\n"));
+
+  const diffs: string[] = [];
+  if (!checkOnly) mkdirSync(outDir, { recursive: true });
+  for (const [name, content] of expected) {
+    const target = join(outDir, name);
+    if (checkOnly) {
+      if (!existsSync(target) || readFileSync(target, "utf8") !== content) {
+        diffs.push(name);
+      }
+    } else {
+      writeFileSync(target, content);
+    }
+  }
+  return { files: [...expected.keys()].sort(), diffs };
+}
