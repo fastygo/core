@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fastygo/core/packages/specs/schema/module-manifest.schema.json",
+  "title": "Module manifest",
+  "description": "Versioned manifest of an admin module: Entity v3 schemas, workflows, screen specs, field policies and presentation, and MCP tools.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifestVersion", "name", "version"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "manifestVersion": {"const": 1},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dataset"],
+        "properties": {
+          "dataset": {"type": "string", "minLength": 1},
+          "schema": {"type": "string", "description": "Path to an Entity v3 schema file, relative to the manifest."},
+          "model": {"type": "object", "description": "Inline Entity v3 model."}
+        },
+        "oneOf": [{"required": ["schema"]}, {"required": ["model"]}]
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "action"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "action": {"type": "string", "minLength": 1},
+          "collection": {"type": "string"},
+          "states": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+          "transitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from", "to"],
+              "properties": {
+                "from": {"type": "string"},
+                "to": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+              }
+            }
+          }
+        }
+      }
+    },
+    "screens": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^design/modules/[a-z][a-z0-9-]*/[^/]+\\.json$"}
+    },
+    "fieldPolicies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["collection"],
+        "properties": {
+          "dataset": {"type": "string"},
+          "collection": {"type": "string"},
+          "fields": {"type": "array", "items": {"type": "string"}, "description": "Read-only fields; empty means the whole collection."}
+        }
+      }
+    },
+    "fieldPresentations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {"type": "string"},
+          "collection": {"type": "string"},
+          "filterOrder": {"type": "array", "items": {"type": "string"}},
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "display": {"enum": ["badge"]},
+                "filterable": {"type": "boolean"},
+                "filterChoices": {"type": "array", "items": {"type": "string"}},
+                "format": {"enum": ["date", "datetime", "money"]}
+              }
+            }
+          }
+        }
+      }
+    },
+    "mcpTools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "action"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"},
+          "action": {"type": "string"},
+          "description": {"type": "string"}
+        }
+      }
+    }
+  }
+}

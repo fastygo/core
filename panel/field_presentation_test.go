@@ -1,6 +1,7 @@
 package panel_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/fastygo/core/panel"
@@ -50,5 +51,39 @@ func TestFieldPresentationSetsBadgesAndFilters(t *testing.T) {
 	}
 	if f := fields("deals")["title"]; f["column"] != "text" || f["filterable"] != nil {
 		t.Fatalf("hint leaked to another collection: %v", f)
+	}
+}
+
+func TestPresentationMetadataExposesChoicesAndFormats(t *testing.T) {
+	c, p := setup(t, true)
+	c.login("admin", "admin@123")
+	p.AddFieldPresentation(panel.FieldPresentation{
+		Dataset: "sales", Collection: "deals",
+		Fields: map[string]panel.FieldDisplayHint{
+			"stage": {Display: "badge", Filterable: true, FilterChoices: []string{"new", "qualified", "proposal", "won", "lost"}},
+		},
+	})
+	_, out := c.do("GET", "/admin/api/meta", nil)
+	got := map[string]map[string]any{}
+	for _, r := range out["resources"].([]any) {
+		rm := r.(map[string]any)
+		if rm["dataset"] == "sales" && rm["collection"] == "deals" {
+			for _, f := range rm["fields"].([]any) {
+				fm := f.(map[string]any)
+				got[fm["name"].(string)] = fm
+			}
+		}
+	}
+	if ch, _ := got["stage"]["filterChoices"].([]any); len(ch) != 5 {
+		t.Fatalf("stage filterChoices = %v", got["stage"])
+	}
+	if got["amount"]["format"] != "money" || got["amount"]["currencyField"] != "currency" {
+		t.Fatalf("amount = %v", got["amount"])
+	}
+	if f := got["lastActivityAt"]["format"]; f != "datetime" && f != "date" {
+		t.Fatalf("lastActivityAt = %v", got["lastActivityAt"])
+	}
+	if strings.Contains(string(p.OpenAPI()), `"filterChoices"`) == false {
+		t.Fatal("OpenAPI lacks filterChoices")
 	}
 }

@@ -1,6 +1,10 @@
 package panel
 
-import "github.com/fastygo/core/schema"
+import (
+	"strings"
+
+	"github.com/fastygo/core/schema"
+)
 
 // FieldDisplayHint describes how one field is displayed and filtered.
 type FieldDisplayHint struct {
@@ -8,6 +12,12 @@ type FieldDisplayHint struct {
 	Display string
 	// Filterable adds the field to the list filters.
 	Filterable bool
+	// FilterChoices lists the values offered by the field's list filter.
+	// When empty, the schema enum values are used.
+	FilterChoices []string
+	// Format overrides the formatting hint ("date", "datetime" or "money").
+	// When empty, the hint is inferred from the field type and control.
+	Format string
 }
 
 // FieldPresentation registers display hints for a collection, alongside FieldPolicy.
@@ -65,5 +75,50 @@ func (p *Panel) applyFieldPresentations(res schema.Resource) schema.Resource {
 	if fields != nil {
 		res.Fields = fields
 	}
+	return res
+}
+
+// applyPresentationMetadata fills filter choices and formatting hints on resource fields.
+// It extends FieldPresentation and only adds metadata; rendering is unchanged.
+func (p *Panel) applyPresentationMetadata(res schema.Resource) schema.Resource {
+	fields := append([]schema.Field(nil), res.Fields...)
+	for i := range fields {
+		f := &fields[i]
+		switch {
+		case f.Type == "money" || f.Column == "money":
+			f.Format = "money"
+		case f.Control == "datetime" || f.Column == "datetime":
+			f.Format = "datetime"
+		case f.Control == "date" || f.Column == "date" || f.Type == "date":
+			f.Format = "date"
+		}
+		if f.Format == "money" {
+			for _, o := range fields {
+				if o.Name == "currency" || strings.EqualFold(o.Name, f.Name+"Currency") {
+					f.CurrencyField = o.Name
+					break
+				}
+			}
+		}
+		if len(f.Options) > 0 && (f.Filterable || f.Control == "enum" || f.Name == res.TabField) {
+			f.FilterChoices = append([]string(nil), f.Options...)
+		}
+		for _, fp := range p.presentations {
+			if (fp.Dataset != "" && fp.Dataset != res.Dataset) || (fp.Collection != "" && fp.Collection != res.Collection) {
+				continue
+			}
+			h, ok := fp.Fields[f.Name]
+			if !ok {
+				continue
+			}
+			if len(h.FilterChoices) > 0 {
+				f.FilterChoices = append([]string(nil), h.FilterChoices...)
+			}
+			if h.Format != "" {
+				f.Format = h.Format
+			}
+		}
+	}
+	res.Fields = fields
 	return res
 }

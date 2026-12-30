@@ -67,7 +67,7 @@ func (p *Panel) OpenAPI() []byte {
 			"operationId": operationID(rt.method, rt.path, p.cfg.Path),
 			"summary":     routeSummary(rt),
 			"responses": map[string]any{
-				"200":     map[string]any{"description": "Success", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{}}}},
+				"200":     map[string]any{"description": "Success", "content": map[string]any{"application/json": map[string]any{"schema": metadataResponseSchema(rt.path)}}},
 				"default": map[string]any{"description": "Error", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/Error"}}}},
 			},
 		}
@@ -114,6 +114,8 @@ func (p *Panel) OpenAPI() []byte {
 				"sessionCookie": map[string]any{"type": "apiKey", "in": "cookie", "name": sessionCookie},
 			},
 			"schemas": map[string]any{
+				"Field":    fieldSchema(),
+				"Resource": resourceSchema(),
 				"Error": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -158,4 +160,48 @@ func (p *Panel) routeRecorded(pattern string) bool {
 		}
 	}
 	return false
+}
+
+func fieldSchema() map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"name": map[string]any{"type": "string"}, "label": map[string]any{"type": "string"},
+			"type": map[string]any{"type": "string"}, "control": map[string]any{"type": "string"},
+			"column": map[string]any{"type": "string"}, "options": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"filterable":    map[string]any{"type": "boolean", "description": "FieldPresentation: the field is offered as a list filter."},
+			"filterOrder":   map[string]any{"type": "integer", "description": "FieldPresentation: position of the filter."},
+			"filterChoices": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Values offered by the field's list filter."},
+			"format":        map[string]any{"type": "string", "enum": []string{"date", "datetime", "money"}, "description": "Formatting hint."},
+			"currencyField": map[string]any{"type": "string", "description": "Sibling field holding the ISO 4217 currency of a money field."},
+		},
+	}
+}
+
+func resourceSchema() map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"dataset": map[string]any{"type": "string"}, "collection": map[string]any{"type": "string"},
+			"label": map[string]any{"type": "string"}, "tabField": map[string]any{"type": "string"},
+			"fields": map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/Field"}},
+		},
+	}
+}
+
+// metadataResponseSchema documents resource metadata returned by /api/meta and record lists.
+func metadataResponseSchema(path string) map[string]any {
+	switch {
+	case strings.HasSuffix(path, "/api/meta"):
+		return map[string]any{"type": "object", "properties": map[string]any{
+			"resources": map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/Resource"}},
+		}}
+	case strings.HasSuffix(path, "/records") && strings.Contains(path, "/resources/"):
+		return map[string]any{"type": "object", "properties": map[string]any{
+			"resource": map[string]any{"$ref": "#/components/schemas/Resource"},
+			"records":  map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
+			"total":    map[string]any{"type": "integer"},
+		}}
+	}
+	return map[string]any{}
 }

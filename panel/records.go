@@ -401,6 +401,9 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		}
 		rows := make([]Row, 0, len(page.Records))
 		for _, rec := range page.Records {
+			if !recordInTenant(r.Context(), res, rec.Data) {
+				continue
+			}
 			rows = append(rows, rowOf(rec))
 		}
 		p.resolveRelations(r.Context(), s, res, rows)

@@ -16,6 +16,83 @@
           }
         },
         "type": "object"
+      },
+      "Field": {
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "control": {
+            "type": "string"
+          },
+          "currencyField": {
+            "description": "Sibling field holding the ISO 4217 currency of a money field.",
+            "type": "string"
+          },
+          "filterChoices": {
+            "description": "Values offered by the field's list filter.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filterOrder": {
+            "description": "FieldPresentation: position of the filter.",
+            "type": "integer"
+          },
+          "filterable": {
+            "description": "FieldPresentation: the field is offered as a list filter.",
+            "type": "boolean"
+          },
+          "format": {
+            "description": "Formatting hint.",
+            "enum": [
+              "date",
+              "datetime",
+              "money"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Resource": {
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tabField": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -228,7 +305,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "resources": {
+                      "items": {
+                        "$ref": "#/components/schemas/Resource"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
               }
             },
             "description": "Success"
@@ -1370,7 +1457,23 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "records": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "resource": {
+                      "$ref": "#/components/schemas/Resource"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
               }
             },
             "description": "Success"
@@ -1428,7 +1531,23 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "records": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "resource": {
+                      "$ref": "#/components/schemas/Resource"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
               }
             },
             "description": "Success"

@@ -28,6 +28,12 @@ type Field struct {
 	// Filterable and FilterOrder are display hints registered by modules.
 	Filterable  bool `json:"filterable,omitempty"`
 	FilterOrder *int `json:"filterOrder,omitempty"`
+	// FilterChoices lists the values offered by the field's list filter, when known.
+	FilterChoices []string `json:"filterChoices,omitempty"`
+	// Format is a formatting hint for clients: "date", "datetime" or "money".
+	Format string `json:"format,omitempty"`
+	// CurrencyField names the sibling field holding the ISO 4217 currency for money fields.
+	CurrencyField string `json:"currencyField,omitempty"`
 	// temporalFixed is set when the schema declares the date or datetime presentation explicitly.
 	temporalFixed bool
 }

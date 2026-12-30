@@ -88,6 +88,11 @@ func (p *Panel) MCPHandler() http.Handler {
 			_, _ = w.Write(rpcErrorBody(nil, -32000, denied))
 			return
 		}
+		if out, handled := p.moduleMCPCall(r, s, body); handled {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(out)
+			return
+		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.ContentLength = int64(len(body))
 		rec := &capture{header: http.Header{}}
@@ -173,7 +178,8 @@ func (p *Panel) scopeMCPRequest(r *http.Request, s meta.Session, body []byte) ([
 		// Module tools act on a dataset; the dataset must belong to the active tenant.
 		if ds, _ := args["datasetId"].(string); ds != "" {
 			if allowed := p.allowedDatasets(ctx); allowed != nil && !contains(allowed, ds) {
-				return body, "forbidden"
+				// Same answer as a missing dataset, so another tenant's dataset is not revealed.
+				return body, errTenantHidden.Error()
 			}
 		}
 	}
