@@ -68,7 +68,7 @@ func (p *Panel) handleExtPlugin(w http.ResponseWriter, r *http.Request, s meta.S
 		writeJSON(w, http.StatusOK, map[string]any{"name": pl.Name, "label": pl.Label, "status": "ok"})
 		return
 	}
-	pl.Handler.ServeHTTP(w, r)
+	pl.Handler.ServeHTTP(w, r.WithContext(p.TenantContext(r.Context())))
 }
 
 func (p *Panel) handleNotificationsList(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -377,7 +377,7 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 		}
 		recPtr = &rec
 	}
-	out, err := act.Run(r.Context(), ActionRequest{
+	out, err := act.Run(p.TenantContext(r.Context()), ActionRequest{
 		Session:    s,
 		TenantID:   activeTenantID(r.Context()),
 		Dataset:    res.Dataset,

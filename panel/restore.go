@@ -76,6 +76,16 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 		}
 		return false
 	}
+	// Check every collection before writing anything, so a refused restore changes no records.
+	if columnSplit {
+		for _, res := range rs {
+			if _, ok := bk.Datasets[res.Dataset]; ok {
+				if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	for dsID, raw := range bk.Datasets {
 		if !p.datasetAllowed(ctx, dsID) {
 			continue
@@ -169,6 +179,9 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 // restoreRows writes the backed-up rows back and deletes records that are not in the backup.
 // With tenantOnly, records of other tenants in a column-split dataset are left alone.
 func (p *Panel) restoreRows(ctx context.Context, res schema.Resource, rows []Row, tenantOnly bool, isErased func(ds, col, id string) bool) error {
+	if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
+		return err
+	}
 	admin := domain.OfflinePrincipal{}
 	keep := map[string]bool{}
 	current, err := p.svc.ListRecords(ctx, admin, res.Dataset, res.Collection)

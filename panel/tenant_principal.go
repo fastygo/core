@@ -55,9 +55,23 @@ func (p *Panel) syncTenantCollections(ctx context.Context) {
 		return
 	}
 	col := p.cfg.Tenancy.Column
+	// Disable the default tenant field before registering collections; strict mode is enabled
+	// once every known collection has been registered.
+	p.tenantFieldsMu.Lock()
+	if !p.tenantDefaultDone {
+		if err := p.svc.SetTenantField(""); err != nil {
+			p.tenantFieldsMu.Unlock()
+			p.log.Warn("default tenant field not disabled", "err", err)
+			return
+		}
+		p.tenantDefaultDone = true
+	}
+	p.tenantFieldsMu.Unlock()
 	ds, err := p.svc.ListDatasets(ctx, domain.OfflinePrincipal{})
 	if err != nil {
 		p.log.Warn("tenant collections not registered", "err", err)
+		// Fail closed even when the collections cannot be listed.
+		p.svc.SetTenantStrict(true)
 		return
 	}
 	want := map[string]string{}
@@ -111,13 +125,6 @@ func (p *Panel) syncTenantCollections(ctx context.Context) {
 	}
 	p.tenantFieldsMu.Lock()
 	defer p.tenantFieldsMu.Unlock()
-	if !p.tenantDefaultDone {
-		if err := p.svc.SetTenantField(""); err != nil {
-			p.log.Warn("default tenant field not disabled", "err", err)
-			return
-		}
-		p.tenantDefaultDone = true
-	}
 	for key, field := range want {
 		if prev, ok := p.tenantFieldsDone[key]; ok && prev == field {
 			continue
@@ -138,6 +145,7 @@ func (p *Panel) syncTenantCollections(ctx context.Context) {
 		}
 		p.tenantFieldsDone[key] = field
 	}
+	p.svc.SetTenantStrict(true)
 }
 
 // resourceTenantField applies the tenant column to a resource unless Tenancy.TenantScoped

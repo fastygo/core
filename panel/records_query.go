@@ -145,6 +145,9 @@ func (p *Panel) queryAllPushed(ctx context.Context, s meta.Session, res schema.R
 }
 
 func (p *Panel) rows(ctx context.Context, s meta.Session, res schema.Resource, trash bool) ([]Row, error) {
+	if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
+		return nil, err
+	}
 	if trash {
 		items, err := p.meta.Trash(ctx, activeTenantID(ctx), res.Dataset, res.Collection)
 		if err != nil {

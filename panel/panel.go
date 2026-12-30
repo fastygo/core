@@ -363,6 +363,8 @@ func coreErr(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusUnprocessableEntity, "validation", strings.TrimPrefix(err.Error(), domain.ErrValidation.Error()+": "))
 	case errors.Is(err, domain.ErrVersionConflict):
 		writeErr(w, http.StatusConflict, "conflict", "This record was changed by someone else. Reload it and try again.")
+	case errors.Is(err, domain.ErrTenantUnconfigured):
+		writeErr(w, http.StatusForbidden, "tenant_unconfigured", "This collection has no tenant configuration.")
 	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrUnauthorized):
 		writeErr(w, http.StatusForbidden, "forbidden", "You may not do that.")
 	default:
@@ -619,7 +621,15 @@ func (p *Panel) Resource(ctx context.Context, dataset, collection string) (schem
 	}
 	for _, r := range rs {
 		if r.Dataset == dataset && r.Collection == collection {
+			if err := p.CheckTenantCollection(ctx, dataset, collection); err != nil {
+				return schema.Resource{}, err
+			}
 			return r, nil
+		}
+	}
+	if p.strictTenant(ctx) && p.datasetAllowed(ctx, dataset) {
+		if err := domain.CheckTenantCollection(p.tenantScopedContext(ctx), dataset, collection); err != nil {
+			return schema.Resource{}, err
 		}
 	}
 	return schema.Resource{}, fmt.Errorf("%w: unknown resource", domain.ErrNotFound)

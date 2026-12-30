@@ -479,6 +479,9 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 				if res.Dataset != d.ID {
 					continue
 				}
+				if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
+					return meta.Backup{}, err
+				}
 				recs, err := p.svc.ListRecords(ctx, domain.OfflinePrincipal{}, res.Dataset, res.Collection)
 				if err != nil {
 					return meta.Backup{}, err

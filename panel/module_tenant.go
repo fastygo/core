@@ -38,7 +38,8 @@ func (p *Panel) ExecuteModuleAction(ctx context.Context, s meta.Session, dataset
 	if err := p.CheckModuleTenant(ctx, s, dataset, input); err != nil {
 		return nil, err
 	}
-	out, err := p.svc.ExecuteAction(ctx, p.Principal(ctx, s), dataset, action, input)
+	principal := p.Principal(ctx, s)
+	out, err := p.svc.ExecuteAction(p.tenantContextOrExisting(ctx), principal, dataset, action, input)
 	if err != nil && p.cfg.Tenancy != nil && errors.Is(err, domain.ErrForbidden) {
 		// Do not reveal whether another tenant's dataset exists.
 		if allowed := p.allowedDatasets(ctx); allowed != nil && !contains(allowed, dataset) {
@@ -82,7 +83,7 @@ func (p *Panel) moduleMCPCall(r *http.Request, s meta.Session, body []byte) ([]b
 	}
 	out, err := p.ExecuteModuleAction(r.Context(), s, ds, action, input)
 	if err != nil {
-		return rpcErrorBody(call.ID, -32000, err.Error()), true
+		return rpcServiceError(call.ID, err), true
 	}
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": call.ID, "result": out})
 	return append(b, '\n'), true

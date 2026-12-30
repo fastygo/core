@@ -228,6 +228,10 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 		return
 	}
 	ds, col := splitResource(wd.Resource)
+	if err := p.CheckTenantCollection(r.Context(), ds, col); err != nil {
+		coreErr(w, err)
+		return
+	}
 	if wd.Type == "table" {
 		res, err := p.Resource(r.Context(), ds, col)
 		if err != nil {

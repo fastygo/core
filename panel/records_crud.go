@@ -328,6 +328,9 @@ func (p *Panel) softDelete(ctx context.Context, s meta.Session, res schema.Resou
 }
 
 func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource, id string) error {
+	if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
+		return err
+	}
 	p.trashMu.Lock()
 	defer p.trashMu.Unlock()
 	tid := activeTenantID(ctx)
@@ -346,6 +349,9 @@ func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource
 }
 
 func (p *Panel) forceDelete(ctx context.Context, res schema.Resource, id string) error {
+	if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
+		return err
+	}
 	p.trashMu.Lock()
 	defer p.trashMu.Unlock()
 	if err := p.runErasureHooks(ctx, res, id); err != nil {

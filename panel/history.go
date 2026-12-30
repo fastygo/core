@@ -15,6 +15,10 @@ func (p *Panel) handleHistory(w http.ResponseWriter, r *http.Request, s Session)
 		writeErr(w, http.StatusNotFound, "not_found", "Not found.")
 		return
 	}
+	if err := p.CheckTenantCollection(r.Context(), res.Dataset, res.Collection); err != nil {
+		coreErr(w, err)
+		return
+	}
 	_ = p.ScrubHistoryPII(r.Context())
 	items, err := p.meta.History(r.Context(), activeTenantID(r.Context()), res.Dataset, res.Collection, id, 100)
 	if err != nil {

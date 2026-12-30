@@ -3,12 +3,8 @@ filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
-github.com/fastygo/server v0.0.0-20261229163221-10a6126c991e h1:j8hlxfsF60FyqA8C2eOYI2PZjitb1ICWr2ff0HL++oE=
-github.com/fastygo/server v0.0.0-20261229163221-10a6126c991e/go.mod h1:aLuumBLzLRpOpdVDYwGPKFQPRyQf/hBFR2O5SaMewUI=
-github.com/fastygo/server v0.0.0-20261230184039-a6edafd142f7 h1:Li4uA5idn4hfn7UzOQnvmuK01tS7YmRV1cC7DlQBAMg=
-github.com/fastygo/server v0.0.0-20261230184039-a6edafd142f7/go.mod h1:aLuumBLzLRpOpdVDYwGPKFQPRyQf/hBFR2O5SaMewUI=
-github.com/fastygo/server v0.0.0-20261230190357-477a70c978c5 h1:yKQSlkvbaSDNukz7gk2STRbKFz3PdPr3Txt7Wx669Q0=
-github.com/fastygo/server v0.0.0-20261230190357-477a70c978c5/go.mod h1:aLuumBLzLRpOpdVDYwGPKFQPRyQf/hBFR2O5SaMewUI=
+github.com/fastygo/server v0.0.0-20261230193016-fd476c85e83d h1:EQOCNcft9XBIAZHsG15VjwVEUYGnwq0suL3WNtYoY3s=
+github.com/fastygo/server v0.0.0-20261230193016-fd476c85e83d/go.mod h1:aLuumBLzLRpOpdVDYwGPKFQPRyQf/hBFR2O5SaMewUI=
 github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf20Gb4=
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
 github.com/google/pprof v0.0.0-20261016150608-1facf8f91b50 h1:PlNWJRxu5APSV0pWqfIsZ0qt9OOGHSWfZQ4zvx+WgWs=

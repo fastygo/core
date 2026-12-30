@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -315,13 +316,22 @@ func (p *Panel) htmlNav(ctx context.Context, s meta.Session) []htmlNav {
 		return nil
 	}
 	var nav []htmlNav
+	checkCtx := p.TenantContext(ctx)
 	for _, res := range rs {
-		if !p.Can(ctx, s.Role, res.Key(), "read") {
+		if !p.Can(ctx, s.Role, res.Key(), "read") || domain.CheckTenantCollection(checkCtx, res.Dataset, res.Collection) != nil {
 			continue
 		}
 		nav = append(nav, htmlNav{Label: res.Label, Href: "r/" + res.Dataset + "/" + res.Collection})
 	}
 	return nav
+}
+
+func (p *Panel) htmlTenantDenied(w http.ResponseWriter, err error) bool {
+	if errors.Is(err, domain.ErrTenantUnconfigured) {
+		coreErr(w, err)
+		return true
+	}
+	return false
 }
 
 func (p *Panel) serveHTML(w http.ResponseWriter, r *http.Request) {
@@ -440,6 +450,9 @@ func cellText(v any) string {
 
 func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.Session, dataset, collection string) {
 	res, err := p.Resource(r.Context(), dataset, collection)
+	if p.htmlTenantDenied(w, err) {
+		return
+	}
 	if err != nil || !p.Can(r.Context(), s.Role, res.Key(), "read") {
 		http.NotFound(w, r)
 		return
@@ -580,6 +593,9 @@ func (p *Panel) htmlResourceList(w http.ResponseWriter, r *http.Request, s meta.
 
 func (p *Panel) htmlDetail(w http.ResponseWriter, r *http.Request, s meta.Session, dataset, collection, id string) {
 	res, err := p.Resource(r.Context(), dataset, collection)
+	if p.htmlTenantDenied(w, err) {
+		return
+	}
 	if err != nil || !p.Can(r.Context(), s.Role, res.Key(), "read") {
 		http.NotFound(w, r)
 		return
@@ -656,6 +672,9 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 		op = "update"
 	}
 	res, err := p.Resource(r.Context(), dataset, collection)
+	if p.htmlTenantDenied(w, err) {
+		return
+	}
 	if err != nil || res.Readonly || !p.Can(r.Context(), s.Role, res.Key(), op) {
 		http.NotFound(w, r)
 		return

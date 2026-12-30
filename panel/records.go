@@ -128,11 +128,18 @@ func actor(s meta.Session) string {
 
 func (p *Panel) filterActivity(ctx context.Context, s meta.Session, items []meta.Activity) []meta.Activity {
 	out := make([]meta.Activity, 0, len(items))
+	checkCtx := ctx
+	if len(items) > 0 {
+		checkCtx = p.TenantContext(ctx)
+	}
 	for _, a := range items {
 		if a.Dataset == "" || a.Collection == "" {
 			continue
 		}
 		if !p.datasetAllowed(ctx, a.Dataset) {
+			continue
+		}
+		if domain.CheckTenantCollection(checkCtx, a.Dataset, a.Collection) != nil {
 			continue
 		}
 		if !p.Can(ctx, s.Role, a.Dataset+"/"+a.Collection, "read") {

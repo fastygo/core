@@ -101,6 +101,11 @@ func (p *Panel) MCPHandler() http.Handler {
 			writeErr(w, http.StatusBadRequest, "bad_request", "Could not read the request.")
 			return
 		}
+		if out, denied := p.strictMCPRequest(r, s, body); denied {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(out)
+			return
+		}
 		body, denied := p.scopeMCPRequest(r, s, body)
 		if denied != "" {
 			w.Header().Set("Content-Type", "application/json")

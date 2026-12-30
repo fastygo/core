@@ -141,6 +141,9 @@ func (p *Panel) mediaRecords(ctx context.Context) ([]domain.Record, error) {
 	if err := p.ensureMediaDataset(ctx); err != nil {
 		return nil, err
 	}
+	if err := p.registerMediaTenant(ctx); err != nil {
+		return nil, err
+	}
 	return p.svc.ListRecords(ctx, domain.OfflinePrincipal{}, p.mediaDataset(), mediaCollection)
 }
 
@@ -258,6 +261,10 @@ func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Sess
 	digest := strings.TrimPrefix(stored, blobPrefix)
 	tenant := activeTenantID(ctx)
 	if err := p.ensureMediaDataset(ctx); err != nil {
+		coreErr(w, err)
+		return
+	}
+	if err := p.registerMediaTenant(ctx); err != nil {
 		coreErr(w, err)
 		return
 	}
