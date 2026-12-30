@@ -291,7 +291,6 @@ export function generateDesignCss(specsRoot: string): string {
     "  display: flex;",
     "  flex-direction: column;",
     `  gap: ${px(kpiGap)};`,
-    "  padding: var(--density-card-padding);",
     "}",
     ".spec-kpi-value {",
     `  font-size: ${px(statTypo.fontSize)};`,
