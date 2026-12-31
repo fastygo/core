@@ -46,7 +46,7 @@ func (s *Store) TouchSession(ctx context.Context, hash string, now time.Time, ti
 	}
 	cutoff := now.Add(-timeout).UnixMilli()
 	expire := func() error {
-		if _, err := s.exec(ctx, "DELETE FROM sessions WHERE token_hash = ? AND ((EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = "+s.prefix+"sessions.token_hash AND x.last_seen <= ?)) OR (NOT EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = "+s.prefix+"sessions.token_hash) AND "+s.prefix+"sessions.created_at * 1000 <= ?))", hash, cutoff, cutoff); err != nil {
+		if _, err := s.exec(ctx, "DELETE FROM sessions WHERE token_hash = ? AND ((EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = "+s.prefix+"sessions.token_hash AND x.last_seen <= ?)) OR (NOT EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = "+s.prefix+"sessions.token_hash) AND CAST("+s.prefix+"sessions.created_at AS BIGINT) * 1000 <= ?))", hash, cutoff, cutoff); err != nil {
 			return err
 		}
 		if _, err := s.exec(ctx, "DELETE FROM session_security WHERE token_hash = ? AND NOT EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)", hash, hash); err != nil {
