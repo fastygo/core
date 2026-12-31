@@ -31,7 +31,7 @@ Go module `github.com/fastygo/core`:
 | `sanitize` | HTML sanitizing and upload type checks |
 | `uiassets` | Visual acceptance tests for the panel CSS and bundled fonts |
 
-npm workspace packages (not published yet):
+Internal npm workspace packages:
 
 | Package | Path | Content |
 | --- | --- | --- |
@@ -43,6 +43,15 @@ npm workspace packages (not published yet):
 | `@fastygo/core-panel` | `web` | Svelte 5 panel application (private workspace) |
 
 `tools/codegen` is the vendored UI8Kit generator that produces `packages/ui`.
+
+## Published npm packages
+
+`bun run build:npm` assembles two public packages in `dist/npm/` from the workspace sources:
+
+- `@fastygo/ui`: Svelte 5 primitives, skins, tokens, icons, fonts, English and Russian translations, and the admin panel.
+- `@fastygo/compose`: the `fastygo-compose` generator CLI, specification schemas and validator.
+
+Install with `npm install @fastygo/ui @fastygo/compose svelte`. See [the UI README](npm/ui/README.md) and [the compose README](npm/compose/README.md).
 
 ## How a starter consumes it
 

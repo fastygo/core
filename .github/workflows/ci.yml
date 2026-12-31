@@ -35,6 +35,8 @@ jobs:
         run: bun run compose:check && bun run compose:test
       - name: Skin contrast
         run: python3 packages/tokens/scripts/check-contrast.py
+      - name: npm packages build
+        run: bun run npm:test
       - run: bun run check:ui
       - run: bun run test:ui
       - name: Build panel UI
