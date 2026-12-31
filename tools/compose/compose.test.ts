@@ -1,3 +1,4 @@
+import { compileScreen, validateSpecAgainstContract, type PanelContract } from "./svelte-emitter";
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -343,4 +344,66 @@ describe("tools/compose svelte-emitter", () => {
       rmSync(out, { recursive: true, force: true });
     }
   });
+});
+
+test("compileScreen supports custom-component slots with props and relative src resolution", () => {
+  const res = compileScreen({
+    specPath: "/repo/design/modules/sales/screens/custom.json",
+    repoRoot: "/repo",
+    outDir: "/repo/web/generated/sales",
+    spec: {
+      id: "custom-widget",
+      route: "/r/sales/deals/:id",
+      data: {},
+      actions: {},
+      view: {
+        use: "Box",
+        children: [
+          {
+            custom: "DealTimeline",
+            src: "web/custom/DealTimeline.svelte",
+            props: {
+              dealId: { $: "route.id" },
+              compact: true,
+            },
+          },
+        ],
+      },
+    },
+  });
+  expect(res.code).toContain('import DealTimeline from "../../custom/DealTimeline.svelte";');
+  expect(res.code).toContain("<DealTimeline dealId={");
+  expect(res.code).toContain("compact={true}");
+});
+
+test("validateSpecAgainstContract accepts matching resources/operations and rejects mismatches", () => {
+  const contract: PanelContract = {
+    version: 1,
+    resources: [{ dataset: "sales", collection: "deals" }],
+    actions: [{ name: "close_won", scope: "row", dataset: "sales", collection: "deals" }],
+    routes: [
+      { method: "GET", path: "/admin/api/resources/{dataset}/{collection}/records", operationId: "get_api_resources_dataset_collection_records" },
+    ],
+  };
+  const okErrs = validateSpecAgainstContract(
+    {
+      route: "/r/sales/deals",
+      data: { list: { operation: "get_api_resources_dataset_collection_records" } },
+      actions: {},
+    },
+    contract,
+  );
+  expect(okErrs).toEqual([]);
+
+  const badErrs = validateSpecAgainstContract(
+    {
+      route: "/r/sales/missing",
+      data: { list: { operation: "get_nonexistent_op" } },
+      actions: {},
+    },
+    contract,
+  );
+  expect(badErrs.length).toBe(2);
+  expect(badErrs[0]).toContain("sales/missing");
+  expect(badErrs[1]).toContain("get_nonexistent_op");
 });

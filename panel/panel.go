@@ -243,6 +243,7 @@ func (p *Panel) routes() {
 	m.HandleFunc("GET "+base+"/api/auth/options", p.handleAuthOptions)
 
 	p.api("GET "+base+"/api/openapi.json", p.handleOpenAPI)
+	p.api("GET "+base+"/api/contract", p.handleContract)
 	p.api("GET "+base+"/api/meta", p.handleMeta)
 	p.api("POST "+base+"/api/tenant", p.handleSwitchTenant)
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records", p.handleList)

@@ -16,16 +16,19 @@
     "i18n:check": "bun scripts/check-i18n.ts",
     "compose:design": "bun tools/compose/cli.ts design",
     "compose:screens": "bun tools/compose/cli.ts core-screens",
-    "compose:check": "bun tools/compose/cli.ts design --check && bun tools/compose/cli.ts core-screens --check",
+    "compose:check": "bun tools/compose/cli.ts design --check && bun tools/compose/cli.ts core-screens",
     "compose:test": "bun test tools/compose/compose.test.ts",
-    "build:ui": "bun run --cwd web build",
-    "check:ui": "bun run --cwd web check",
-    "test:ui": "bun run --cwd web test",
+    "build:ui": "bun run compose:screens && bun run --cwd web build",
+    "check:ui": "bun run compose:screens && bun run --cwd web check",
+    "test:ui": "bun run compose:screens && bun run --cwd web test",
     "bundle:check": "bun scripts/check-bundle-size.ts"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-sans": "6.0.1",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.7.3"
+  },
+  "bin": {
+    "fastygo-compose": "./tools/compose/cli.ts"
   }
 }

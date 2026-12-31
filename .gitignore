@@ -10,3 +10,4 @@ tools/codegen/node_modules/
 tools/codegen/target/
 .DS_Store
 dist/
+web/src/generated/

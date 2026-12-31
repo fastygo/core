@@ -1,9 +1,40 @@
 // Compiles core-specs v1/v2 screen specifications into Svelte 5 components.
 // Domain-neutral: knows nothing about CRM, CMS or any specific module.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 type Json = Record<string, any>;
+
+export interface PanelContractResource {
+  dataset: string;
+  collection: string;
+  actions?: Array<{ name: string; scope?: string; label?: string }>;
+}
+
+export interface PanelContractAction {
+  name: string;
+  scope: string;
+  dataset?: string;
+  collection?: string;
+  endpoint?: string;
+}
+
+export interface PanelContractRoute {
+  method: string;
+  path: string;
+  operationId: string;
+  module?: string;
+}
+
+export interface PanelContract {
+  version: number;
+  brand?: string;
+  path?: string;
+  resources: PanelContractResource[];
+  actions: PanelContractAction[];
+  routes?: PanelContractRoute[];
+  plugins?: string[];
+}
 
 export interface CompileScreenOptions {
   specPath: string;
@@ -11,6 +42,36 @@ export interface CompileScreenOptions {
   i18n?: Record<string, Record<string, string>>;
   runtimeImport?: string;
   inlineList?: boolean;
+  repoRoot?: string;
+  outDir?: string;
+  contract?: PanelContract;
+}
+
+export function validateSpecAgainstContract(spec: Json, contract: PanelContract, label = "spec"): string[] {
+  const errors: string[] = [];
+  const resourceKeys = new Set(contract.resources.map((r) => r.dataset + "/" + r.collection));
+  const route = typeof spec.route === "string" ? spec.route : "";
+  const routeMatch = /^\/r\/([^/:]+)\/([^/:]+)(?:\/|$)/.exec(route);
+  if (routeMatch && contract.resources.length > 0) {
+    const key = routeMatch[1] + "/" + routeMatch[2];
+    if (!resourceKeys.has(key)) {
+      errors.push(`${label}: route "${route}" references unknown resource "${key}" not in panel contract`);
+    }
+  }
+  const knownOps = new Set((contract.routes ?? []).map((r) => r.operationId));
+  if (knownOps.size > 0) {
+    for (const [k, def] of Object.entries<any>(spec.data ?? {})) {
+      if (def?.operation && !knownOps.has(String(def.operation))) {
+        errors.push(`${label}: data.${k} references unknown operation "${def.operation}" not in panel contract`);
+      }
+    }
+    for (const [k, def] of Object.entries<any>(spec.actions ?? {})) {
+      if (def?.type === "api" && def.operation && !knownOps.has(String(def.operation))) {
+        errors.push(`${label}: actions.${k} references unknown operation "${def.operation}" not in panel contract`);
+      }
+    }
+  }
+  return errors;
 }
 
 export interface CompiledScreen {
@@ -164,6 +225,22 @@ function compileTextValue(node: Json, locals: Set<string>): string {
 }
 
 let widgetCounter = 0;
+let currentCustomImports = new Map<string, string>();
+let currentRepoRoot = "";
+let currentOutDir = "";
+
+function resolveCustomSrc(rawSrc: string): string {
+  if (rawSrc.startsWith("@") || rawSrc.startsWith("./") || rawSrc.startsWith("../")) {
+    return rawSrc;
+  }
+  if (currentRepoRoot && currentOutDir) {
+    const absTarget = resolve(currentRepoRoot, rawSrc);
+    let rel = relative(resolve(currentOutDir), absTarget).replace(/\\/g, "/");
+    if (!rel.startsWith(".")) rel = "./" + rel;
+    return rel;
+  }
+  return rawSrc;
+}
 
 function compileNode(node: any, locals: Set<string>, indent = "  "): string {
   if (!node || typeof node !== "object") return "";
@@ -191,6 +268,21 @@ function compileNode(node: any, locals: Set<string>, indent = "  "): string {
     const keyExpr = node.key ? compileExpr(node.key, nextLocals) : "i";
     const body = compileNode(node.do, nextLocals, indent + "  ");
     return `${indent}{#each ${listExpr} as ${itemVar}, i (${keyExpr} ?? i)}\n${body}\n${indent}{/each}`;
+  }
+
+  // Custom-component slot: { custom: "PascalName", src: "path/to/Comp.svelte", props?: {...}, visible?: ... }
+  if (typeof node.custom === "string" && typeof node.src === "string") {
+    const compName = String(node.custom);
+    const importPath = resolveCustomSrc(String(node.src));
+    currentCustomImports.set(compName, importPath);
+    const propEntries = Object.entries<any>(node.props ?? {}).map(([k, v]) => `${k}={${compileExpr(v, locals)}}`);
+    const attrs = propEntries.length ? " " + propEntries.join(" ") : "";
+    const vis = compileVisible(node.visible, locals);
+    const tag = `${vis ? indent + "  " : indent}<${compName}${attrs} />`;
+    if (vis) {
+      return `${indent}{#if ${vis}}\n${tag}\n${indent}{/if}`;
+    }
+    return tag;
   }
 
   if (!node.use) return "";
@@ -672,6 +764,13 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
 
 export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
   widgetCounter = 0;
+  currentCustomImports = new Map<string, string>();
+  currentRepoRoot = opts.repoRoot ?? "";
+  currentOutDir = opts.outDir ?? "";
+  if (opts.contract) {
+    const errs = validateSpecAgainstContract(opts.spec, opts.contract, basename(opts.specPath));
+    if (errs.length) throw new Error(errs.join("\n"));
+  }
   const { spec, i18n = {}, runtimeImport = "@adminity/core-web/lib/compose", inlineList = false } = opts;
   const id = String(spec.id ?? basename(opts.specPath, ".json"));
   const componentName = toPascal(id) + "Screen";
@@ -713,6 +812,9 @@ export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
   if (viewHtml.includes("use:kanbanBoard")) extraImports.push('  import { kanbanBoard } from "@adminity/core-web/lib/kanban";');
   if (viewHtml.includes("<InlineEdit")) extraImports.push('  import InlineEdit from "@adminity/core-web/components/InlineEdit.svelte";');
   if (viewHtml.includes("<Dialog ")) extraImports.push('  import Dialog from "@adminity/core-web/components/Dialog.svelte";');
+  for (const [compName, importPath] of currentCustomImports) {
+    extraImports.push(`  import ${compName} from ${jsStr(importPath)};`);
+  }
 
   const code = `<!-- Generated by tools/compose from ${basename(opts.specPath)}. Do not edit by hand. -->
 <script lang="ts">
@@ -777,7 +879,7 @@ ${viewHtml}
   return { id, componentName, fileName, route, code };
 }
 
-export function compileManifestScreens(manifestPath: string, outDir: string, checkOnly = false): { files: string[]; diffs: string[] } {
+export function compileManifestScreens(manifestPath: string, outDir: string, checkOnly = false, contractPath?: string): { files: string[]; diffs: string[] } {
   const absManifest = resolve(manifestPath);
   const repoRoot = resolve(dirname(absManifest), "../../..");
   const manifest = JSON.parse(readFileSync(absManifest, "utf8"));
@@ -792,7 +894,8 @@ export function compileManifestScreens(manifestPath: string, outDir: string, che
   for (const rel of (manifest.screens ?? []) as string[]) {
     const specPath = resolve(repoRoot, rel);
     const spec = JSON.parse(readFileSync(specPath, "utf8"));
-    compiled.push(compileScreen({ specPath, spec, i18n }));
+    const contract: PanelContract | undefined = contractPath ? JSON.parse(readFileSync(resolve(contractPath), "utf8")) : undefined;
+    compiled.push(compileScreen({ specPath, spec, i18n, repoRoot, outDir, contract }));
   }
 
   const regLines = [

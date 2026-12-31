@@ -1153,6 +1153,9 @@
         },
         {
           "$ref": "#/$defs/slot"
+        },
+        {
+          "$ref": "#/$defs/customSlot"
         }
       ]
     },
@@ -1302,7 +1305,20 @@
         },
         "type": {
           "type": "string",
-          "enum": ["text", "email", "password", "number", "search", "url", "tel", "date", "datetime-local", "time", "file", "hidden"],
+          "enum": [
+            "text",
+            "email",
+            "password",
+            "number",
+            "search",
+            "url",
+            "tel",
+            "date",
+            "datetime-local",
+            "time",
+            "file",
+            "hidden"
+          ],
           "description": "HTML input type for Input and field controls."
         },
         "accept": {
@@ -3204,6 +3220,40 @@
           "additionalProperties": false,
           "minProperties": 1
         }
+      ]
+    },
+    "customSlot": {
+      "type": "object",
+      "description": "Custom-component slot rendered by a host-supplied Svelte component for custom screen logic.",
+      "properties": {
+        "custom": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "description": "PascalCase name of the host custom component."
+        },
+        "src": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_./@-]+\\.svelte$",
+          "description": "Relative path from repo root or package import path to the .svelte component."
+        },
+        "props": {
+          "$ref": "#/$defs/params",
+          "description": "Optional props passed to the custom component."
+        },
+        "visible": {
+          "$ref": "#/$defs/condition"
+        },
+        "fallback": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "custom",
+        "src"
       ]
     }
   }

@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
-// Spec-to-runtime screen and design CSS compiler.
+// Spec-to-runtime screen, design CSS, and full panel bundle compiler.
 //
 //   bun tools/compose/cli.ts design [--check]
-//   bun tools/compose/cli.ts screens --manifest <path> --out <dir> [--check]
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+//   bun tools/compose/cli.ts screens --manifest <path> --out <dir> [--contract <path>] [--check]
+//   bun tools/compose/cli.ts core-screens [--check]
+//   bun tools/compose/cli.ts build --out <distDir> [--manifest <path>] [--generated <dir>] [--contract <path>] [--mode build|check|test]
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
 import { compileCoreScreens, compileManifestScreens } from "./svelte-emitter";
 
@@ -16,6 +18,11 @@ const checkOnly = args.includes("--check");
 function arg(flag: string): string | undefined {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
+}
+
+function runCmd(cmdArgs: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): void {
+  const p = Bun.spawnSync(cmdArgs, { cwd, env, stdout: "inherit", stderr: "inherit" });
+  if (p.exitCode !== 0) process.exit(p.exitCode ?? 1);
 }
 
 if (cmd === "design") {
@@ -35,11 +42,12 @@ if (cmd === "design") {
 } else if (cmd === "screens") {
   const manifest = arg("--manifest");
   const out = arg("--out");
+  const contract = arg("--contract");
   if (!manifest || !out) {
-    console.error("usage: cli.ts screens --manifest <path> --out <dir> [--check]");
+    console.error("usage: cli.ts screens --manifest <path> --out <dir> [--contract <path>] [--check]");
     process.exit(1);
   }
-  const res = compileManifestScreens(manifest, resolve(out), checkOnly);
+  const res = compileManifestScreens(manifest, resolve(out), checkOnly, contract);
   if (checkOnly) {
     if (res.diffs.length) {
       console.error("Generated screens are out of date: " + res.diffs.join(", "));
@@ -62,7 +70,54 @@ if (cmd === "design") {
   } else {
     console.log(`OK: generated ${res.files.length} core screen files into ${outDir}`);
   }
+} else if (cmd === "build") {
+  const mode = arg("--mode") ?? "build";
+  const manifest = arg("--manifest");
+  const contract = arg("--contract");
+  const outDist = arg("--out");
+  if (mode === "build" && !outDist) {
+    console.error("usage: cli.ts build --out <distDir> [--manifest <path>] [--generated <dir>] [--contract <path>] [--mode build|check|test]");
+    process.exit(1);
+  }
+
+  // 1. Always generate core screens at build time (gitignored in core).
+  const coreScreensDir = join(root, "packages", "specs", "screens");
+  const coreOutDir = join(root, "web", "src", "generated");
+  compileCoreScreens(coreScreensDir, coreOutDir, false);
+
+  // 2. Optionally generate app module screens from manifest + contract.
+  let env: NodeJS.ProcessEnv = { ...process.env };
+  if (manifest) {
+    const absManifest = resolve(manifest);
+    const modName = basename(dirname(absManifest));
+    const genDir = resolve(arg("--generated") ?? join(process.cwd(), "web", "generated", modName));
+    const res = compileManifestScreens(absManifest, genDir, false, contract);
+    console.log(`OK: generated ${res.files.length} module screen files into ${genDir}`);
+    env.ADMINITY_SCREENS_ENTRY = join(genDir, "registry.ts");
+  }
+
+  // 3. Run Vite build / svelte-check / vitest in core's web workspace.
+  const webDir = join(root, "web");
+  if (mode === "check") {
+    runCmd(["bunx", "svelte-check", "--tsconfig", "./tsconfig.json"], webDir, env);
+  } else if (mode === "test") {
+    runCmd(["bunx", "vitest", "run"], webDir, env);
+  } else if (mode === "build") {
+    runCmd(["bunx", "vite", "build"], webDir, env);
+    const builtDist = join(webDir, "dist");
+    if (!existsSync(join(builtDist, "index.html"))) {
+      console.error("core panel build did not produce web/dist/index.html");
+      process.exit(1);
+    }
+    const targetDist = resolve(outDist!);
+    rmSync(targetDist, { recursive: true, force: true });
+    cpSync(builtDist, targetDist, { recursive: true });
+    console.log(`OK: copied panel bundle to ${targetDist}`);
+  } else {
+    console.error(`unknown --mode "${mode}" (expected build|check|test)`);
+    process.exit(1);
+  }
 } else {
-  console.error("usage: cli.ts <design|screens|core-screens> [options]");
+  console.error("usage: cli.ts <design|screens|core-screens|build> [options]");
   process.exit(1);
 }

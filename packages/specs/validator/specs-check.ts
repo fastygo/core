@@ -850,6 +850,14 @@ export function validateSpecs(root: string, moduleDirs: string[] = []): { errors
           if (!(components.get(v.use).slots ?? []).includes(slot))
             add(f, path + "/slots" + ptr(slot), 'unknown slot "' + slot + '" for ' + v.use);
       }
+      if (typeof v.custom === "string") {
+        if (typeof v.src !== "string" || !v.src.endsWith(".svelte")) {
+          add(f, path + "/src", 'custom slot "' + v.custom + '" requires a .svelte src path');
+        } else if (v.src.split("/").includes("..")) {
+          add(f, path + "/src", 'custom slot "' + v.custom + '" src must not traverse outside root');
+        }
+        if (isObj(v.props)) scanParams(v.props, path + "/props");
+      }
       if (typeof v.slot === "string" && (d.kind === "layout" || d.kind === "component"))
         if (!(d.slots ?? []).includes(v.slot)) add(f, path + "/slot", 'undeclared slot "' + v.slot + '"');
       for (const [k, x] of Object.entries(v)) {

@@ -1131,6 +1131,40 @@
           "then"
         ]
       },
+      "customSlot": {
+        "type": "object",
+        "description": "Custom-component slot rendered by a host-supplied Svelte component for custom screen logic.",
+        "properties": {
+          "custom": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*$",
+            "description": "PascalCase name of the host custom component."
+          },
+          "src": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_./@-]+\\.svelte$",
+            "description": "Relative path from repo root or package import path to the .svelte component."
+          },
+          "props": {
+            "$ref": "#/$defs/params",
+            "description": "Optional props passed to the custom component."
+          },
+          "visible": {
+            "$ref": "#/$defs/condition"
+          },
+          "fallback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "custom",
+          "src"
+        ]
+      },
       "dataSource": {
         "type": "object",
         "properties": {
@@ -1532,6 +1566,9 @@
           },
           {
             "$ref": "#/$defs/slot"
+          },
+          {
+            "$ref": "#/$defs/customSlot"
           }
         ]
       },
