@@ -760,7 +760,8 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 				}
 			}
 			if attrs, ok := htmlAttributeInput(r.PostForm, f, selected, values); ok {
-				if len(attrs) > 0 || id != "" {
+				_, originalIsObject := values[f.Name].(map[string]any)
+				if len(attrs) > 0 || (id != "" && (originalIsObject || f.Required)) {
 					rawIn[f.Name] = attrs
 				}
 				continue

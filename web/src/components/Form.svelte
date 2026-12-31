@@ -171,6 +171,9 @@
           if (v && Object.prototype.hasOwnProperty.call(v, a.name)) attrs[a.name] = v[a.name];
         }
         if (!editing && !f.required && Object.keys(attrs).length === 0) continue;
+        // Keep an absent or null attributes object unchanged when editing leaves it empty.
+        const original = record?.data[f.name];
+        if (editing && !f.required && Object.keys(attrs).length === 0 && (original === undefined || original === null)) continue;
         data[f.name] = attrs;
         continue;
       }

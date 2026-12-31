@@ -51,7 +51,7 @@ func normalize(res schema.Resource, in map[string]any, partial bool) (map[string
 				errs[f.Name] = "required"
 				continue
 			}
-			if partial {
+			if partial || (v == nil && len(f.AttributeSets) > 0) {
 				out[f.Name] = nil
 			}
 			continue
@@ -140,7 +140,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		return
 	}
 	for k, v := range data {
-		if v == nil {
+		if v == nil && !preservesNullAttributes(res, k, body.Data) {
 			delete(data, k)
 		}
 	}
