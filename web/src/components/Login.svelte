@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api, ApiError } from "../lib/api";
+  import { api, ApiError, base } from "../lib/api";
+  import { socialError, socialText, type SocialProvider } from "../lib/social";
   import { t, loadMeta } from "../lib/state.svelte";
   import { router, navigate } from "../lib/router.svelte";
   import Icon from "../lib/Icon.svelte";
@@ -26,14 +27,18 @@
   let enabled = $state(true);
   let supportsRemember = $state(true);
   let supportsReset = $state(true);
+  let socialProviders = $state.raw<SocialProvider[]>([]);
+  let socialErrorCode = $state(new URLSearchParams(window.location.search).get("socialError") ?? "");
+  const loginError = $derived(error || (socialErrorCode ? socialError(socialErrorCode) : ""));
 
   $effect(() => {
-    api<{ dev: boolean; password: string[]; remember?: boolean; passwordReset?: boolean }>("/auth/options")
+    api<{ dev: boolean; password: string[]; remember?: boolean; passwordReset?: boolean; social?: SocialProvider[] }>("/auth/options")
       .then((o) => {
         dev = o.dev;
         enabled = (o.password ?? []).length > 0;
         supportsRemember = o.remember ?? true;
         supportsReset = o.passwordReset ?? true;
+        socialProviders = o.social ?? [];
       })
       .catch(() => {});
   });
@@ -53,6 +58,7 @@
 
   async function submitLogin(e: SubmitEvent) {
     e.preventDefault();
+    socialErrorCode = "";
     busy = true;
     error = "";
     notice = "";
@@ -257,8 +263,18 @@
             <span>{t("keepSignedIn")}</span>
           </label>
         {/if}
-        {#if error}<p class="error" role="alert" style="color: var(--destructive); margin: 0">{error}</p>{/if}
+        {#if loginError}<p class="error" role="alert" style="color: var(--destructive); margin: 0">{loginError}</p>{/if}
         <Button class="primary" type="submit" disabled={busy || !enabled}>{t("signIn")}</Button>
+        {#if socialProviders.length > 0}
+          <div class="stack" data-social-login style="gap: 8px">
+            <p class="muted" style="margin: 0; text-align: center">{t("socialOr")}</p>
+            {#each socialProviders as p (p.name)}
+              <Button type="button" data-social-provider={p.name} disabled={busy} onclick={() => window.location.assign(base + "/api/auth/social/" + encodeURIComponent(p.name) + "/redirect")}>
+                {socialText("socialSignInWith", p.label)}
+              </Button>
+            {/each}
+          </div>
+        {/if}
         {#if supportsReset && enabled}
           <button type="button" class="link" onclick={() => { view = "forgot"; error = ""; notice = ""; }}>
             {t("forgotPassword")}

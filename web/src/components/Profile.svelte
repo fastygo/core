@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
+  import SocialAccounts from "./SocialAccounts.svelte";
   import { api, ApiError, setCsrf } from "../lib/api";
   import { app, t, toast, setLocale, loadMeta } from "../lib/state.svelte";
 
@@ -310,7 +311,7 @@
           {#if tzError}<span class="error" id="prof-tz-err" role="alert">{tzError}</span>{/if}
         </div>
         <div class="field full">
-          <span class="muted">{t("role")}: <strong>{role}</strong> · Provider: <strong>{provider}</strong></span>
+          <span class="muted">{t("role")}: <strong>{role}</strong> · {t("socialProviderLabel")}: <strong>{!provider || provider === "local" ? t("socialLocal") : provider}</strong></span>
           
         </div>
       </div>
@@ -409,6 +410,7 @@
           {/if}
         </div>
       </section>
+      <SocialAccounts onchange={(value) => (provider = value)} />
     {/if}
 {/if}
 {/if}

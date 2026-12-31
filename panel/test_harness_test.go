@@ -13,12 +13,12 @@ import (
 	lgauth "go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
-	"sync"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/mail"
-	"go.laravel.com/routing"
 	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
 	_ "modernc.org/sqlite"
+	"sync"
 
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
@@ -114,6 +114,16 @@ func mountTestPanel(t testing.TB, p *panel.Panel, env *testAuthEnv) http.Handler
 				}(r)
 			},
 		},
+	}
+	if social := p.Social(); social.Enabled() {
+		opts.Register = social.Register
+		base := opts.Configure
+		opts.Configure = func(cfg *config.Config, e *config.Env) {
+			base(cfg, e)
+			if err := social.ApplyBuiltin(&cfg.Social); err != nil {
+				t.Error(err)
+			}
+		}
 	}
 	app, err := laravel.New(opts)
 	if err != nil {

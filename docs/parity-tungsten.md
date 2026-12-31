@@ -2,7 +2,7 @@
 
 Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, partial, stub, planned. A feature is done only when it covers the referenced Tungsten behavior.
 
-Audited 2026-12-31 (Phase R7): 58 features — 52 done, 4 partial (all Authfly-bound), 1 stub (Authfly-bound), 1 planned (Authfly-bound).
+Audited 2027-01-01 (Auth epic A3.1 + A5 + social sign-in): 59 features — 59 done, 0 partial, 0 stub, 0 planned.
 
 | Feature | Tungsten reference | Adminity status | Commit |
 | --- | --- | --- | --- |
@@ -27,8 +27,9 @@ Audited 2026-12-31 (Phase R7): 58 features — 52 done, 4 partial (all Authfly-b
 | Import | admin import | done (CSV import with schema validation, dryRun=1 validation preview, and atomic=1 all-or-nothing rollback mode) | ef34761 |
 | Saved views | admin views | done (create, apply, delete per resource) | 4ed270b |
 | Roles and permissions | admin roles | done (role matrix, multi-role assignment per user with union of grants, and per-record policies via Panel.AddRecordPolicy) | 84002cb |
-| Sign-in | admin auth | partial (development login admin / admin@123, dev mode only. Remaining: Production sign-in is unavailable until Authfly is connected.) | 64a6d78 |
-| Two-factor sign-in | admin 2FA | stub (deferred behind auth port until Authfly OIDC) | 64a6d78 |
+| Sign-in | admin auth | done (Laravel Go database sessions, bcrypt passwords, remember-me cookies via fastygo/auth over Entity v3 users; dev admin seeded only in dev mode) | 1174bda |
+| Two-factor sign-in | admin 2FA | done (TOTP QR SVG + manual secret setup, confirmation, login challenge, 8 single-use recovery codes, regenerate & disable behind password confirmation) | 1174bda |
+| Social sign-in and connected accounts | admin auth | done (providers from auth.config.json social.providers with credentials read from named environment variables; sign-in only for previously linked users, with two-factor challenge; profile connect behind password confirmation, disconnect, and linked provider display) | Auth epic |
 | Impersonation | plugins/impersonation | done | 64a6d78 |
 | Dashboards with charts | admin dashboard | done (stat cards, line chart, breakdown) | 64a6d78 |
 | Global search (Ctrl+K) | admin search | done | 64a6d78 |
@@ -39,7 +40,7 @@ Audited 2026-12-31 (Phase R7): 58 features — 52 done, 4 partial (all Authfly-b
 | Strict CSP | admin security | done (per-request nonce) | 64a6d78 |
 | Server-side rich text sanitizing | admin sanitizer | done | 64a6d78 |
 | Upload content checks | admin uploads | done (content checks plus per-user 60/min rate limit and 500 MB/day volume quota returning HTTP 429) | 84002cb |
-| Installer and CLI (make-user) | admin commands | partial (install, make-user, backup. Remaining: adminity:make-user assigns a role but cannot enable production sign-in until Authfly is connected.) | 64a6d78 |
+| Installer and CLI (make-user) | admin commands | done (install, backup, and adminity:make-user creating/updating real Entity v3 users with --email, --username, --name, --password, --role for production sign-in) | 1174bda |
 | Queue monitor plugin | plugins | done (pending, running, delayed jobs, failed jobs with individual and batch retry-all, job deletion, and scheduler history) | R7 |
 | System health plugin | plugins | done (Database, Panel store, Disk, Production settings, Cache, Queue, and Scheduler checks) | R7 |
 | Log viewer plugin | plugins | done (panel warnings and errors, and API responses with status 500 or higher, are written to the log) | Phase 4 |
@@ -48,16 +49,16 @@ Audited 2026-12-31 (Phase R7): 58 features — 52 done, 4 partial (all Authfly-b
 | AI assistants over MCP | plugins | done (JSON-RPC MCP at POST /mcp via fastygo/server with panel session or scoped MCP API key bearer auth, RBAC, tenant and PII rules) | R5 |
 | Plugin mechanism | plugins API | done (unified Panel.Use(PanelPlugin) registry for migrations, HTTP handlers, actions, tabs, dashboards, pages, themes, banners, locales, and settings) | R7 |
 | Notifications | admin notifications | done (created for CSV import and for record create, update, delete and restore) | Phase 4 |
-| Profile and settings | admin profile | partial (saved profile timezone, plus POST /api/profile/password and POST /api/profile/email requiring current password behind auth.AccountProvider. Remaining: Production password/email verification awaits Authfly.) | R7 |
+| Profile and settings | admin profile | done (saved profile timezone, working password change, email change, and 2FA management backed by fastygo/auth and Laravel Go) | 1174bda |
 | Tenancy | admin tenancy | done (dataset & column scoping, desktop/mobile switcher, SQLite migration) | 75585c5 |
 | Demo app | examples | done (CRM sales preset demo seeded in development) | 64a6d78 |
 | Benchmark | benchmark | done (`go test ./panel -bench .`) | 5df2f61 |
-| Password recovery | admin/reset.go | planned (no password forgot/reset flow; production sign-in waits for Authfly) | — |
-| Password confirmation and idle handling | admin/docs/security.md, admin/idle.go | partial (server enforces recent confirmation for API keys, roles and users, backup restore, PII removal, bulk delete and settings; shared UI dialog, dedicated persisted rate limit, confirmations stored in the panel store, server-side idle timeout. Remaining: Password verification uses the auth provider; only the development login exists, so production confirmation waits for Authfly, including re-authentication for its OIDC sign-in.) | R5 |
+| Password recovery | admin/reset.go | done (forgot-password + signed reset-password email link flow via Laravel Go auth.SendResetLink / auth.ResetPassword and UI screens) | 1174bda |
+| Password confirmation and idle handling | admin/docs/security.md, admin/idle.go | done (fastygo/auth password confirmation + Laravel Go rate limiting for sensitive actions; server-side idle timeout logs out and invalidates remember-me cookies) | 1174bda |
 | User dashboards | admin/dashboards.go | done (registered dashboards plus user-built and shared dashboards composed from RBAC- and tenant-checked widgets, with hardened money/PII aggregation and per-widget states) | Phase 4 |
 | Custom pages | admin/pages.go | done (Panel.AddPage supports Markdown, widgets, tables and forms at /page/{slug} with RBAC checks and HTML sanitization) | Phase 4 |
 | Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete; PII fields store only `{field, changed: true}` with one-off scrub migration and mobile wrapping) | Phase 4 |
-| MCP API keys | plugins/mcp/keys.go | done (scoped, SHA-256 hashed at rest, revocable, expiring, explicit pii.read scope only, secret shown once on creation, bearer auth on /mcp and UI management) | Phase 4 |
+| MCP API keys | plugins/mcp/keys.go | done (fastygo/auth TokenGuard over Entity v3 api_tokens: fgk_ prefix, SHA-256 hashed at rest, tenant_id, revoked_at, expiring, explicit pii.read/dataset scopes, bearer auth on /mcp and UI management) | 1174bda |
 | Form sections, tabs, wizards and repeaters | admin/docs/forms.md | done (FieldPresentation supports sections, tabs, wizard steps, visibleWhen conditional fields and repeater sub-items) | Phase 4 |
 | Custom row and header actions | admin/docs/actions.md | done (Panel.AddAction with When/WhenNot conditions, FromRecord prefill and readonly field stripping, InTrash, and Scope: bulk with AlsoRow) | ef34761 |
 | Markdown fields and columns | admin/field/, admin/column/ | done (Markdown control with write/preview tabs and toolbar, safe HTML-escaped renderer in list and detail) | Phase 4 |

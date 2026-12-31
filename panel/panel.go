@@ -47,6 +47,8 @@ type Config struct {
 	Dev bool
 	// Users is the Entity v3 user provider from github.com/fastygo/auth.
 	Users *fgauth.Users
+	// Social configures social sign-in from auth.config.json. Nil disables it.
+	Social *SocialAuth
 	// Tokens is the Entity v3 API token guard from github.com/fastygo/auth.
 	Tokens *fgauth.TokenGuard
 	// Redirect is an optional OIDC redirect provider (such as Authfly).
@@ -197,6 +199,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 			}
 		}
 	}
+	p.syncSocialConfirmation()
 	p.routes()
 	return p
 }
@@ -292,6 +295,7 @@ func (p *Panel) routes() {
 	} {
 		p.recordRoute(rt, false, "")
 	}
+	p.registerSocialRoutes(base)
 	m.HandleFunc("POST "+base+"/api/auth/login", p.handleLogin)
 	m.HandleFunc("POST "+base+"/api/auth/logout", p.handleLogout)
 	m.HandleFunc("GET "+base+"/api/auth/me", p.handleMe)
@@ -631,6 +635,7 @@ func (p *Panel) handleAuthOptions(w http.ResponseWriter, _ *http.Request) {
 		"remember":      p.cfg.Users != nil,
 		"twoFactor":     p.cfg.Users != nil,
 		"passwordReset": p.cfg.Users != nil,
+		"social":        p.cfg.Social.list(),
 	})
 }
 
