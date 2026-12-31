@@ -46,7 +46,7 @@ func (s *Store) TouchSession(ctx context.Context, hash string, now time.Time, ti
 	}
 	cutoff := now.Add(-timeout).UnixMilli()
 	expire := func() error {
-		if _, err := s.exec(ctx, "DELETE FROM sessions WHERE token_hash = ? AND ((EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = sessions.token_hash AND x.last_seen <= ?)) OR (NOT EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = sessions.token_hash) AND sessions.created_at * 1000 <= ?))", hash, cutoff, cutoff); err != nil {
+		if _, err := s.exec(ctx, "DELETE FROM sessions WHERE token_hash = ? AND ((EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = "+s.prefix+"sessions.token_hash AND x.last_seen <= ?)) OR (NOT EXISTS (SELECT 1 FROM session_security x WHERE x.token_hash = "+s.prefix+"sessions.token_hash) AND "+s.prefix+"sessions.created_at * 1000 <= ?))", hash, cutoff, cutoff); err != nil {
 			return err
 		}
 		if _, err := s.exec(ctx, "DELETE FROM session_security WHERE token_hash = ? AND NOT EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)", hash, hash); err != nil {
@@ -98,7 +98,7 @@ func (s *Store) SetConfirmation(ctx context.Context, hash, owner string, until t
 func (s *Store) ReserveConfirmationAttempt(ctx context.Context, username string, now time.Time, limit int, window time.Duration) (bool, time.Duration, error) {
 	cutoff := now.Add(-window).UnixMilli()
 	var attempts, start int64
-	err := s.queryRow(ctx, "INSERT INTO confirmation_attempts (username, attempts, window_start) VALUES (?, 1, ?) ON CONFLICT (username) DO UPDATE SET attempts = CASE WHEN confirmation_attempts.window_start <= ? THEN 1 ELSE confirmation_attempts.attempts + 1 END, window_start = CASE WHEN confirmation_attempts.window_start <= ? THEN excluded.window_start ELSE confirmation_attempts.window_start END RETURNING attempts, window_start",
+	err := s.queryRow(ctx, "INSERT INTO confirmation_attempts (username, attempts, window_start) VALUES (?, 1, ?) ON CONFLICT (username) DO UPDATE SET attempts = CASE WHEN "+s.prefix+"confirmation_attempts.window_start <= ? THEN 1 ELSE "+s.prefix+"confirmation_attempts.attempts + 1 END, window_start = CASE WHEN "+s.prefix+"confirmation_attempts.window_start <= ? THEN excluded.window_start ELSE "+s.prefix+"confirmation_attempts.window_start END RETURNING attempts, window_start",
 		username, now.UnixMilli(), cutoff, cutoff).Scan(&attempts, &start)
 	if err != nil {
 		return false, 0, err
