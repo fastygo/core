@@ -102,6 +102,7 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 				delete(data, k)
 			}
 		}
+		data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, false)
 		stampTenant(r.Context(), res, data)
 		created, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, rawID, data)
 		if err != nil {

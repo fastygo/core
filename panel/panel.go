@@ -69,6 +69,8 @@ type Config struct {
 	Tenancy *Tenancy
 	// Plugins enabled by name; nil enables every built-in plugin.
 	Plugins []string
+	// IndexLister optionally lists all indexes stored for a dataset, including explicitly declared ones.
+	IndexLister func(ctx context.Context, dataset string) ([]domain.IndexSpec, error)
 	// ExternalPlugins registers additional host plugins.
 	ExternalPlugins []ExternalPlugin
 	// Logger receives panel warnings and errors (also copied to the log viewer).

@@ -790,6 +790,7 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 		}
 	}
 	if id == "" {
+		data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, false)
 		stampTenant(r.Context(), res, data)
 		rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, "", data)
 		if err != nil {
@@ -805,6 +806,25 @@ func (p *Panel) htmlRecordForm(w http.ResponseWriter, r *http.Request, s meta.Se
 	if existing != nil {
 		ver = existing.Version
 	}
+	if existing != nil {
+		submitted := map[string]any{}
+		for _, f := range res.Fields {
+			if f.Readonly || f.Required || f.Name == res.TenantField || f.Control == "toggle" || len(f.AttributeSets) > 0 {
+				continue
+			}
+			if _, present := r.PostForm[f.Name]; present && strings.TrimSpace(r.PostForm.Get(f.Name)) == "" {
+				if old, ok := existing.Data[f.Name]; ok && old != nil {
+					submitted[f.Name] = ""
+				}
+			}
+		}
+		for k, v := range p.uniqueData(r.Context(), res.Dataset, res.Collection, submitted, true) {
+			if v == nil {
+				data[k] = nil
+			}
+		}
+	}
+	data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, true)
 	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), dataset, collection, id, data, ver)
 	if err != nil {
 		htmlRecordError(p, r, res.Dataset, res.Collection, err, renderForm, rawIn)

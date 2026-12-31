@@ -201,12 +201,12 @@ func (p *Panel) restoreRows(ctx context.Context, res schema.Resource, rows []Row
 		}
 		keep[row.ID] = true
 		if _, ok := exists[row.ID]; ok {
-			if _, err := p.svc.PatchRecord(ctx, admin, res.Dataset, res.Collection, row.ID, row.Data, exists[row.ID].Version); err != nil {
+			if _, err := p.svc.PatchRecord(ctx, admin, res.Dataset, res.Collection, row.ID, p.uniqueData(ctx, res.Dataset, res.Collection, row.Data, true), exists[row.ID].Version); err != nil {
 				return err
 			}
 			continue
 		}
-		if _, err := p.svc.CreateRecord(ctx, admin, res.Dataset, res.Collection, row.ID, row.Data); err != nil {
+		if _, err := p.svc.CreateRecord(ctx, admin, res.Dataset, res.Collection, row.ID, p.uniqueData(ctx, res.Dataset, res.Collection, row.Data, false)); err != nil {
 			return err
 		}
 	}

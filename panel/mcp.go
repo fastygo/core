@@ -112,6 +112,7 @@ func (p *Panel) MCPHandler() http.Handler {
 			_, _ = w.Write(rpcErrorBody(nil, -32000, denied))
 			return
 		}
+		body = p.normalizeMCPUniqueEmpty(r.Context(), body)
 		if out, handled := p.moduleMCPCall(r, s, body); handled {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(out)

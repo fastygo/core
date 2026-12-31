@@ -148,6 +148,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		writeFieldErrs(w, errs)
 		return
 	}
+	data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, false)
 	stampTenant(r.Context(), res, data)
 	rec, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, body.ID, data)
 	if err != nil {
@@ -274,6 +275,7 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 	if prev, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id")); err == nil {
 		beforePatch = prev.Data
 	}
+	data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, true)
 	rec, err := p.svc.PatchRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id"), data, body.Version)
 	if err != nil {
 		p.recordErr(w, r, res.Dataset, res.Collection, err)
@@ -338,7 +340,7 @@ func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource
 	if err != nil {
 		return fmt.Errorf("%w: not in trash", domain.ErrNotFound)
 	}
-	if _, err := p.svc.CreateRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id, t.Data); err != nil {
+	if _, err := p.svc.CreateRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id, p.uniqueData(ctx, res.Dataset, res.Collection, t.Data, false)); err != nil {
 		return err
 	}
 	if err := p.meta.DropTrash(ctx, tid, res.Dataset, res.Collection, id); err != nil {
@@ -425,6 +427,9 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	if body.Action == "update" {
 		var errs map[string]string
 		patch, errs = normalize(res, body.Data, true)
+		if len(errs) == 0 {
+			patch = p.uniqueData(r.Context(), res.Dataset, res.Collection, patch, true)
+		}
 		if len(errs) > 0 {
 			writeFieldErrs(w, errs)
 			return
