@@ -3,7 +3,7 @@ module github.com/fastygo/core
 go 1.27
 
 require (
-	github.com/fastygo/server v0.0.0-20261231120948-7cd815d5a99a
+	github.com/fastygo/server v0.0.0-20261231134709-2cba67dd694a
 	github.com/jackc/pgx/v5 v5.14.1
 	golang.org/x/net v0.62.0
 	modernc.org/sqlite v1.64.0

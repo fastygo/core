@@ -208,7 +208,21 @@ func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.
 		return
 	}
 	lq := parseList(r, res)
-	all, err := p.rows(r.Context(), s, res, lq.Trash)
+	if lq.QueryErr != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", lq.QueryErr.Error())
+		return
+	}
+	if err := p.checkPIIFilters(r.Context(), s, res, lq); err != nil {
+		coreErr(w, err)
+		return
+	}
+	var all []Row
+	var err error
+	if lq.Trash {
+		all, err = p.rows(r.Context(), s, res, true)
+	} else {
+		all, err = p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, true))
+	}
 	if err != nil {
 		coreErr(w, err)
 		return

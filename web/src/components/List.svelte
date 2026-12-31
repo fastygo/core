@@ -157,7 +157,7 @@
     setParam({ sort: sort === name ? "-" + name : sort === "-" + name ? name : name });
   }
 
-  const filterFields = $derived(listFilterFields(resource?.fields ?? []));
+  const filterFields = $derived(listFilterFields(resource?.fields ?? []).filter((f) => !f.pii || can(rk, "pii")));
   let optionCache = $state<Record<string, { id: string; label: string }[]>>({});
   async function optionsFor(target: string) {
     if (optionCache[target]) return;
@@ -194,6 +194,7 @@
   async function exportCsv() {
     const p = new URLSearchParams(params);
     if (selected.length) p.set("ids", selected.join(","));
+    if (hidden.length) p.set("columns", visibleFields.map((f) => f.name).join(","));
     await download("/resources/" + rk + "/export.csv?" + p.toString(), collection + ".csv");
   }
 
@@ -355,10 +356,15 @@
                 <option value="">{t("all")}</option><option value="true">{t("yes")}</option><option value="false">{t("no")}</option>
               </select>
             </div>
+          {:else if f.control === "tags" || f.name === "tags"}
+            <div class="field">
+              <label for={"f-" + f.name}>{f.label}</label>
+              <input id={"f-" + f.name} placeholder="tag1, tag2" value={params.get("filter." + f.name + ".hasAny") || ""} onchange={(e) => setParam({ ["filter." + f.name + ".hasAny"]: e.currentTarget.value })} />
+            </div>
           {:else}
             <div class="field">
               <label for={"f-" + f.name}>{f.label}</label>
-              <input id={"f-" + f.name} value={params.get("filter." + f.name) || ""} onchange={(e) => setParam({ ["filter." + f.name]: e.currentTarget.value })} />
+              <input id={"f-" + f.name} value={params.get("filter." + f.name + ".contains") || params.get("filter." + f.name) || ""} onchange={(e) => setParam({ ["filter." + f.name + ".contains"]: e.currentTarget.value, ["filter." + f.name]: null })} />
             </div>
           {/if}
         {/each}

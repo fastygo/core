@@ -379,9 +379,47 @@ func (p *Panel) registerPluginRoutes(base string) {
 		if !p.pluginGuard(w, r, s, "calendar") {
 			return
 		}
+		tzName := strings.TrimSpace(r.URL.Query().Get("tz"))
+		if tzName == "" {
+			if prof, err := p.meta.GetProfile(r.Context(), s.Username); err == nil && prof.Timezone != "" {
+				tzName = prof.Timezone
+			}
+		}
+		loc := time.UTC
+		if tzName != "" {
+			if loaded, err := time.LoadLocation(tzName); err == nil {
+				loc = loaded
+			} else {
+				tzName = "UTC"
+			}
+		} else {
+			tzName = "UTC"
+		}
 		month := r.URL.Query().Get("month")
 		if month == "" {
-			month = time.Now().UTC().Format("2006-01")
+			month = time.Now().In(loc).Format("2006-01")
+		}
+		monthStart, err := time.ParseInLocation("2006-01", month, loc)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Invalid month (expected YYYY-MM).")
+			return
+		}
+		monthEnd := monthStart.AddDate(0, 1, 0)
+		rangeFrom := monthStart.AddDate(0, 0, -1).Format("2006-01-02")
+		rangeTo := monthEnd.AddDate(0, 0, 1).Format("2006-01-02")
+		parseCalTime := func(raw string) (time.Time, bool) {
+			if t, err := time.Parse(time.RFC3339Nano, raw); err == nil {
+				return t.In(loc), true
+			}
+			if t, err := time.ParseInLocation("2006-01-02", raw, loc); err == nil {
+				return t, true
+			}
+			if len(raw) >= 10 {
+				if t, err := time.ParseInLocation("2006-01-02", raw[:10], loc); err == nil {
+					return t, true
+				}
+			}
+			return time.Time{}, false
 		}
 		rs, _ := p.resources(r.Context())
 		events := []map[string]any{}
@@ -408,29 +446,83 @@ func (p *Panel) registerPluginRoutes(base string) {
 			if f := r.URL.Query().Get("field"); f != "" && contains(dateFields, f) {
 				field = f
 			}
-			recs, err := p.svc.ListRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection)
-			if err != nil {
-				continue
+			endField := r.URL.Query().Get("endField")
+			if endField == "" {
+				for _, cand := range []string{"endAt", "endsAt", "endDate", "endsOn"} {
+					if cand != field && contains(dateFields, cand) {
+						endField = cand
+						break
+					}
+				}
 			}
-			for _, rec := range recs {
-				if !recordInTenant(r.Context(), res, rec.Data) {
-					continue
+			sq := domain.ListQuery{}
+			if res.TenantField != "" {
+				sq.Filters = append(sq.Filters, domain.Eq{Field: res.TenantField, Value: activeTenantID(r.Context())})
+			}
+			if endField != "" {
+				sq.Predicates = append(sq.Predicates,
+					domain.Filter{Op: "range", Field: field, To: &rangeTo},
+					domain.Filter{Op: "range", Field: endField, From: &rangeFrom},
+				)
+			} else {
+				sq.Predicates = append(sq.Predicates, domain.Filter{Op: "range", Field: field, From: &rangeFrom, To: &rangeTo})
+			}
+			_ = p.svc.StreamRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq, func(rec domain.Record) error {
+				if !recordInTenant(r.Context(), res, rec.Data) || !p.canRecord(r.Context(), s, res, "read", rowOf(rec)) {
+					return nil
 				}
 				v := str(rec.Data[field])
-				if v == "" && (field == "createdAt") {
+				if v == "" && field == "createdAt" {
 					v = rec.CreatedAt.Format(time.RFC3339)
 				}
-				if !strings.HasPrefix(v, month) {
-					continue
+				startT, ok := parseCalTime(v)
+				if !ok {
+					return nil
+				}
+				endT := startT
+				endRaw := ""
+				if endField != "" {
+					endRaw = str(rec.Data[endField])
+					if et, ok := parseCalTime(endRaw); ok && !et.Before(startT) {
+						endT = et
+					}
+				}
+				curDay := time.Date(startT.Year(), startT.Month(), startT.Day(), 0, 0, 0, 0, loc)
+				lastDay := time.Date(endT.Year(), endT.Month(), endT.Day(), 0, 0, 0, 0, loc)
+				if lastDay.Before(monthStart) || !curDay.Before(monthEnd) {
+					return nil
+				}
+				if curDay.Before(monthStart) {
+					curDay = monthStart
+				}
+				days := []string{}
+				for !curDay.After(lastDay) && curDay.Before(monthEnd) {
+					days = append(days, curDay.Format("2006-01-02"))
+					curDay = curDay.AddDate(0, 0, 1)
+				}
+				if len(days) == 0 {
+					return nil
 				}
 				label := str(rec.Data[res.TitleField])
 				if label == "" {
 					label = rec.ID
 				}
-				events = append(events, map[string]any{"id": rec.ID, "date": v, "label": label, "resource": res.Key()})
-			}
+				ev := map[string]any{
+					"id":        rec.ID,
+					"date":      v,
+					"localDate": days[0],
+					"days":      days,
+					"label":     label,
+					"resource":  res.Key(),
+				}
+				if endRaw != "" {
+					ev["endDate"] = endRaw
+				}
+				events = append(events, ev)
+				return nil
+			})
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"month": month, "events": events, "sources": sources})
+		writeJSON(w, http.StatusOK, map[string]any{"month": month, "timezone": tzName, "events": events, "sources": sources})
 	})
 	p.api("GET "+b+"mcp/keys", p.handleMCPKeysList)
 	p.api("POST "+b+"mcp/keys", p.handleMCPKeyCreate)

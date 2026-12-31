@@ -16,15 +16,17 @@ import (
 )
 
 type listQuery struct {
-	Search  string
-	Sort    string
-	Desc    bool
-	Filters map[string]string
-	Ranges  map[string][2]string
-	Tab     string
-	Trash   bool
-	Cursor  string
-	PerPage int
+	Search     string
+	Sort       string
+	Desc       bool
+	Filters    map[string]string
+	Ranges     map[string][2]string
+	Predicates []domain.Filter
+	QueryErr   error
+	Tab        string
+	Trash      bool
+	Cursor     string
+	PerPage    int
 }
 
 func parseList(r *http.Request, res schema.Resource) listQuery {
@@ -52,10 +54,20 @@ func parseList(r *http.Request, res schema.Resource) listQuery {
 				rg := lq.Ranges[name]
 				rg[1] = v[0]
 				lq.Ranges[name] = rg
+			} else if strings.HasSuffix(f, ".contains") || strings.HasSuffix(f, ".in") || strings.HasSuffix(f, ".hasAny") || strings.HasSuffix(f, ".tags") {
+				// Handled by parsePredicatesFromRequest below.
 			} else {
 				lq.Filters[f] = v[0]
 			}
 		}
+	}
+	if eqs, preds, err := parsePredicatesFromRequest(r); err != nil {
+		lq.QueryErr = err
+	} else {
+		for _, eq := range eqs {
+			lq.Filters[eq.Field] = eq.Value
+		}
+		lq.Predicates = preds
 	}
 	limitStr := q.Get("limit")
 	if limitStr == "" {
@@ -184,12 +196,11 @@ func matches(row Row, res schema.Resource, lq listQuery, ignoreTab bool) bool {
 			return false
 		}
 	}
-	for k, rg := range lq.Ranges {
-		val := str(row.Data[k])
-		if rg[0] != "" && val < rg[0] {
-			return false
-		}
-		if rg[1] != "" && val > rg[1] {
+	if len(lq.Ranges) > 0 || len(lq.Predicates) > 0 {
+		// Reuse fastygo/server's exact predicate semantics (numeric/date range, Unicode contains, in, hasAny).
+		sq := buildServerListQuery(context.Background(), res, lq, !ignoreTab)
+		sq.Filters = nil // Equality filters already checked above; avoid tenant mismatch on trash items.
+		if !sq.MatchesList(row.Data) {
 			return false
 		}
 	}
@@ -283,6 +294,14 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		return
 	}
 	lq := parseList(r, res)
+	if lq.QueryErr != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", lq.QueryErr.Error())
+		return
+	}
+	if err := p.checkPIIFilters(r.Context(), s, res, lq); err != nil {
+		coreErr(w, err)
+		return
+	}
 	trashCount := 0
 	if counts, err := p.meta.TrashCounts(r.Context(), activeTenantID(r.Context())); err == nil {
 		trashCount = counts[res.Key()]
@@ -296,22 +315,14 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		}
 	}
 
-	// Fast path: direct keyset cursor query against fastygo/server with exact filters pushed down.
+	// Fast path: direct keyset cursor query against fastygo/server with exact filters AND SQL predicates pushed down.
 	hasRecPolicies := !hasRole(s.Role, "admin") && p.hasRecordPolicies(res.Dataset, res.Collection)
-	fastPath := !lq.Trash && !hasRecPolicies && activeCustomTab == nil && lq.Search == "" && len(lq.Ranges) == 0 && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
+	fastPath := !lq.Trash && !hasRecPolicies && activeCustomTab == nil && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
 	if fastPath {
-		coreFilter := pushedFilters(res, lq, true)
-		if res.TenantField != "" {
-			if coreFilter == nil {
-				coreFilter = map[string]string{}
-			}
-			coreFilter[res.TenantField] = activeTenantID(r.Context())
-		}
-		page, err := p.svc.QueryRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, domain.Query{
-			Filter: coreFilter,
-			Limit:  lq.PerPage,
-			Cursor: lq.Cursor,
-		})
+		sq := buildServerListQuery(r.Context(), res, lq, true)
+		sq.Limit = lq.PerPage
+		sq.Cursor = lq.Cursor
+		page, err := p.svc.ListRecordsQuery(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq)
 		if err != nil {
 			coreErr(w, err)
 			return
@@ -326,11 +337,11 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		p.resolveRelations(r.Context(), s, res, rows)
 		res = temporalResource(res, rows)
 
-		cheapSinglePage := lq.Cursor == "" && page.NextCursor == ""
+		cheapSinglePage := lq.Cursor == "" && page.NextCursor == "" && lq.Tab == ""
 		// Tabs and totals cover every filtered row, not only the current page.
 		allRows := rows
 		if !cheapSinglePage {
-			if all, err := p.queryAllPushed(r.Context(), s, res, pushedFilters(res, lq, false)); err == nil {
+			if all, err := p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, false)); err == nil {
 				allRows = all
 			}
 		}
@@ -376,8 +387,8 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	if lq.Trash {
 		all, err = p.rows(r.Context(), s, res, true)
 	} else {
-		// Push non-tab exact filters down; tab counts can be computed cheaply on the pushed set.
-		all, err = p.queryAllPushed(r.Context(), s, res, pushedFilters(res, lq, false))
+		// Push non-tab exact filters and SQL predicates down; tab counts are computed on the pushed set.
+		all, err = p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, false))
 	}
 	if err != nil {
 		coreErr(w, err)
