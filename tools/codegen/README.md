@@ -32,7 +32,7 @@ targets, and parity tests prove every target renders the same DOM/ARIA as the ca
   template engines (templ, html/template, Twig, Latte, Jinja2, MiniJinja). Twig and Latte are separate targets; so are
   Jinja2 and MiniJinja (same template dialect, different engine and helpers), and templ and html/template (both Go).
 - Tagline: **One system, 11 platforms.**
-- По-русски: «11 targets: 5 UI-фреймворков и 6 серверных шаблонизаторов»; на лендинге — «одна система, 11 платформ».
+- Short copy: "11 targets: 5 UI frameworks and 6 server template engines"; landing page headline: "one system, 11 platforms".
 
 Code identifiers and CLI flags keep their names (`--runtimes`, `runtime/`, `r/<runtime>/`,
 `UI8KIT_REQUIRE_ALL_RUNTIMES`, `docs/runtimes/`).

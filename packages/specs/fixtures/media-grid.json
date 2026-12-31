@@ -21,12 +21,12 @@
             {
               "use": "Image",
               "src": "/admin/media/logo.png",
-              "alt": "Логотип"
+              "alt": "Logo"
             },
             {
               "use": "Text",
               "as": "span",
-              "text": "Логотип"
+              "text": "Logo"
             }
           ]
         },
@@ -37,12 +37,12 @@
             {
               "use": "Image",
               "src": "/admin/media/banner.png",
-              "alt": "Баннер"
+              "alt": "Banner"
             },
             {
               "use": "Text",
               "as": "span",
-              "text": "Баннер"
+              "text": "Banner"
             }
           ]
         }

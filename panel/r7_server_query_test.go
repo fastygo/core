@@ -46,8 +46,8 @@ func setupServerQueryPanel(t *testing.T) (*client, *panel.Panel) {
 		id   string
 		data map[string]any
 	}{
-		{"i1", map[string]any{"title": "Ёлка 100% скидка", "status": "open", "score": float64(10), "tags": []any{"vip", "winter"}, "email": "alice@example.com", "startAt": "2026-12-01T22:30:00Z", "endAt": "2026-12-03T10:00:00Z"}},
-		{"i2", map[string]any{"title": "Елка 100_скидка", "status": "won", "score": float64(25), "tags": []any{"summer"}, "email": "bob@example.com", "startAt": "2026-12-10T12:00:00Z", "endAt": "2026-12-10T14:00:00Z"}},
+		{"i1", map[string]any{"title": "Café 100% off", "status": "open", "score": float64(10), "tags": []any{"vip", "winter"}, "email": "alice@example.com", "startAt": "2026-12-01T22:30:00Z", "endAt": "2026-12-03T10:00:00Z"}},
+		{"i2", map[string]any{"title": "Cafe 100_off", "status": "won", "score": float64(25), "tags": []any{"summer"}, "email": "bob@example.com", "startAt": "2026-12-10T12:00:00Z", "endAt": "2026-12-10T14:00:00Z"}},
 		{"i3", map[string]any{"title": "Plain Deal", "status": "lost", "score": float64(50), "tags": []any{"vip", "urgent"}, "email": "carol@example.com", "startAt": "2026-12-31T22:30:00Z", "endAt": "2027-01-02T10:00:00Z"}},
 	}
 	for _, r := range records {
@@ -56,25 +56,22 @@ func setupServerQueryPanel(t *testing.T) (*client, *panel.Panel) {
 		}
 	}
 	m := openMeta(t, ":memory:")
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	return &client{t: t, h: p.Handler()}, p
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
+	return c, p
 }
 
 func TestR7ServerQuery_OperatorsRangePIIAndStreamedCSV(t *testing.T) {
 	c, _ := setupServerQueryPanel(t)
 	c.login("admin", "admin@123")
 
-	// 1. contains: case-insensitive Unicode, ё != е, literal % and _
-	rw, out := c.do("GET", "/admin/api/resources/app/items/records?filter.title.contains="+url.QueryEscape("ёлка 100%"), nil)
+	// 1. contains: case-insensitive Unicode, é != e, literal % and _
+	rw, out := c.do("GET", "/admin/api/resources/app/items/records?filter.title.contains="+url.QueryEscape("café 100%"), nil)
 	if rw.Code != http.StatusOK || int(out["total"].(float64)) != 1 {
-		t.Fatalf("contains ёлка 100%%: code=%d total=%v body=%s", rw.Code, out["total"], rw.Body.String())
+		t.Fatalf("contains café 100%%: code=%d total=%v body=%s", rw.Code, out["total"], rw.Body.String())
 	}
-	rw, out = c.do("GET", "/admin/api/resources/app/items/records?filter.title.contains="+url.QueryEscape("елка 100_"), nil)
+	rw, out = c.do("GET", "/admin/api/resources/app/items/records?filter.title.contains="+url.QueryEscape("cafe 100_"), nil)
 	if rw.Code != http.StatusOK || int(out["total"].(float64)) != 1 {
-		t.Fatalf("contains елка 100_: code=%d total=%v body=%s", rw.Code, out["total"], rw.Body.String())
+		t.Fatalf("contains cafe 100_: code=%d total=%v body=%s", rw.Code, out["total"], rw.Body.String())
 	}
 
 	// 2. in operator
@@ -117,7 +114,7 @@ func TestR7ServerQuery_OperatorsRangePIIAndStreamedCSV(t *testing.T) {
 	if !strings.Contains(csvText, "id,title,status,createdAt,updatedAt") || strings.Contains(csvText, ",score,") {
 		t.Fatalf("unexpected csv header: %s", csvText)
 	}
-	if !strings.Contains(csvText, "Plain Deal") || strings.Contains(csvText, "Елка") {
+	if !strings.Contains(csvText, "Plain Deal") || strings.Contains(csvText, "Cafe") {
 		t.Fatalf("unexpected csv filtered rows: %s", csvText)
 	}
 

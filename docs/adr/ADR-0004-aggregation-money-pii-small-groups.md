@@ -26,4 +26,4 @@ Reading history still applies the same masking as reading a record: a viewer wit
 
 The scrub migration key is derived from the sorted set of `pii`-marked fields across active resources (`record_history_pii_scrub_<hash>`), so adding `pii: true` to a new field (such as a contact's name) automatically triggers a one-time scrub for the updated field set.
 
-**Sole proprietors (ИП) limitation:** company name fields stay non-PII because they normally identify legal entities, not individuals. For sole proprietors (ИП), the company name contains a person's full name; deployments that store sole proprietors must treat company names accordingly.
+**Sole proprietors limitation:** company name fields stay non-PII because they normally identify legal entities, not individuals. For sole proprietors, the company name contains a person's full name; deployments that store sole proprietors must treat company names accordingly.

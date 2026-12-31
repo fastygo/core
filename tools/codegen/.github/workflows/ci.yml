@@ -12,15 +12,15 @@ jobs:
       # Every runtime toolchain must be present in CI: a skipped parity suite is a failure.
       UI8KIT_REQUIRE_ALL_RUNTIMES: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26.x"
           cache-dependency-path: runtime/go/go.sum
       - name: Install templ
         run: go install github.com/a-h/templ/cmd/templ@v0.3.1070 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install Jinja2
@@ -33,7 +33,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
