@@ -18,10 +18,11 @@ import (
 )
 
 type client struct {
-	t      testing.TB
-	h      http.Handler
-	cookie *http.Cookie
-	csrf   string
+	t       testing.TB
+	h       http.Handler
+	cookies map[string]*http.Cookie
+	cookie  *http.Cookie
+	csrf    string
 
 	user, pass string
 	noConfirm  bool
@@ -49,11 +50,8 @@ func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
 		}
 	}
 	m := openMeta(t, ":memory:")
-	p := panel.New(svc, m, panel.Config{Dev: dev, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	return &client{t: t, h: p.Handler()}, p
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: dev, Media: st})
+	return c, p
 }
 
 func (c *client) do(method, path string, body any) (*httptest.ResponseRecorder, map[string]any) {
@@ -84,7 +82,12 @@ func (c *client) send(method, path string, body any) (*httptest.ResponseRecorder
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if c.cookie != nil {
+	for _, ck := range c.cookies {
+		if ck != nil && ck.MaxAge >= 0 && ck.Value != "" {
+			req.AddCookie(ck)
+		}
+	}
+	if c.cookie != nil && (c.cookies == nil || c.cookies[c.cookie.Name] == nil) {
 		req.AddCookie(c.cookie)
 	}
 	if c.csrf != "" {
@@ -92,6 +95,19 @@ func (c *client) send(method, path string, body any) (*httptest.ResponseRecorder
 	}
 	rec := httptest.NewRecorder()
 	c.h.ServeHTTP(rec, req)
+	if c.cookies == nil {
+		c.cookies = map[string]*http.Cookie{}
+	}
+	for _, ck := range rec.Result().Cookies() {
+		if ck.MaxAge < 0 || ck.Value == "" {
+			delete(c.cookies, ck.Name)
+		} else {
+			c.cookies[ck.Name] = ck
+			if ck.Name == "laravel_session" {
+				c.cookie = ck
+			}
+		}
+	}
 	var out map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return rec, out
@@ -101,7 +117,7 @@ func (c *client) login(user, pass string) int {
 	c.user, c.pass = user, pass
 	rec, out := c.do("POST", "/admin/api/auth/login", map[string]string{"username": user, "password": pass})
 	for _, ck := range rec.Result().Cookies() {
-		if ck.Name == "adminity_session" {
+		if ck.Name == "laravel_session" {
 			c.cookie = ck
 		}
 	}
@@ -127,8 +143,8 @@ func TestDevLoginAndProductionDisabled(t *testing.T) {
 		t.Fatalf("csp: %s", csp)
 	}
 	prod, _ := setup(t, false)
-	if code := prod.login("admin", "admin@123"); code != 403 {
-		t.Fatalf("production must refuse the test login, got %d", code)
+	if code := prod.login("admin", "admin@123"); code != 401 {
+		t.Fatalf("production must refuse the unseeded dev login, got %d", code)
 	}
 	anon, _ := setup(t, true)
 	if rec, _ := anon.do("GET", "/admin/api/meta", nil); rec.Code != 401 {

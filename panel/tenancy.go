@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 
+	fgauth "github.com/fastygo/auth"
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
 )
@@ -172,9 +173,8 @@ func (p *Panel) handleSwitchTenant(w http.ResponseWriter, r *http.Request, s met
 		return
 	}
 	s.TenantID = sc.all[i].ID
-	if err := p.meta.PutSession(r.Context(), s); err != nil {
-		coreErr(w, err)
-		return
+	if sess := fgauth.Session(r.Context()); sess != nil {
+		sess.Put("panel.tenant", s.TenantID)
 	}
 	if form {
 		http.Redirect(w, r, p.cfg.Path+"/", http.StatusSeeOther)

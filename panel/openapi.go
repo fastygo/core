@@ -111,7 +111,7 @@ func (p *Panel) OpenAPI() []byte {
 		"paths":   paths,
 		"components": map[string]any{
 			"securitySchemes": map[string]any{
-				"sessionCookie": map[string]any{"type": "apiKey", "in": "cookie", "name": sessionCookie},
+				"sessionCookie": map[string]any{"type": "apiKey", "in": "cookie", "name": p.sessionCookieName()},
 			},
 			"schemas": map[string]any{
 				"Field":    fieldSchema(),

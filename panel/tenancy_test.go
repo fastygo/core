@@ -14,20 +14,9 @@ import (
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
 
-	"github.com/fastygo/core/auth"
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
 )
-
-type multiUserAuth struct{}
-
-func (multiUserAuth) Name() string { return "test" }
-func (multiUserAuth) Authenticate(_ context.Context, u, pw string) (auth.Identity, error) {
-	if pw == u+"@123" {
-		return auth.Identity{ID: u, Username: u, Name: u, Role: u}, nil
-	}
-	return auth.Identity{}, auth.ErrInvalidCredentials
-}
 
 func uploadPNG(t *testing.T, c *client, filename string, payload []byte) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
@@ -41,8 +30,8 @@ func uploadPNG(t *testing.T, c *client, filename string, payload []byte) (*httpt
 	_ = mw.Close()
 	req := httptest.NewRequest("POST", "/admin/api/uploads", &buf)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	if c.cookie != nil {
-		req.AddCookie(c.cookie)
+	for _, ck := range c.cookies {
+		req.AddCookie(ck)
 	}
 	if c.csrf != "" {
 		req.Header.Set("X-CSRF-Token", c.csrf)
@@ -80,10 +69,9 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 	m := openMeta(t, ":memory:")
 
 	var pluginSeenTenant string
-	p := panel.New(svc, m, panel.Config{
+	c, p, env := newTestPanel(t, svc, m, panel.Config{
 		Media:    st,
 		Dev:      true,
-		Auth:     auth.Chain{Passwords: []auth.PasswordProvider{multiUserAuth{}}},
 		Datasets: []string{"acme", "beta"},
 		Tenancy: &panel.Tenancy{
 			Label: "Company",
@@ -119,13 +107,15 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	noTenant := &client{t: t, h: p.Handler()}
+	_, _ = env.users.CreateUser(ctx, "editor@example.com", "editor", "editor", "editor@123")
+	_, _ = env.users.CreateUser(ctx, "viewer@example.com", "viewer", "viewer", "viewer@123")
+	noTenant := &client{t: t, h: c.h}
 	noTenant.login("viewer", "viewer@123")
 	if rec, _ := noTenant.do("GET", "/admin/api/meta", nil); rec.Code != 403 {
 		t.Fatalf("expected 403 for user with no tenants, got %d %s", rec.Code, rec.Body)
 	}
 
-	ed := &client{t: t, h: p.Handler()}
+	ed := &client{t: t, h: c.h}
 	ed.login("editor", "editor@123")
 	if rec, _ := ed.do("POST", "/admin/api/tenant", map[string]string{"id": "beta"}); rec.Code != 403 {
 		t.Fatalf("expected 403 switching to unauthorized tenant, got %d", rec.Code)
@@ -134,12 +124,12 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 	req.AddCookie(ed.cookie)
 	req = panel.InTenant(req, "beta")
 	rr := httptest.NewRecorder()
-	p.Handler().ServeHTTP(rr, req)
+	c.h.ServeHTTP(rr, req)
 	if rr.Code != 403 {
 		t.Fatalf("expected 403 for InTenant unauthorized, got %d", rr.Code)
 	}
 
-	c := &client{t: t, h: p.Handler()}
+	c = &client{t: t, h: c.h}
 	c.login("admin", "admin@123")
 
 	rec, metaResp := c.do("GET", "/admin/api/meta", nil)
@@ -303,7 +293,7 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 	pinReq.AddCookie(c.cookie)
 	pinReq = panel.InTenant(pinReq, "beta")
 	pinRec := httptest.NewRecorder()
-	p.Handler().ServeHTTP(pinRec, pinReq)
+	c.h.ServeHTTP(pinRec, pinReq)
 	if pinRec.Code != 200 || !strings.Contains(pinRec.Body.String(), "Beta Bob") {
 		t.Fatalf("InTenant beta read failed: %d %s", pinRec.Code, pinRec.Body)
 	}
@@ -328,7 +318,7 @@ func TestTenancyColumnIsolation(t *testing.T) {
 
 	m := openMeta(t, ":memory:")
 
-	p := panel.New(svc, m, panel.Config{
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{
 		Media: st,
 		Dev:   true,
 		Tenancy: &panel.Tenancy{
@@ -341,11 +331,7 @@ func TestTenancyColumnIsolation(t *testing.T) {
 			},
 		},
 	})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	c := &client{t: t, h: p.Handler()}
+	_ = p
 	c.login("admin", "admin@123")
 
 	if rec, _ := c.do("GET", "/admin/api/meta", nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "\"name\":\"team_id\"") {
@@ -401,7 +387,7 @@ func TestTenancyColumnIsolation(t *testing.T) {
 	impReq.AddCookie(c.cookie)
 	impReq.Header.Set("X-CSRF-Token", c.csrf)
 	impRec := httptest.NewRecorder()
-	p.Handler().ServeHTTP(impRec, impReq)
+	c.h.ServeHTTP(impRec, impReq)
 	if impRec.Code != 200 {
 		t.Fatalf("import in alpha: %d %s", impRec.Code, impRec.Body)
 	}
@@ -433,7 +419,7 @@ func TestTenancyColumnIsolation(t *testing.T) {
 }
 
 func TestAuthzFixes(t *testing.T) {
-	c, p := setup(t, true)
+	c, _ := setup(t, true)
 	c.login("admin", "admin@123")
 
 	if rec, _ := c.do("PATCH", "/admin/api/resources/sales/contacts/records/c1", map[string]any{
@@ -465,7 +451,7 @@ func TestAuthzFixes(t *testing.T) {
 	}); rec.Code != 200 {
 		t.Fatalf("update viewer role: %d", rec.Code)
 	}
-	v := &client{t: t, h: p.Handler()}
+	v := &client{t: t, h: c.h}
 	v.login("admin", "admin@123")
 	if rec, _ := v.do("POST", "/admin/api/plugins/impersonate", map[string]string{"username": "viewer"}); rec.Code != 200 {
 		t.Fatalf("impersonate viewer: %d %s", rec.Code, rec.Body)
@@ -504,7 +490,7 @@ func TestAuthzFixes(t *testing.T) {
 	if rec, _ := c.do("PUT", "/admin/api/users/editor", map[string]string{"name": "Editor", "role": "deals_only"}); rec.Code != 200 {
 		t.Fatalf("assign deals_only: %d", rec.Code)
 	}
-	dOnly := &client{t: t, h: p.Handler()}
+	dOnly := &client{t: t, h: c.h}
 	dOnly.login("admin", "admin@123")
 	if rec, _ := dOnly.do("POST", "/admin/api/plugins/impersonate", map[string]string{"username": "editor"}); rec.Code != 200 {
 		t.Fatalf("impersonate editor: %d %s", rec.Code, rec.Body)
@@ -553,13 +539,13 @@ func TestAuthzFixes(t *testing.T) {
 		t.Fatalf("profile patch corrupted role: %d %s", rec.Code, rec.Body)
 	}
 
-	// (d) Login rate limit keys on IP only (ignoring ephemeral port).
-	for i := 0; i < 10; i++ {
+	// (d) Login rate limit keys on IP only (ignoring ephemeral port; Laravel Go default 5/min).
+	for i := 0; i < 5; i++ {
 		req := httptest.NewRequest("POST", "/admin/api/auth/login", strings.NewReader("{\"username\":\"admin\",\"password\":\"wrong\"}"))
 		req.Header.Set("Content-Type", "application/json")
 		req.RemoteAddr = fmt.Sprintf("198.51.100.7:%d", 10000+i)
 		rr := httptest.NewRecorder()
-		p.Handler().ServeHTTP(rr, req)
+		c.h.ServeHTTP(rr, req)
 		if rr.Code != 401 {
 			t.Fatalf("attempt %d: expected 401, got %d", i+1, rr.Code)
 		}
@@ -568,15 +554,15 @@ func TestAuthzFixes(t *testing.T) {
 	req11.Header.Set("Content-Type", "application/json")
 	req11.RemoteAddr = "198.51.100.7:19999"
 	rr11 := httptest.NewRecorder()
-	p.Handler().ServeHTTP(rr11, req11)
+	c.h.ServeHTTP(rr11, req11)
 	if rr11.Code != 429 {
-		t.Fatalf("expected 429 on 11th attempt from same IP with different port, got %d", rr11.Code)
+		t.Fatalf("expected 429 on 6th attempt from same IP with different port, got %d", rr11.Code)
 	}
 	reqOther := httptest.NewRequest("POST", "/admin/api/auth/login", strings.NewReader("{\"username\":\"admin\",\"password\":\"wrong\"}"))
 	reqOther.Header.Set("Content-Type", "application/json")
 	reqOther.RemoteAddr = "198.51.100.8:10001"
 	rrOther := httptest.NewRecorder()
-	p.Handler().ServeHTTP(rrOther, reqOther)
+	c.h.ServeHTTP(rrOther, reqOther)
 	if rrOther.Code != 401 {
 		t.Fatalf("different IP should get 401, got %d", rrOther.Code)
 	}

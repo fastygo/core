@@ -45,8 +45,8 @@ func toolNames(out map[string]any) []string {
 }
 
 func TestMCPToolsListCallAndAuth(t *testing.T) {
-	c, p := setup(t, true)
-	h := p.MCPHandler()
+	c, _ := setup(t, true)
+	h := c.h
 
 	w, _ := mcpPost(t, h, nil, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, false)
 	if w.Code != http.StatusUnauthorized {
@@ -99,18 +99,15 @@ func TestMCPTenantIsolationAndPII(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := openMeta(t, ":memory:")
-	p := panel.New(svc, m, panel.Config{
+	c, _, _ := newTestPanel(t, svc, m, panel.Config{
 		Media: st, Dev: true, Datasets: []string{"acme", "beta"},
 		Tenancy: &panel.Tenancy{Of: func(_ context.Context, s meta.Session) []panel.Tenant {
 			return []panel.Tenant{{ID: "acme", Name: "Acme", Datasets: []string{"acme"}}, {ID: "beta", Name: "Beta", Datasets: []string{"beta"}}}
 		}},
 	})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := &client{t: t, h: p.Handler()}
+	_ = ctx
 	c.login("admin", "admin@123")
-	h := p.MCPHandler()
+	h := c.h
 	_, out := mcpPost(t, h, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"datasets.list","arguments":{}}}`, true)
 	b, _ := json.Marshal(out)
 	if !bytes.Contains(b, []byte(`"acme"`)) || bytes.Contains(b, []byte(`"beta"`)) {
@@ -136,12 +133,12 @@ func TestDefaultAgentScopesExcludePII(t *testing.T) {
 }
 
 func TestMCPMasksPIIWithoutGrant(t *testing.T) {
-	c, p, m := setupMeta(t)
+	c, _, m := setupMeta(t)
 	c.login("admin", "admin@123")
 	if err := m.PutUser(context.Background(), "admin", "Admin", "editor"); err != nil {
 		t.Fatal(err)
 	}
-	w, _ := mcpPost(t, p.MCPHandler(), c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`, true)
+	w, _ := mcpPost(t, c.h, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`, true)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Anna") {
 		t.Fatalf("editor list: %d %s", w.Code, w.Body)
 	}
@@ -149,7 +146,7 @@ func TestMCPMasksPIIWithoutGrant(t *testing.T) {
 		t.Fatalf("PII email visible to editor without pii grant: %s", w.Body)
 	}
 	c.login("admin", "admin@123")
-	w, _ = mcpPost(t, p.MCPHandler(), c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`, true)
+	w, _ = mcpPost(t, c.h, c, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`, true)
 	if !strings.Contains(w.Body.String(), "Anna") {
 		t.Fatalf("admin list: %s", w.Body)
 	}
@@ -168,9 +165,6 @@ func setupMeta(t *testing.T) (*client, *panel.Panel, *meta.Store) {
 		t.Fatal(err)
 	}
 	m := openMeta(t, ":memory:")
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	return &client{t: t, h: p.Handler()}, p, m
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
+	return c, p, m
 }

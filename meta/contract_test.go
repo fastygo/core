@@ -76,27 +76,6 @@ func TestPanelStoreContract(t *testing.T) {
 	Each(t, func(t *testing.T, s *meta.Store) {
 		ctx := context.Background()
 		now := time.Now()
-
-		// Sessions, including replacement and tenant.
-		sess := meta.Session{TokenHash: "h1", UserID: "u1", Username: "admin", Name: "Admin", Role: "admin", Provider: "dev", TenantID: "acme", CSRF: "c1", ExpiresAt: now.Add(time.Hour)}
-		if err := s.PutSession(ctx, sess); err != nil {
-			t.Fatal(err)
-		}
-		sess.Role = "editor"
-		if err := s.PutSession(ctx, sess); err != nil {
-			t.Fatal(err)
-		}
-		got, err := s.Session(ctx, "h1")
-		if err != nil || got.Role != "editor" || got.TenantID != "acme" {
-			t.Fatalf("session: %+v %v", got, err)
-		}
-		if err := s.PutSession(ctx, meta.Session{TokenHash: "old", Username: "admin", ExpiresAt: now.Add(-time.Hour)}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.Session(ctx, "old"); !errors.Is(err, meta.ErrNotFound) {
-			t.Fatalf("expired session: %v", err)
-		}
-
 		// Trash is isolated by tenant; staging returns the replaced entry.
 		item := meta.TrashItem{TenantID: "acme", Dataset: "sales", Collection: "deals", ID: "d1", Data: map[string]any{"title": "One"}, Version: 1, CreatedAt: "2026-01-01T00:00:00Z", DeletedAt: now, DeletedBy: "admin"}
 		if prev, err := s.StageTrash(ctx, item); err != nil || prev != nil {

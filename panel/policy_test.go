@@ -26,7 +26,7 @@ func TestFieldPolicyMarksProcessManagedFields(t *testing.T) {
 	m := openMeta(t, ":memory:")
 
 	resource := func(p *panel.Panel, collection string) map[string]any {
-		c := &client{t: t, h: p.Handler()}
+		c := &client{t: t, h: mountTestPanel(t, p, openTestAuthEnv(t, true))}
 		c.login("admin", "admin@123")
 		_, out := c.do("GET", "/admin/api/meta", nil)
 		list, _ := out["resources"].([]any)
@@ -49,13 +49,13 @@ func TestFieldPolicyMarksProcessManagedFields(t *testing.T) {
 		return out
 	}
 
-	plain := panel.New(svc, m, panel.Config{Dev: true, Media: st})
+	_, plain, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
 	_ = plain.SeedRoles(ctx)
 	if ro := readonly(resource(plain, "orders")); ro["state"] || ro["phase"] {
 		t.Fatalf("without policies no field is read-only: %v", ro)
 	}
 
-	managed := panel.New(svc, m, panel.Config{Dev: true, Media: st})
+	managedClient, managed, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
 	_ = managed.SeedRoles(ctx)
 	managed.AddFieldPolicy(panel.FieldPolicy{Collection: "orders", Fields: []string{"state", "phase"}})
 	managed.AddFieldPolicy(panel.FieldPolicy{Dataset: "shop", Collection: "audit_log"})
@@ -67,7 +67,7 @@ func TestFieldPolicyMarksProcessManagedFields(t *testing.T) {
 		t.Fatalf("collection policy should make audit_log read-only: %v", res)
 	}
 
-	c := &client{t: t, h: managed.Handler()}
+	c := managedClient
 	c.login("admin", "admin@123")
 	if rec, _ := c.do("PATCH", "/admin/api/resources/shop/orders/records/o1", map[string]any{"version": 1, "data": map[string]any{"state": "done", "title": "Changed"}}); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("patch of a read-only field: %d %s, want 422", rec.Code, rec.Body)

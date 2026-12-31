@@ -15,6 +15,7 @@ import (
 
 	"github.com/fastygo/server/pkg/domain"
 
+	fgauth "github.com/fastygo/auth"
 	"github.com/fastygo/core/meta"
 )
 
@@ -451,14 +452,19 @@ func (p *Panel) registerPluginRoutes(base string) {
 			writeErr(w, http.StatusNotFound, "not_found", "Unknown user.")
 			return
 		}
+		sess := fgauth.Session(r.Context())
+		if sess == nil {
+			writeErr(w, http.StatusInternalServerError, "no_session", "Session unavailable.")
+			return
+		}
 		s.Impersonator = s.Username
 		s.Username = body.Username
 		s.Name = body.Username
 		s.Role = role
-		if err := p.meta.PutSession(r.Context(), s); err != nil {
-			coreErr(w, err)
-			return
-		}
+		sess.Put("panel.impersonator", s.Impersonator)
+		sess.Put("panel.impersonate_user", s.Username)
+		sess.Put("panel.impersonate_role", s.Role)
+		fgauth.ClearPasswordConfirmation(r.Context())
 		writeJSON(w, http.StatusOK, p.me(r.Context(), s))
 	})
 	p.api("POST "+b+"impersonate/leave", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -473,10 +479,12 @@ func (p *Panel) registerPluginRoutes(base string) {
 			s.Role = role
 		}
 		s.Impersonator = ""
-		if err := p.meta.PutSession(r.Context(), s); err != nil {
-			coreErr(w, err)
-			return
+		if sess := fgauth.Session(r.Context()); sess != nil {
+			sess.Forget("panel.impersonator")
+			sess.Forget("panel.impersonate_user")
+			sess.Forget("panel.impersonate_role")
 		}
+		fgauth.ClearPasswordConfirmation(r.Context())
 		writeJSON(w, http.StatusOK, p.me(r.Context(), s))
 	})
 	p.api("GET "+b+"calendar", func(w http.ResponseWriter, r *http.Request, s meta.Session) {

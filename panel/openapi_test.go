@@ -43,7 +43,7 @@ func TestOpenAPIDocumentMatchesRoutes(t *testing.T) {
 	if rec.Code != http.StatusOK || !bytes.Equal(bytes.TrimSpace(rec.Body.Bytes()), bytes.TrimSpace(doc)) {
 		t.Fatalf("served OpenAPI: %d", rec.Code)
 	}
-	anon := &client{t: t, h: p.Handler()}
+	anon := &client{t: t, h: c.h}
 	rec, _ = anon.do(http.MethodGet, "/admin/api/openapi.json", nil)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous OpenAPI: %d, want 401", rec.Code)

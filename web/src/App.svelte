@@ -21,7 +21,7 @@
       if (await loadMe()) {
         try { await loadMeta(); } catch {}
         if (router.path === "/login") navigate("/", true);
-      } else if (router.path !== "/login") {
+      } else if (router.path !== "/login" && !router.path.startsWith("/reset-password/") && router.path !== "/two-factor-challenge") {
         navigate("/login", true);
       }
       app.ready = true;

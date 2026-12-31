@@ -118,11 +118,7 @@ func TestBackupRetentionDeletesExpiredBackups(t *testing.T) {
 	}
 	m := openMeta(t, ":memory:")
 	blobs := storage.NewMemory()
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st, Backups: blobs, BackupRetentionDays: 7})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := &client{t: t, h: p.Handler()}
+	c, _, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st, Backups: blobs, BackupRetentionDays: 7})
 	c.login("admin", "admin@123")
 
 	oldName := "backup-20261201-000000-old1.json"

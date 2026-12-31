@@ -1,4 +1,4 @@
-package panel
+package panel_test
 
 import (
 	"context"
@@ -8,30 +8,35 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/panel"
 )
 
 func TestTenantNoJSFallback(t *testing.T) {
-	ctx := context.Background()
 	m := openMeta(t, ":memory:")
 	ui := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte(`<html><head></head><body><div id="app"></div></body></html>`)}}
-	p := New(nil, m, Config{Dev: true, UI: ui, Tenancy: &Tenancy{Of: func(context.Context, meta.Session) []Tenant {
-		return []Tenant{{ID: "default", Name: "HQ <Main>"}, {ID: "eu", Name: "Europe"}}
+	c, _, _ := newTestPanel(t, nil, m, panel.Config{Dev: true, UI: ui, Tenancy: &panel.Tenancy{Of: func(context.Context, meta.Session) []panel.Tenant {
+		return []panel.Tenant{{ID: "default", Name: "HQ <Main>"}, {ID: "eu", Name: "Europe"}}
 	}}})
-	s := meta.Session{TokenHash: hashToken("token"), UserID: "admin", Username: "admin", Role: "admin", CSRF: "csrf-token", ExpiresAt: time.Now().Add(time.Hour)}
-	if err := m.PutSession(ctx, s); err != nil {
-		t.Fatal(err)
+	if code := c.login("admin", "admin@123"); code != http.StatusOK {
+		t.Fatalf("login: %d", code)
 	}
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
-		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: "token"})
+		for _, ck := range c.cookies {
+			req.AddCookie(ck)
+		}
 		if method == http.MethodPost {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		}
 		rec := httptest.NewRecorder()
-		p.Handler().ServeHTTP(rec, req)
+		c.h.ServeHTTP(rec, req)
+		for _, ck := range rec.Result().Cookies() {
+			if ck.MaxAge >= 0 && ck.Value != "" {
+				c.cookies[ck.Name] = ck
+			}
+		}
 		return rec
 	}
 	page := do("GET", "/admin/", "")
@@ -43,15 +48,19 @@ func TestTenantNoJSFallback(t *testing.T) {
 	if rec := do("POST", "/admin/api/tenant", url.Values{"id": {"eu"}}.Encode()); rec.Code != http.StatusForbidden {
 		t.Fatalf("missing CSRF: %d", rec.Code)
 	}
-	if rec := do("POST", "/admin/api/tenant", url.Values{"id": {"other"}, "csrf": {"csrf-token"}}.Encode()); rec.Code != http.StatusForbidden {
+	if rec := do("POST", "/admin/api/tenant", url.Values{"id": {"other"}, "csrf": {c.csrf}}.Encode()); rec.Code != http.StatusForbidden {
 		t.Fatalf("unknown tenant: %d", rec.Code)
 	}
-	rec := do("POST", "/admin/api/tenant", url.Values{"id": {"eu"}, "csrf": {"csrf-token"}}.Encode())
+	rec := do("POST", "/admin/api/tenant", url.Values{"id": {"eu"}, "csrf": {c.csrf}}.Encode())
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/" {
 		t.Fatalf("fallback submit: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
-	saved, err := m.Session(ctx, s.TokenHash)
-	if err != nil || saved.TenantID != "eu" {
-		t.Fatalf("saved tenant: %+v %v", saved, err)
+	meRec, meOut := c.do("GET", "/admin/api/auth/me", nil)
+	if meRec.Code != http.StatusOK {
+		t.Fatalf("me after switch: %d", meRec.Code)
+	}
+	tnt := meOut["tenancy"].(map[string]any)["current"].(map[string]any)["id"]
+	if tnt != "eu" {
+		t.Fatalf("saved tenant = %v, want eu", tnt)
 	}
 }

@@ -40,13 +40,13 @@ func TestColumnTenancyKeepsSharedCollectionsVisible(t *testing.T) {
 		}
 	}
 	m := openMeta(t, ":memory:")
-	p := New(svc, m, Config{Media: st, Dev: true, Tenancy: &Tenancy{Column: "team_id", TenantScoped: map[string]bool{"contacts": false}, Of: func(context.Context, meta.Session) []Tenant {
+	p, h := newInternalTestPanel(t, svc, m, Config{Media: st, Dev: true, Tenancy: &Tenancy{Column: "team_id", TenantScoped: map[string]bool{"contacts": false}, Of: func(context.Context, meta.Session) []Tenant {
 		return []Tenant{{ID: "alpha", Name: "Alpha"}, {ID: "beta", Name: "Beta"}}
 	}}})
 	if err := p.SeedRoles(ctx); err != nil {
 		t.Fatal(err)
 	}
-	h := p.Handler()
+	_ = p
 	var cookie *http.Cookie
 	get := func(path string) (int, string) {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

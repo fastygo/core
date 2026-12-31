@@ -115,10 +115,10 @@ func TestR7Batch3_QueueHealthBackupsPluginLocalesProfile(t *testing.T) {
 		t.Fatalf("profile patch de: %d %s", rw.Code, rw.Body.String())
 	}
 
-	// 5. Profile password/email without AccountProvider returns 501
-	rw, _ = c.do("POST", "/admin/api/profile/password", map[string]any{"currentPassword": "a", "newPassword": "newpassword123"})
-	if rw.Code != http.StatusNotImplemented {
-		t.Fatalf("expected 501 without AccountProvider, got %d", rw.Code)
+	// 5. Built-in Users provider rejects wrong current password with 403
+	rw, _ = c.do("POST", "/admin/api/profile/password", map[string]any{"currentPassword": "wrong", "newPassword": "newpassword123"})
+	if rw.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on wrong current password, got %d", rw.Code)
 	}
 
 	// 6. Profile password/email WITH AccountProvider + remote backup mirror
@@ -128,9 +128,7 @@ func TestR7Batch3_QueueHealthBackupsPluginLocalesProfile(t *testing.T) {
 	m := openMeta(t, ":memory:")
 	remote := storage.NewMemory()
 	ap := &mockAccountProvider{password: "secret123", email: "old@example.com"}
-	p2 := panel.New(svc, m, panel.Config{Dev: true, Media: st, Backups: storage.NewMemory(), RemoteBackups: remote, Account: ap})
-	_ = p2.SeedRoles(ctx)
-	c2 := &client{t: t, h: p2.Handler()}
+	c2, _, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st, Backups: storage.NewMemory(), RemoteBackups: remote, Account: ap})
 	c2.login("admin", "admin@123")
 
 	rw, _ = c2.do("POST", "/admin/api/profile/password", map[string]any{"currentPassword": "wrong", "newPassword": "newpassword123"})

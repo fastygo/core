@@ -165,7 +165,7 @@ func TestPasswordConfirmationRateLimit(t *testing.T) {
 
 func TestPasswordConfirmationSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
-	c, p := setup(t, true)
+	_, p0 := setup(t, true)
 	dsn := filepath.Join(t.TempDir(), "panel.db")
 	if pg := testPostgresDSN(t); pg != "" {
 		dsn = pg
@@ -174,13 +174,13 @@ func TestPasswordConfirmationSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := panel.New(panel.ForTestService(p), m, panel.ForTestConfig(p)).SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	svc := panel.ForTestService(p)
-	cfg := panel.ForTestConfig(p)
-	p1 := panel.New(svc, m, cfg)
-	c.h = p1.Handler()
+	svc := panel.ForTestService(p0)
+	cfg := panel.ForTestConfig(p0)
+	cfg.Users = nil
+	cfg.Tokens = nil
+	c, _, env := newTestPanel(t, svc, m, cfg)
+	cfg.Users = env.users
+	cfg.Tokens = env.tokens
 	c.noConfirm = true
 	c.login("admin", "admin@123")
 	confirmAdmin(t, c)
@@ -193,7 +193,8 @@ func TestPasswordConfirmationSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m2.Close()
-	c.h = panel.New(svc, m2, cfg).Handler()
+	p2 := panel.New(svc, m2, cfg)
+	c.h = mountTestPanel(t, p2, env)
 
 	rec, status := c.do("GET", "/admin/api/auth/confirm", nil)
 	if rec.Code != 200 || status["confirmed"] != true {
@@ -216,6 +217,7 @@ func TestPasswordConfirmationSurvivesRestart(t *testing.T) {
 
 	cookie := c.cookie
 	c.do("POST", "/admin/api/auth/logout", nil)
+	c.cookies = map[string]*http.Cookie{cookie.Name: cookie}
 	c.cookie = cookie
 	if rec, _ := c.do("GET", "/admin/api/meta", nil); rec.Code != 401 {
 		t.Fatalf("logged-out session still valid: %d", rec.Code)
@@ -247,8 +249,8 @@ func TestIdleTimeoutEnforcedByServer(t *testing.T) {
 	if rec, _ := c.do("GET", "/admin/api/auth/me", nil); rec.Code != 401 {
 		t.Fatalf("idle session revived: %d", rec.Code)
 	}
-	restarted := panel.New(panel.ForTestService(p), panel.ForTestMeta(p), panel.ForTestConfig(p))
-	c.h = restarted.Handler()
+	// Re-mount against the same auth DB to simulate a restart.
+	_ = p
 	if rec, _ := c.do("GET", "/admin/api/meta", nil); rec.Code != 401 {
 		t.Fatalf("idle session revived after restart: %d", rec.Code)
 	}

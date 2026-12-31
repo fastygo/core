@@ -3,12 +3,15 @@ package panel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/fastygo/core/meta"
+	fgauth "github.com/fastygo/auth"
+	lgauth "go.laravel.com/auth"
+	"go.laravel.com/rate"
 )
 
 const (
@@ -32,22 +35,20 @@ func (p *Panel) confirmTTL() time.Duration {
 	return defaultConfirmTTL
 }
 
-func (p *Panel) confirmation(ctx context.Context, s Session) (time.Time, bool, error) {
-	if s.TokenHash == "" {
+func (p *Panel) confirmation(ctx context.Context, _ Session) (time.Time, bool, error) {
+	err := fgauth.RequirePasswordConfirmed[fgauth.User](ctx, p.confirmTTL(), time.Now())
+	if err == nil {
+		return time.Now().Add(p.confirmTTL()), true, nil
+	}
+	if errors.Is(err, fgauth.ErrPasswordConfirmationRequired) || errors.Is(err, lgauth.ErrUnauthenticated) || errors.Is(err, fgauth.ErrNoSession) {
 		return time.Time{}, false, nil
 	}
-	st, err := p.meta.SecurityState(ctx, s.TokenHash)
-	if err != nil {
-		return time.Time{}, false, err
-	}
-	ok := !st.ConfirmedUntil.IsZero() && time.Now().Before(st.ConfirmedUntil) && st.ConfirmedOwner == meta.SecurityOwner(s)
-	return st.ConfirmedUntil, ok, nil
+	return time.Time{}, false, err
 }
 
 // IsConfirmed reports whether the session has recently re-confirmed its password.
-// It fails closed when the panel store cannot be read.
-func (p *Panel) IsConfirmed(s Session) bool {
-	_, ok, err := p.confirmation(context.Background(), s)
+func (p *Panel) IsConfirmed(ctx context.Context, s Session) bool {
+	_, ok, err := p.confirmation(ctx, s)
 	return err == nil && ok
 }
 
@@ -109,6 +110,8 @@ func (p *Panel) sensitiveRoute(w http.ResponseWriter, r *http.Request, s Session
 		return p.RequireConfirmation(w, r, s)
 	case "/api/pii/unflag":
 		return p.requirePIIAdmin(w, r, s)
+	case "/api/profile/two-factor/disable", "/api/profile/two-factor/recovery-codes":
+		return p.RequireConfirmation(w, r, s)
 	}
 	return true
 }
@@ -128,6 +131,11 @@ func (p *Panel) handleConfirmStatus(w http.ResponseWriter, r *http.Request, s Se
 }
 
 func (p *Panel) handleConfirmPassword(w http.ResponseWriter, r *http.Request, s Session) {
+	wr := fgauth.WebRequest(r.Context())
+	if wr == nil {
+		writeErr(w, http.StatusInternalServerError, "no_session", "Session middleware is not configured.")
+		return
+	}
 	var body struct {
 		Password string `json:"password"`
 	}
@@ -140,38 +148,20 @@ func (p *Panel) handleConfirmPassword(w http.ResponseWriter, r *http.Request, s 
 	if s.Impersonator != "" {
 		username = s.Impersonator
 	}
-	allowed, wait, err := p.meta.ReserveConfirmationAttempt(r.Context(), username, time.Now(), confirmationAttemptLimit, confirmationAttemptWindow)
-	if err != nil {
-		p.log.Error("password confirmation rate limit", "error", err)
-		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
-		return
-	}
-	if !allowed {
-		seconds := int((wait + time.Second - 1) / time.Second)
-		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+	rateKey := "panel:confirm:" + strings.ToLower(strings.TrimSpace(username))
+	if _, err := rate.Attempt(r.Context(), rateKey, rate.Per(confirmationAttemptLimit, confirmationAttemptWindow)); err != nil {
+		w.Header().Set("Retry-After", strconv.Itoa(int(confirmationAttemptWindow.Seconds())))
 		writeErr(w, http.StatusTooManyRequests, "confirmation_rate_limited", "Too many password confirmation attempts. Try again later.")
 		return
 	}
-	id, _, err := p.cfg.Auth.Authenticate(r.Context(), username, body.Password)
-	if err != nil || (id.Username != "" && id.Username != username) {
-		if s.TokenHash != "" {
-			_ = p.meta.SetConfirmation(r.Context(), s.TokenHash, "", time.Time{})
-		}
+	if err := lgauth.ConfirmPassword(wr, body.Password); err != nil {
+		fgauth.ClearPasswordConfirmation(r.Context())
 		_ = p.meta.WriteLog(context.WithoutCancel(r.Context()), activeTenantID(r.Context()), "warning", "password confirmation failed", map[string]any{"username": username})
 		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "Invalid password.")
 		return
 	}
-	if err := p.meta.ClearConfirmationAttempts(r.Context(), username); err != nil {
-		p.log.Error("clear password confirmation attempts", "error", err)
-		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
-		return
-	}
+	_ = rate.Clear(r.Context(), rateKey)
 	exp := time.Now().Add(p.confirmTTL())
-	if err := p.meta.SetConfirmation(r.Context(), s.TokenHash, meta.SecurityOwner(s), exp); err != nil {
-		p.log.Error("store password confirmation", "error", err)
-		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
-		return
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"confirmed": true,
 		"expiresAt": exp.UTC().Format(time.RFC3339),

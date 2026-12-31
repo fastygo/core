@@ -43,7 +43,7 @@ func TestStrictTenancyRejectsUnregisteredCollections(t *testing.T) {
 		req.AddCookie(f.cookie)
 		req.Header.Set("X-CSRF-Token", f.csrf)
 		w := httptest.NewRecorder()
-		f.p.MCPHandler().ServeHTTP(w, req)
+		f.h.ServeHTTP(w, req)
 		var out map[string]any
 		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
 			t.Fatalf("mcp %s : %d %s", tool, w.Code, w.Body)

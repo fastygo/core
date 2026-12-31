@@ -35,11 +35,8 @@ func seedSLODataset(t *testing.T, n int) (*panel.Panel, *client) {
 		}
 	}
 	m := openMeta(t, ":memory:")
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := &client{t: t, h: p.Handler()}
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
+	_ = p
 	if code := c.login("admin", "admin@123"); code != http.StatusOK {
 		t.Fatalf("login %d", code)
 	}
@@ -111,11 +108,8 @@ func TestHTTPStatusGateAndLogging(t *testing.T) {
 	m := openMeta(t, ":memory:")
 	var logBuf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st, Logger: logger})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := &client{t: t, h: p.Handler()}
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st, Logger: logger})
+	_ = p
 	if code := c.login("admin", "admin@123"); code != http.StatusOK {
 		t.Fatalf("login %d", code)
 	}

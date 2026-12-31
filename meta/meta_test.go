@@ -4,10 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"testing"
-	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -23,7 +21,6 @@ func TestLegacyMigrationToDefaultTenant(t *testing.T) {
 	}
 	// Pre-tenancy schema (no tenant_id columns, uploads PK on digest only).
 	legacy := `
-CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL, provider TEXT NOT NULL, impersonator TEXT NOT NULL DEFAULT '', csrf TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE trash (dataset TEXT NOT NULL, collection TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, created_at TEXT NOT NULL, deleted_at INTEGER NOT NULL, deleted_by TEXT NOT NULL, PRIMARY KEY (dataset, collection, id));
 CREATE TABLE activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor TEXT NOT NULL, dataset TEXT NOT NULL, collection TEXT NOT NULL, record_id TEXT NOT NULL, action TEXT NOT NULL);
 CREATE TABLE logs (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL, attrs TEXT NOT NULL DEFAULT '{}');
@@ -35,10 +32,7 @@ CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT N
 	if _, err := raw.ExecContext(ctx, legacy); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().Unix()
-	exp := time.Now().Add(time.Hour).Unix()
 	stmts := []string{
-		fmt.Sprintf("INSERT INTO sessions VALUES ('h1','u1','admin','Admin','admin','dev','','csrf1',%d,%d)", now, exp),
 		`INSERT INTO trash VALUES ('sales','deals','d1','{"title":"Legacy"}',1,'2026-01-01T00:00:00Z',100,'admin')`,
 		"INSERT INTO activity (at,actor,dataset,collection,record_id,action) VALUES (100,'admin','sales','deals','d1','created')",
 		"INSERT INTO logs (at,level,message,attrs) VALUES (100,'warn','legacy warning','{}')",
@@ -61,9 +55,6 @@ CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT N
 	defer st.Close()
 
 	// Legacy rows are accessible in the default tenant and invisible in another tenant.
-	if s, err := st.Session(ctx, "h1"); err != nil || s.Username != "admin" {
-		t.Fatalf("session: %v %v", s, err)
-	}
 	if tr, err := st.Trash(ctx, meta.DefaultTenant, "sales", "deals"); err != nil || len(tr) != 1 {
 		t.Fatalf("default trash: %v %v", tr, err)
 	}

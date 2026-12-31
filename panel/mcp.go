@@ -59,14 +59,45 @@ func (p *Panel) MCPHandler() http.Handler {
 		var keyScopes []string
 		bearer := false
 		if r.Header.Get("Authorization") != "" {
-			var ok bool
-			s, keyScopes, ok = p.authMCPBearer(r)
-			if !ok {
+			if p.cfg.Tokens == nil {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusUnauthorized)
 				_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
 				return
 			}
+			_, rec, err := p.cfg.Tokens.AuthenticateRecord(r)
+			if err != nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
+				return
+			}
+			role := "admin"
+			username := rec.UserID
+			if p.cfg.Users != nil && rec.UserID != "" {
+				if u, uerr := p.cfg.Users.Find(r.Context(), rec.UserID); uerr == nil && u != nil {
+					if u.Name != "" {
+						username = u.Name
+					} else if u.Email != "" {
+						username = u.Email
+					}
+					if u.Role != "" {
+						role = u.Role
+					}
+				}
+			}
+			if assigned, rerr := p.meta.UserRole(r.Context(), username); rerr == nil && assigned != "" {
+				role = assigned
+			}
+			s = meta.Session{
+				UserID:   rec.UserID,
+				Username: username,
+				Name:     rec.Name,
+				Role:     role,
+				Provider: "api_token",
+				TenantID: rec.TenantID,
+			}
+			keyScopes = rec.Scopes
 			bearer = true
 		} else {
 			var ok bool
@@ -145,6 +176,9 @@ type rpcCall struct {
 
 func (p *Panel) mcpResource(ctx context.Context, args map[string]any) (schema.Resource, bool) {
 	ds, _ := args["datasetId"].(string)
+	if ds != "" && !mcpAllowedDataset(ctx, ds) {
+		return schema.Resource{}, false
+	}
 	col, _ := args["collection"].(string)
 	if ds == "" || col == "" {
 		return schema.Resource{}, false

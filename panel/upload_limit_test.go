@@ -46,11 +46,8 @@ func TestChunkedUploadOverDefaultLimitIsRejected(t *testing.T) {
 	ctx := context.Background()
 	st := openCore(t)
 	svc := service.NewCoreService(st, st, st, st, st)
-	p := panel.New(svc, openMeta(t, ":memory:"), panel.Config{Dev: true, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	h := p.Handler()
+	c0, _, _ := newTestPanel(t, svc, openMeta(t, ":memory:"), panel.Config{Dev: true, Media: st})
+	h := c0.h
 	c := &client{t: t, h: h}
 	c.login("admin", "admin@123")
 

@@ -2,16 +2,15 @@ package panel_test
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/panel"
+
 )
 
 func mcpBearerPost(t *testing.T, h http.Handler, token, body string) *httptest.ResponseRecorder {
@@ -41,7 +40,7 @@ func TestMCPAPIKeysLifecycleScopesPIIAndRevocation(t *testing.T) {
 		t.Fatalf("create key: %d %s", rec.Code, rec.Body)
 	}
 	token, _ := created["token"].(string)
-	if !strings.HasPrefix(token, "fmk_") || len(token) < 20 {
+	if !strings.HasPrefix(token, "fgk_") || len(token) < 20 {
 		t.Fatalf("unexpected token format: %q", token)
 	}
 	keyObj := created["key"].(map[string]any)
@@ -98,23 +97,11 @@ func TestMCPAPIKeysLifecycleScopesPIIAndRevocation(t *testing.T) {
 	}
 
 	// 7. Expired key returns 401.
-	expToken := "fmk_expired_test_token_1234567890"
-	if err := m.PutMCPKey(ctx, meta.MCPKey{
-		ID:        "mcpk_expired",
-		TenantID:  "default",
-		Name:      "Expired",
-		UserID:    "admin",
-		Owner:     "Admin",
-		Role:      "admin",
-		Digest:    sha256Hex(expToken),
-		Ending:    "7890",
-		Scopes:    []string{"records.read"},
-		ExpiresAt: time.Now().UTC().Add(-time.Hour),
-		CreatedAt: time.Now().UTC().Add(-2 * time.Hour),
-	}); err != nil {
+	_, expIssued, err := panel.ForTestConfig(p).Tokens.CreateToken(ctx, "default", "admin", "Expired", []string{"records.read"}, time.Now().UTC().Add(-time.Hour))
+	if err != nil {
 		t.Fatal(err)
 	}
-	w = mcpBearerPost(t, p.MCPHandler(), expToken, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`)
+	w = mcpBearerPost(t, p.MCPHandler(), expIssued.Raw, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`)
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("expired key accepted: %d %s", w.Code, w.Body)
 	}
@@ -131,48 +118,34 @@ func TestMCPAPIKeysLifecycleScopesPIIAndRevocation(t *testing.T) {
 	}
 }
 
-func sha256Hex(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:])
-}
 
-func TestMCPAPIKeyGenerationAndPublicPrefixLookup(t *testing.T) {
-	c, p, m := setupMeta(t)
-	ctx := context.Background()
+func TestMCPAPIKeyGenerationAndTokenGuardLookup(t *testing.T) {
+	c, p, _ := setupMeta(t)
 	c.login("admin", "admin@123")
-	create := func(name string) (string, map[string]any) {
+	create := func(name string, scopes []string) (string, map[string]any) {
 		t.Helper()
-		rec, out := c.do("POST", "/admin/api/plugins/mcp/keys", map[string]any{"name": name})
+		body := map[string]any{"name": name}
+		if len(scopes) > 0 {
+			body["scopes"] = scopes
+		}
+		rec, out := c.do("POST", "/admin/api/plugins/mcp/keys", body)
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("create: %d %s", rec.Code, rec.Body)
 		}
 		return out["token"].(string), out["key"].(map[string]any)
 	}
-	token, key := create("one")
-	other, _ := create("two")
+	token, key := create("one", nil)
+	other, _ := create("two", nil)
 	prefix := key["prefix"].(string)
-	if !strings.HasPrefix(prefix, "fmk_") || !strings.HasPrefix(token, prefix+".") {
-		t.Fatalf("token does not start with its public prefix %q", prefix)
+	if !strings.HasPrefix(prefix, "fgk_") || !strings.HasPrefix(token, prefix) {
+		t.Fatalf("token %q does not start with display prefix %q", token, prefix)
 	}
-	secret := strings.TrimPrefix(token, prefix+".")
-	raw, err := hex.DecodeString(secret)
-	if err != nil || len(raw) < 16 {
-		t.Fatalf("secret must contain at least 128 random bits, got %d bytes (%v)", len(raw), err)
+	raw, err := hex.DecodeString(strings.TrimPrefix(token, "fgk_"))
+	if err != nil || len(raw) != 32 {
+		t.Fatalf("token must contain 256 random bits, got %d bytes (%v)", len(raw), err)
 	}
-	otherPrefix, otherSecret, _ := strings.Cut(other, ".")
-	if otherPrefix == prefix || otherSecret == secret {
-		t.Fatal("two keys share a prefix or secret")
-	}
-	found, err := m.FindMCPKeyByPrefix(ctx, prefix)
-	if err != nil || found.ID != key["id"] {
-		t.Fatalf("lookup by public prefix: %+v %v", found, err)
-	}
-	if found.Digest != sha256Hex(token) {
-		t.Fatalf("stored digest is not the SHA-256 of the key")
-	}
-	listed, _ := json.Marshal(found)
-	if strings.Contains(string(listed), secret) || strings.Contains(string(listed), found.Digest) {
-		t.Fatal("serialized key exposes secret or hash")
+	if other == token {
+		t.Fatal("two keys share a secret")
 	}
 
 	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"records.list","arguments":{"datasetId":"sales","collection":"contacts"}}}`
@@ -181,27 +154,20 @@ func TestMCPAPIKeyGenerationAndPublicPrefixLookup(t *testing.T) {
 		t.Fatalf("valid key: %d", got)
 	}
 	for name, tok := range map[string]string{
-		"wrong secret":   prefix + "." + otherSecret,
-		"unknown prefix": "fmk_0000000000000000." + secret,
-		"prefix only":    prefix + ".",
-		"truncated":      token[:len(token)-1],
-		"malformed":      prefix + "." + strings.Repeat("z", len(secret)),
+		"unknown":   "fgk_" + strings.Repeat("0", 64),
+		"truncated": token[:len(token)-1],
+		"malformed": "fgk_nothex",
 	} {
 		if got := status(tok); got != http.StatusUnauthorized {
 			t.Errorf("%s: got %d, want 401", name, got)
 		}
 	}
 
-	legacy := "fmk_legacyTokenWithoutPublicPrefix1234"
-	if err := m.PutMCPKey(ctx, meta.MCPKey{
-		ID: "mcpk_legacy", TenantID: "default", Name: "legacy", UserID: "admin", Owner: "Admin", Role: "admin",
-		Digest: sha256Hex(legacy), Ending: "1234", Scopes: []string{"records.read"},
-		ExpiresAt: time.Now().UTC().Add(time.Hour), CreatedAt: time.Now().UTC(),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if got := status(legacy); got != http.StatusOK {
-		t.Fatalf("legacy key: %d", got)
+	// Dataset-restricted token allows its dataset and blocks another.
+	dsTok, _ := create("sales-only", []string{"records.read", "dataset:other"})
+	w := mcpBearerPost(t, p.MCPHandler(), dsTok, body)
+	if w.Code == http.StatusOK && strings.Contains(w.Body.String(), "Anna") {
+		t.Fatalf("dataset-restricted token read disallowed dataset: %s", w.Body.String())
 	}
 }
 

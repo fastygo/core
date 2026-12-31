@@ -43,7 +43,7 @@ type tx struct {
 	s *Store
 }
 
-var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|user_dashboards|app_settings|session_security|confirmation_attempts|meta_migrations)\b`)
+var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|user_dashboards|app_settings|meta_migrations)\b`)
 
 // rewrite maps a query written with SQLite syntax and unprefixed table names to the store dialect.
 func (s *Store) rewrite(q string) string {
@@ -90,30 +90,6 @@ func (t *tx) query(ctx context.Context, q string, args ...any) (*sql.Rows, error
 func (s *Store) Dialect() string { return s.dialect }
 
 const schema = `
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  username TEXT NOT NULL,
-  name TEXT NOT NULL,
-  role TEXT NOT NULL,
-  provider TEXT NOT NULL,
-  impersonator TEXT NOT NULL DEFAULT '',
-  tenant_id TEXT NOT NULL DEFAULT '',
-  csrf TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS session_security (
-  token_hash TEXT PRIMARY KEY,
-  last_seen BIGINT NOT NULL,
-  confirmed_until BIGINT NOT NULL DEFAULT 0,
-  confirmed_owner TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS confirmation_attempts (
-  username TEXT PRIMARY KEY,
-  attempts BIGINT NOT NULL,
-  window_start BIGINT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS trash (
   tenant_id TEXT NOT NULL DEFAULT 'default',
   dataset TEXT NOT NULL,
@@ -224,24 +200,6 @@ CREATE TABLE IF NOT EXISTS erasure_tombstones (
   PRIMARY KEY (tenant_id, dataset, collection, record_id)
 );
 CREATE INDEX IF NOT EXISTS erasure_tombstones_tenant ON erasure_tombstones (tenant_id, dataset, record_id);
-CREATE TABLE IF NOT EXISTS mcp_keys (
-  id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL DEFAULT 'default',
-  name TEXT NOT NULL,
-  user_id TEXT NOT NULL,
-  owner TEXT NOT NULL,
-  role TEXT NOT NULL,
-  digest TEXT NOT NULL UNIQUE,
-  ending TEXT NOT NULL,
-  scopes TEXT NOT NULL DEFAULT '["records.read"]',
-  expires_at INTEGER NOT NULL,
-  last_used_at INTEGER NOT NULL DEFAULT 0,
-  revoked_at INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL,
-  public_prefix TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS mcp_keys_tenant ON mcp_keys (tenant_id, created_at);
-CREATE INDEX IF NOT EXISTS mcp_keys_digest ON mcp_keys (digest);
 CREATE TABLE IF NOT EXISTS user_dashboards (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL DEFAULT 'default',
@@ -281,12 +239,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	s := &Store{db: db, dialect: "sqlite"}
-	if err := s.migrateMCPKeyPrefix(ctx); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return s, nil
+	return &Store{db: db, dialect: "sqlite"}, nil
 }
 
 // TablePrefix is prepended to panel tables stored in PostgreSQL, next to the core tables.
@@ -322,7 +275,7 @@ const LegacyTablePrefix = "adminity_panel_"
 func renameLegacyPrefix(ctx context.Context, db *sql.DB) error {
 	var legacy, current bool
 	if err := db.QueryRowContext(ctx, `SELECT to_regclass(current_schema() || '.' || $1) IS NOT NULL, to_regclass(current_schema() || '.' || $2) IS NOT NULL`,
-		LegacyTablePrefix+"sessions", TablePrefix+"sessions").Scan(&legacy, &current); err != nil {
+		LegacyTablePrefix+"roles", TablePrefix+"roles").Scan(&legacy, &current); err != nil {
 		return fmt.Errorf("panel store: %w", err)
 	}
 	if !legacy || current {
@@ -343,7 +296,7 @@ func renameLegacyPrefix(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-var legacyTables = []string{"sessions", "trash", "roles", "users", "activity", "logs", "backups", "views", "uploads", "notifications", "profiles", "meta_migrations"}
+var legacyTables = []string{"trash", "roles", "users", "activity", "logs", "backups", "views", "uploads", "notifications", "profiles", "meta_migrations"}
 
 func openPostgres(ctx context.Context, dsn string) (*Store, error) {
 	db, err := sql.Open("pgx", dsn)
@@ -377,10 +330,6 @@ func openPostgres(ctx context.Context, dsn string) (*Store, error) {
 			return nil, err
 		}
 	}
-	if err := s.migrateMCPKeyPrefix(ctx); err != nil {
-		db.Close()
-		return nil, err
-	}
 	return s, nil
 }
 
@@ -413,7 +362,6 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		table string
 		dflt  string
 	}{
-		{"sessions", ""},
 		{"trash", DefaultTenant},
 		{"activity", DefaultTenant},
 		{"logs", DefaultTenant},
@@ -488,60 +436,22 @@ func (s *Store) Close() error { return s.db.Close() }
 
 // Session is a signed-in panel session.
 type Session struct {
-	TokenHash    string
-	UserID       string
-	Username     string
-	Name         string
-	Role         string
-	Provider     string
-	Impersonator string
-	TenantID     string
-	CSRF         string
-	ExpiresAt    time.Time
-}
-
-// PutSession stores a session.
-func (s *Store) PutSession(ctx context.Context, x Session) error {
-	if err := s.clearChangedConfirmation(ctx, x); err != nil {
-		return err
-	}
-	_, err := s.exec(ctx, `INSERT INTO sessions
-	  (token_hash, user_id, username, name, role, provider, impersonator, tenant_id, csrf, created_at, expires_at)
-	  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (token_hash) DO UPDATE SET user_id = excluded.user_id, username = excluded.username, name = excluded.name, role = excluded.role, provider = excluded.provider, impersonator = excluded.impersonator, tenant_id = excluded.tenant_id, csrf = excluded.csrf, created_at = excluded.created_at, expires_at = excluded.expires_at`,
-		x.TokenHash, x.UserID, x.Username, x.Name, x.Role, x.Provider, x.Impersonator, x.TenantID, x.CSRF, time.Now().Unix(), x.ExpiresAt.Unix())
-	return err
+	TokenHash        string
+	UserID           string
+	Username         string
+	Email            string
+	Name             string
+	Role             string
+	Provider         string
+	Impersonator     string
+	TenantID         string
+	CSRF             string
+	TwoFactorEnabled bool
+	ExpiresAt        time.Time
 }
 
 // ErrNotFound is returned when a row does not exist.
 var ErrNotFound = errors.New("not found")
-
-// Session loads a session that has not expired.
-func (s *Store) Session(ctx context.Context, hash string) (Session, error) {
-	var x Session
-	var exp int64
-	err := s.queryRow(ctx, `SELECT token_hash, user_id, username, name, role, provider, impersonator, tenant_id, csrf, expires_at
-	  FROM sessions WHERE token_hash = ?`, hash).
-		Scan(&x.TokenHash, &x.UserID, &x.Username, &x.Name, &x.Role, &x.Provider, &x.Impersonator, &x.TenantID, &x.CSRF, &exp)
-	if errors.Is(err, sql.ErrNoRows) {
-		return x, ErrNotFound
-	}
-	x.ExpiresAt = time.Unix(exp, 0)
-	if err == nil && time.Now().After(x.ExpiresAt) {
-		_ = s.DeleteSession(ctx, hash)
-		return Session{}, ErrNotFound
-	}
-	return x, err
-}
-
-// DeleteSession removes a session.
-func (s *Store) DeleteSession(ctx context.Context, hash string) error {
-	_, err := s.exec(ctx, "DELETE FROM sessions WHERE token_hash = ?", hash)
-	if err != nil {
-		return err
-	}
-	_, err = s.exec(ctx, "DELETE FROM session_security WHERE token_hash = ?", hash)
-	return err
-}
 
 // TrashItem is a soft-deleted record.
 type TrashItem struct {
@@ -1203,7 +1113,6 @@ var panelTables = []struct {
 	name string
 	cols string
 }{
-	{"sessions", "token_hash, user_id, username, name, role, provider, impersonator, tenant_id, csrf, created_at, expires_at"},
 	{"trash", "tenant_id, dataset, collection, id, data, version, created_at, deleted_at, deleted_by"},
 	{"roles", "name, label, grants"},
 	{"users", "username, name, role"},

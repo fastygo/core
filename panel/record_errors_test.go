@@ -53,7 +53,7 @@ func productMCP(t *testing.T, f *scopedFixture, ds, col string, data map[string]
 	req.AddCookie(f.cookie)
 	req.Header.Set("X-CSRF-Token", f.csrf)
 	w := httptest.NewRecorder()
-	f.p.MCPHandler().ServeHTTP(w, req)
+	f.h.ServeHTTP(w, req)
 	var out map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
 		t.Fatalf("mcp: %d %s", w.Code, w.Body)

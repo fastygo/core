@@ -10,6 +10,9 @@ import (
 	"strings"
 	"time"
 
+	fgauth "github.com/fastygo/auth"
+	lgauth "go.laravel.com/auth"
+
 	"github.com/fastygo/core/auth"
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/storage"
@@ -313,13 +316,11 @@ func (p *Panel) accountProvider() auth.AccountProvider {
 	if p.cfg.Account != nil {
 		return p.cfg.Account
 	}
-	for _, pw := range p.cfg.Auth.Passwords {
-		if ap, ok := pw.(auth.AccountProvider); ok {
-			return ap
-		}
+	if p.cfg.Users != nil {
+		return auth.NewUsersAccountProvider(p.cfg.Users)
 	}
-	if p.cfg.Auth.Redirect != nil {
-		if ap, ok := p.cfg.Auth.Redirect.(auth.AccountProvider); ok {
+	if p.cfg.Redirect != nil {
+		if ap, ok := p.cfg.Redirect.(auth.AccountProvider); ok {
 			return ap
 		}
 	}
@@ -351,7 +352,17 @@ func (p *Panel) handleProfilePassword(w http.ResponseWriter, r *http.Request, s 
 		writeFieldErrs(w, errs)
 		return
 	}
-	if err := ap.ChangePassword(r.Context(), s.Username, body.CurrentPassword, body.NewPassword); err != nil {
+	if p.cfg.Account == nil && p.cfg.Users != nil {
+		wr := fgauth.WebRequest(r.Context())
+		if wr == nil || !lgauth.CheckPassword(wr, body.CurrentPassword) {
+			writeErr(w, http.StatusForbidden, "invalid_password", "Current password is incorrect.")
+			return
+		}
+		if err := lgauth.UpdatePassword(wr, body.NewPassword); err != nil {
+			coreErr(w, err)
+			return
+		}
+	} else if err := ap.ChangePassword(r.Context(), s.Username, body.CurrentPassword, body.NewPassword); err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
 			writeErr(w, http.StatusForbidden, "invalid_password", "Current password is incorrect.")
 			return
@@ -359,7 +370,11 @@ func (p *Panel) handleProfilePassword(w http.ResponseWriter, r *http.Request, s 
 		coreErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	csrf := ""
+	if sess := fgauth.Session(r.Context()); sess != nil {
+		csrf = sess.Token()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": csrf})
 }
 
 func (p *Panel) handleProfileEmail(w http.ResponseWriter, r *http.Request, s meta.Session) {

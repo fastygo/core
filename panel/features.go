@@ -9,6 +9,7 @@ import (
 
 	"github.com/fastygo/server/pkg/domain"
 
+	fgauth "github.com/fastygo/auth"
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
 )
@@ -114,8 +115,18 @@ func (p *Panel) handleProfileGet(w http.ResponseWriter, r *http.Request, s meta.
 			Timezone:    "UTC",
 		}
 	}
+	if prof.Email == "" {
+		prof.Email = s.Email
+	}
 	hasAccount := p.accountProvider() != nil
-	writeJSON(w, http.StatusOK, map[string]any{"profile": prof, "role": s.Role, "provider": s.Provider, "canChangePassword": hasAccount, "canChangeEmail": hasAccount})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"profile":           prof,
+		"role":              s.Role,
+		"provider":          s.Provider,
+		"canChangePassword": hasAccount,
+		"canChangeEmail":    hasAccount,
+		"twoFactorEnabled":  s.TwoFactorEnabled,
+	})
 }
 
 func (p *Panel) handleProfilePatch(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -158,7 +169,9 @@ func (p *Panel) handleProfilePatch(w http.ResponseWriter, r *http.Request, s met
 	}
 	_ = p.meta.UpdateUserName(r.Context(), s.Username, name)
 	s.Name = name
-	_ = p.meta.PutSession(r.Context(), s)
+	if sess := fgauth.Session(r.Context()); sess != nil {
+		sess.Put("panel.name", name)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"profile": prof})
 }
 

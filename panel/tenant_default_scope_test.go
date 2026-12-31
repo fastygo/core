@@ -43,7 +43,7 @@ func newScopedFixture(t *testing.T) *scopedFixture {
 			t.Fatal(err)
 		}
 	}
-	p := New(svc, openMeta(t, ":memory:"), Config{Media: st, Dev: true, Tenancy: &Tenancy{
+	p, h := newInternalTestPanel(t, svc, openMeta(t, ":memory:"), Config{Media: st, Dev: true, Tenancy: &Tenancy{
 		Column: "team_id",
 		TenantScoped: map[string]bool{
 			"contacts":       false,
@@ -58,7 +58,7 @@ func newScopedFixture(t *testing.T) *scopedFixture {
 	if err := p.SeedRoles(ctx); err != nil {
 		t.Fatal(err)
 	}
-	f := &scopedFixture{t: t, svc: svc, p: p, h: p.Handler()}
+	f := &scopedFixture{t: t, svc: svc, p: p, h: h}
 	req := httptest.NewRequest(http.MethodPost, "/admin/api/auth/login", strings.NewReader(`{"username":"admin","password":"admin@123"}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

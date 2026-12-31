@@ -96,7 +96,8 @@ func TestSoftDeleteFailureBetweenSteps(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := openMeta(t, metaPath)
-			p := New(svc, m, Config{Dev: true, Media: st})
+			p, h := newInternalTestPanel(t, svc, m, Config{Dev: true, Media: st})
+	_ = h
 			s := meta.Session{Username: "admin", Role: "admin"}
 			res, err := p.Resource(ctx, "sales", "contacts")
 			if err != nil {

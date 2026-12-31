@@ -21,11 +21,7 @@ func TestTaxonomyRejectsParentCycles(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := openMeta(t, ":memory:")
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := &client{t: t, h: p.Handler()}
+	c, _, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
 	if code := c.login("admin", "admin@123"); code != 200 {
 		t.Fatalf("login %d", code)
 	}

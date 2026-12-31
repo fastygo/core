@@ -27,10 +27,7 @@ func TestLegacyMediaOrderAndRepair(t *testing.T) {
 	defer db.Close()
 	st := openCore(t)
 	svc := service.NewCoreService(st, st, st, st, st)
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
+	c0, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st})
 	files := map[string][]byte{}
 	times := []struct {
 		name string
@@ -59,7 +56,7 @@ func TestLegacyMediaOrderAndRepair(t *testing.T) {
 	if _, err := p.MigrateFileUploads(ctx, read); err != nil {
 		t.Fatal(err)
 	}
-	c := &client{t: t, h: p.Handler()}
+	c := c0
 	c.login("admin", "admin@123")
 	check := func() {
 		t.Helper()

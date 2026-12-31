@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"path"
@@ -28,6 +27,9 @@ import (
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/ports"
 	"github.com/fastygo/server/pkg/service"
+
+	fgauth "github.com/fastygo/auth"
+	lgauth "go.laravel.com/auth"
 
 	"github.com/fastygo/core/auth"
 	"github.com/fastygo/core/meta"
@@ -43,8 +45,14 @@ type Config struct {
 	Brand string
 	// Dev turns on development mode: the test login admin / admin@123 and demo helpers.
 	Dev bool
-	// Auth lists password providers. When nil, development mode adds the dev provider and production adds none.
-	Auth auth.Chain
+	// Users is the Entity v3 user provider from github.com/fastygo/auth.
+	Users *fgauth.Users
+	// Tokens is the Entity v3 API token guard from github.com/fastygo/auth.
+	Tokens *fgauth.TokenGuard
+	// Redirect is an optional OIDC redirect provider (such as Authfly).
+	Redirect auth.RedirectProvider
+	// SessionCookie overrides the session cookie name documented in OpenAPI (default "laravel_session").
+	SessionCookie string
 	// UI is the built Svelte app (index.html at its root).
 	UI fs.FS
 	// DataDir holds backup files; empty keeps backups in memory only.
@@ -102,7 +110,6 @@ type Panel struct {
 
 	mu         sync.Mutex
 	trashMu    sync.Mutex
-	attempts   map[string][]time.Time
 	piiUnflag  *PIIUnflag
 	extPlugins map[string]ExternalPlugin
 	aggregator Aggregator
@@ -147,7 +154,14 @@ type Panel struct {
 	apiRoutes []apiRoute
 }
 
-const sessionCookie = "adminity_session"
+const defaultSessionCookie = "laravel_session"
+
+func (p *Panel) sessionCookieName() string {
+	if p.cfg.SessionCookie != "" {
+		return p.cfg.SessionCookie
+	}
+	return defaultSessionCookie
+}
 
 // New builds the panel handler.
 func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
@@ -169,10 +183,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 			cfg.Backups = storage.NewMemory()
 		}
 	}
-	if cfg.Auth.Passwords == nil && cfg.Auth.Redirect == nil && cfg.Dev {
-		cfg.Auth.Passwords = []auth.PasswordProvider{auth.Dev{}}
-	}
-	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), logHTTP: logHTTP, log: slog.New(logTee{Handler: cfg.Logger.Handler(), meta: m}), attempts: map[string][]time.Time{}, extPlugins: map[string]ExternalPlugin{}}
+	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), logHTTP: logHTTP, log: slog.New(logTee{Handler: cfg.Logger.Handler(), meta: m}), extPlugins: map[string]ExternalPlugin{}}
 	for _, ep := range cfg.ExternalPlugins {
 		p.RegisterPlugin(ep)
 	}
@@ -270,13 +281,24 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 func (p *Panel) routes() {
 	base := p.cfg.Path
 	m := p.mux
-	for _, rt := range []string{"POST " + base + "/api/auth/login", "POST " + base + "/api/auth/logout", "GET " + base + "/api/auth/me", "GET " + base + "/api/auth/options"} {
+	for _, rt := range []string{
+		"POST " + base + "/api/auth/login",
+		"POST " + base + "/api/auth/logout",
+		"GET " + base + "/api/auth/me",
+		"GET " + base + "/api/auth/options",
+		"POST " + base + "/api/auth/two-factor-challenge",
+		"POST " + base + "/api/auth/forgot-password",
+		"POST " + base + "/api/auth/reset-password",
+	} {
 		p.recordRoute(rt, false, "")
 	}
 	m.HandleFunc("POST "+base+"/api/auth/login", p.handleLogin)
 	m.HandleFunc("POST "+base+"/api/auth/logout", p.handleLogout)
 	m.HandleFunc("GET "+base+"/api/auth/me", p.handleMe)
 	m.HandleFunc("GET "+base+"/api/auth/options", p.handleAuthOptions)
+	m.HandleFunc("POST "+base+"/api/auth/two-factor-challenge", p.handleTwoFactorChallenge)
+	m.HandleFunc("POST "+base+"/api/auth/forgot-password", p.handleForgotPassword)
+	m.HandleFunc("POST "+base+"/api/auth/reset-password", p.handleResetPassword)
 
 	p.api("GET "+base+"/api/openapi.json", p.handleOpenAPI)
 	p.api("GET "+base+"/api/contract", p.handleContract)
@@ -331,6 +353,10 @@ func (p *Panel) routes() {
 	p.api("PATCH "+base+"/api/profile", p.handleProfilePatch)
 	p.api("POST "+base+"/api/profile/password", p.handleProfilePassword)
 	p.api("POST "+base+"/api/profile/email", p.handleProfileEmail)
+	p.api("POST "+base+"/api/profile/two-factor/enable", p.handleTwoFactorEnable)
+	p.api("POST "+base+"/api/profile/two-factor/confirm", p.handleTwoFactorConfirm)
+	p.api("POST "+base+"/api/profile/two-factor/disable", p.handleTwoFactorDisable)
+	p.api("POST "+base+"/api/profile/two-factor/recovery-codes", p.handleTwoFactorRecoveryCodes)
 	p.api("POST "+base+"/api/plugins/mcp/call", p.handleMCPCall)
 	p.api("GET "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
 	p.api("POST "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
@@ -522,106 +548,141 @@ func (p *Panel) allowedDatasets(ctx context.Context) []string {
 	return base
 }
 
-func (p *Panel) session(r *http.Request) (meta.Session, bool) {
-	c, err := r.Cookie(sessionCookie)
-	if err != nil || c.Value == "" {
+func (p *Panel) sessionFromContext(ctx context.Context) (meta.Session, bool) {
+	sess := fgauth.Session(ctx)
+	if sess == nil {
 		return meta.Session{}, false
 	}
-	s, err := p.meta.Session(r.Context(), hashToken(c.Value))
-	if err != nil {
+	u := lgauth.User[fgauth.User](ctx)
+	if u == nil {
 		return meta.Session{}, false
 	}
-	if err := p.meta.TouchSession(r.Context(), s.TokenHash, time.Now(), p.idleTimeout()); err != nil {
-		return meta.Session{}, false
+	username := u.Name
+	if username == "" {
+		username = u.Email
 	}
-	if assigned, err := p.meta.UserRole(r.Context(), s.Username); err == nil && assigned != "" {
-		s.Role = assigned
+	name := username
+	if customName, ok := sess.Value[string]("panel.name"); ok && customName != "" {
+		name = customName
 	}
-	return s, true
-}
-
-func (p *Panel) handleAuthOptions(w http.ResponseWriter, r *http.Request) {
-	names := []string{}
-	for _, pr := range p.cfg.Auth.Passwords {
-		names = append(names, pr.Name())
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"password": names, "redirect": p.cfg.Auth.Redirect != nil, "dev": p.cfg.Dev})
-}
-
-func (p *Panel) tooManyAttempts(key string) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	cut := time.Now().Add(-time.Minute)
-	kept := p.attempts[key][:0]
-	for _, t := range p.attempts[key] {
-		if t.After(cut) {
-			kept = append(kept, t)
+	role := u.Role
+	imp, _ := sess.Value[string]("panel.impersonator")
+	if imp != "" {
+		if impUser, ok := sess.Value[string]("panel.impersonate_user"); ok && impUser != "" {
+			username = impUser
+			name = impUser
+		}
+		if impRole, ok := sess.Value[string]("panel.impersonate_role"); ok && impRole != "" {
+			role = impRole
 		}
 	}
-	p.attempts[key] = kept
-	return len(kept) >= 10
+	if assigned, err := p.meta.UserRole(ctx, username); err == nil && assigned != "" {
+		role = assigned
+	}
+	tenantID, _ := sess.Value[string]("panel.tenant")
+	csrf := sess.Token()
+	if csrf == "" {
+		csrf = randomToken(24)
+		sess.Put("_token", csrf)
+	}
+	return meta.Session{
+		TokenHash:        sess.ID(),
+		UserID:           u.ID,
+		Username:         username,
+		Email:            u.Email,
+		Name:             name,
+		Role:             role,
+		Provider:         u.Provider,
+		Impersonator:     imp,
+		TenantID:         tenantID,
+		CSRF:             csrf,
+		TwoFactorEnabled: u.TwoFactorCredentials() != nil,
+	}, true
 }
 
-func (p *Panel) noteAttempt(key string) {
-	p.mu.Lock()
-	p.attempts[key] = append(p.attempts[key], time.Now())
-	p.mu.Unlock()
+func (p *Panel) session(r *http.Request) (meta.Session, bool) {
+	ctx := r.Context()
+	sess := fgauth.Session(ctx)
+	if sess == nil {
+		return meta.Session{}, false
+	}
+	u := lgauth.User[fgauth.User](ctx)
+	if u == nil {
+		return meta.Session{}, false
+	}
+	if !meta.CheckIdle(sess, time.Now(), p.idleTimeout()) {
+		if wr := fgauth.WebRequest(ctx); wr != nil {
+			_ = lgauth.Logout(wr)
+		}
+		return meta.Session{}, false
+	}
+	return p.sessionFromContext(ctx)
+}
+
+func (p *Panel) handleAuthOptions(w http.ResponseWriter, _ *http.Request) {
+	names := []string{}
+	if p.cfg.Users != nil {
+		names = append(names, "local")
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"password":      names,
+		"redirect":      p.cfg.Redirect != nil,
+		"dev":           p.cfg.Dev,
+		"remember":      p.cfg.Users != nil,
+		"twoFactor":     p.cfg.Users != nil,
+		"passwordReset": p.cfg.Users != nil,
+	})
 }
 
 func (p *Panel) handleLogin(w http.ResponseWriter, r *http.Request) {
+	wr := fgauth.WebRequest(r.Context())
+	if wr == nil || p.cfg.Users == nil {
+		writeErr(w, http.StatusForbidden, "disabled", "Sign-in is not configured.")
+		return
+	}
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Remember bool   `json:"remember"`
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
 		return
 	}
-	ip := r.RemoteAddr
-	if host, _, err := net.SplitHostPort(ip); err == nil && host != "" {
-		ip = host
-	}
-	if p.tooManyAttempts(ip) {
-		writeErr(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a minute.")
-		return
-	}
-	id, provider, err := p.cfg.Auth.Authenticate(r.Context(), strings.TrimSpace(body.Username), body.Password)
+	err := lgauth.Attempt(wr, strings.TrimSpace(body.Username), body.Password, body.Remember)
 	if err != nil {
-		p.noteAttempt(ip)
-		if errors.Is(err, auth.ErrDisabled) {
-			writeErr(w, http.StatusForbidden, "disabled", "Production sign-in is not available until Authfly is connected. Only the development login exists.")
+		if errors.Is(err, lgauth.ErrTwoFactorRequired) {
+			writeJSON(w, http.StatusAccepted, map[string]any{"twoFactorRequired": true})
+			return
+		}
+		if isRateLimitErr(err) {
+			writeErr(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a minute.")
 			return
 		}
 		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "These credentials do not match.")
 		return
 	}
-	role := id.Role
-	if assigned, err := p.meta.UserRole(r.Context(), id.Username); err == nil && assigned != "" {
-		role = assigned
+	for _, k := range []string{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role", "panel.name"} {
+		wr.Session().Forget(k)
 	}
-	token := randomToken(32)
-	s := meta.Session{
-		TokenHash: hashToken(token), UserID: id.ID, Username: id.Username, Name: id.Name, Role: role,
-		Provider: provider, CSRF: randomToken(24), ExpiresAt: time.Now().Add(12 * time.Hour),
-	}
-	if err := p.meta.PutSession(r.Context(), s); err != nil {
-		coreErr(w, err)
+	meta.TouchIdle(wr.Session(), time.Now())
+	s, ok := p.sessionFromContext(wr.Context())
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "These credentials do not match.")
 		return
 	}
-	if err := p.meta.StartSessionSecurity(r.Context(), s.TokenHash, time.Now()); err != nil {
-		_ = p.meta.DeleteSession(r.Context(), s.TokenHash)
-		coreErr(w, err)
+	ctx, status, code, msg := p.resolveTenant(r.WithContext(wr.Context()), s)
+	if status != 0 {
+		writeErr(w, status, code, msg)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, Expires: s.ExpiresAt})
-	writeJSON(w, http.StatusOK, p.me(r.Context(), s))
+	writeJSON(w, http.StatusOK, p.me(ctx, s))
 }
 
 func (p *Panel) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
-		_ = p.meta.DeleteSession(r.Context(), hashToken(c.Value))
+	if wr := fgauth.WebRequest(r.Context()); wr != nil {
+		_ = lgauth.Logout(wr)
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -667,6 +728,9 @@ func (p *Panel) me(ctx context.Context, s meta.Session) map[string]any {
 
 // resources lists every resource the panel knows, derived from dataset schemas.
 func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
+	if p.svc == nil {
+		return nil, nil
+	}
 	if p.cfg.Tenancy != nil && p.cfg.Tenancy.Column != "" && tenantOf(ctx) != nil {
 		p.syncTenantCollections(ctx)
 	}

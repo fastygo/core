@@ -52,11 +52,7 @@ func TestUploadLimitMediaRecordsAndBlobGC(t *testing.T) {
 	svc := service.NewCoreService(st, st, st, st, st)
 	m := openMeta(t, ":memory:")
 	del := &deletingBlobs{}
-	p := panel.New(svc, m, panel.Config{Dev: true, Media: st, MaxUploadBytes: 1 << 20, BlobDeleter: del})
-	if err := p.SeedRoles(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := &client{t: t, h: p.Handler()}
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: true, Media: st, MaxUploadBytes: 1 << 20, BlobDeleter: del})
 	c.login("admin", "admin@123")
 
 	rec, _ := uploadFile(t, c, "a.png", pngBytes)

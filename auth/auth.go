@@ -1,17 +1,17 @@
-// Package auth defines the panel's authentication port and the development provider.
-//
-// The panel only depends on Provider, so a later Authfly (OIDC) adapter plugs in
-// without touching the panel. The development provider accepts the fixed test
-// account admin / admin@123 and exists only when development mode is on.
+// Package auth defines the panel's authentication ports on top of
+// github.com/fastygo/auth and Laravel Go (go.laravel.com).
 package auth
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
+	"strings"
+
+	fgauth "github.com/fastygo/auth"
+	"go.laravel.com/hash"
 )
 
-// ErrInvalidCredentials is returned when a sign-in is refused.
+// ErrInvalidCredentials is returned when a sign-in or password check is refused.
 var ErrInvalidCredentials = errors.New("invalid credentials")
 
 // ErrDisabled is returned when no provider can sign users in.
@@ -25,21 +25,15 @@ type Identity struct {
 	Role     string `json:"role"`
 }
 
-// Provider authenticates people. Password providers implement PasswordProvider;
-// redirect providers (OIDC, such as Authfly) will implement RedirectProvider.
+// Provider authenticates people. Redirect providers (OIDC, such as Authfly)
+// implement RedirectProvider.
 type Provider interface {
-	// Name identifies the provider, e.g. "dev" or "authfly".
+	// Name identifies the provider, e.g. "local" or "authfly".
 	Name() string
 }
 
-// PasswordProvider checks a username and password.
-type PasswordProvider interface {
-	Provider
-	Authenticate(ctx context.Context, username, password string) (Identity, error)
-}
-
-// AccountProvider is an optional port implemented by identity providers (such as Authfly)
-// that support self-service password and email changes requiring current-password verification.
+// AccountProvider is implemented by identity providers that support self-service
+// password and email changes requiring current-password verification.
 type AccountProvider interface {
 	ChangePassword(ctx context.Context, username, currentPassword, newPassword string) error
 	ChangeEmail(ctx context.Context, username, currentPassword, newEmail string) error
@@ -52,47 +46,47 @@ type RedirectProvider interface {
 	Exchange(ctx context.Context, code, nonce string) (Identity, error)
 }
 
-// DevUsername and DevPassword are the documented test credentials.
-const (
-	DevUsername = "admin"
-	DevPassword = "admin@123"
-)
-
-// Dev is the development-only password provider.
-type Dev struct{}
-
-// Name implements Provider.
-func (Dev) Name() string { return "dev" }
-
-// Authenticate implements PasswordProvider with a constant-time comparison.
-func (Dev) Authenticate(_ context.Context, username, password string) (Identity, error) {
-	u := subtle.ConstantTimeCompare([]byte(username), []byte(DevUsername))
-	p := subtle.ConstantTimeCompare([]byte(password), []byte(DevPassword))
-	if u&p != 1 {
-		return Identity{}, ErrInvalidCredentials
-	}
-	return Identity{ID: "dev:admin", Username: DevUsername, Name: "Admin", Role: "admin"}, nil
+// UsersAccountProvider implements AccountProvider over fastygo/auth's Entity v3
+// Users provider using Laravel Go's hash package.
+type UsersAccountProvider struct {
+	Users *fgauth.Users
 }
 
-// Chain tries password providers in order.
-type Chain struct {
-	Passwords []PasswordProvider
-	Redirect  RedirectProvider
+// NewUsersAccountProvider returns an AccountProvider backed by users.
+func NewUsersAccountProvider(users *fgauth.Users) *UsersAccountProvider {
+	return &UsersAccountProvider{Users: users}
 }
 
-// Authenticate tries each password provider.
-func (c Chain) Authenticate(ctx context.Context, username, password string) (Identity, string, error) {
-	if len(c.Passwords) == 0 {
-		return Identity{}, "", ErrDisabled
+// ChangePassword verifies currentPassword and hashes and stores newPassword.
+func (a *UsersAccountProvider) ChangePassword(ctx context.Context, login, currentPassword, newPassword string) error {
+	if a == nil || a.Users == nil {
+		return ErrDisabled
 	}
-	for _, p := range c.Passwords {
-		id, err := p.Authenticate(ctx, username, password)
-		if err == nil {
-			return id, p.Name(), nil
-		}
-		if !errors.Is(err, ErrInvalidCredentials) {
-			return Identity{}, "", err
-		}
+	u, err := a.Users.FindForLogin(ctx, strings.TrimSpace(login))
+	if err != nil {
+		return err
 	}
-	return Identity{}, "", ErrInvalidCredentials
+	if u == nil || u.AuthPassword() == "" || !hash.Check(currentPassword, u.AuthPassword()) {
+		return ErrInvalidCredentials
+	}
+	hashed, err := hash.Hasher{}.Make(newPassword)
+	if err != nil {
+		return err
+	}
+	return a.Users.UpdatePassword(ctx, u, hashed)
+}
+
+// ChangeEmail verifies currentPassword and updates the user's email address.
+func (a *UsersAccountProvider) ChangeEmail(ctx context.Context, login, currentPassword, newEmail string) error {
+	if a == nil || a.Users == nil {
+		return ErrDisabled
+	}
+	u, err := a.Users.FindForLogin(ctx, strings.TrimSpace(login))
+	if err != nil {
+		return err
+	}
+	if u == nil || u.AuthPassword() == "" || !hash.Check(currentPassword, u.AuthPassword()) {
+		return ErrInvalidCredentials
+	}
+	return a.Users.UpdateEmail(ctx, u, newEmail)
 }

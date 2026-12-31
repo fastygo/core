@@ -63,9 +63,7 @@ func TestColumnTenancySharedCollectionReadsIsolated(t *testing.T) {
 			return []panel.Tenant{{ID: "alpha", Name: "Alpha"}, {ID: "beta", Name: "Beta"}}
 		}}
 	}
-	p := panel.New(svc, m, panel.Config{Media: st, Dev: true, Tenancy: tenancy()})
-	must(p.SeedRoles(ctx))
-	c := &client{t: t, h: p.Handler()}
+	c, p, _ := newTestPanel(t, svc, m, panel.Config{Media: st, Dev: true, Tenancy: tenancy()})
 	c.login("admin", "admin@123")
 
 	body := func(cc *client, path string) (int, string) {
