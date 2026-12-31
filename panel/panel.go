@@ -75,7 +75,7 @@ type Config struct {
 	Logger *slog.Logger
 	// Version is shown by the health plugin.
 	Version string
-	// IdleTimeout sets the inactivity timeout exposed to the panel UI. Default 30m.
+	// IdleTimeout ends a session after this period without requests. Default 30m.
 	IdleTimeout time.Duration
 	// ConfirmTTL sets how long password re-confirmation remains valid. Default 15m.
 	ConfirmTTL time.Duration
@@ -93,7 +93,7 @@ type Panel struct {
 	mu         sync.Mutex
 	trashMu    sync.Mutex
 	attempts   map[string][]time.Time
-	confirmed  map[string]time.Time
+	piiUnflag  *PIIUnflag
 	extPlugins map[string]ExternalPlugin
 	aggregator Aggregator
 	dashboards []Dashboard
@@ -208,8 +208,12 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 			writeErr(w, status, code, msg)
 			return
 		}
+		r = r.WithContext(ctx)
+		if !p.sensitiveRoute(w, r, s, pattern) {
+			return
+		}
 		lw := &statusWriter{ResponseWriter: w}
-		h(lw, r.WithContext(ctx), s)
+		h(lw, r, s)
 		if lw.status >= 500 {
 			_ = p.meta.WriteLog(context.WithoutCancel(ctx), activeTenantID(ctx), "error", r.Method+" "+r.URL.Path+" failed", map[string]any{"status": lw.status})
 		}
@@ -291,6 +295,8 @@ func (p *Panel) routes() {
 	p.api("POST "+base+"/api/notifications/read-all", p.handleNotificationReadAll)
 	p.api("POST "+base+"/api/resources/{dataset}/{collection}/actions/{name}", p.handleResourceAction)
 	p.api("POST "+base+"/api/resources/{dataset}/{collection}/records/{id}/actions/{name}", p.handleRowAction)
+	p.api("GET "+base+"/api/pii/unflag", p.handlePIIUnflagGet)
+	p.api("POST "+base+"/api/pii/unflag", p.handlePIIUnflagPost)
 	p.api("GET "+base+"/api/settings", p.handleSettingsGet)
 	p.api("PATCH "+base+"/api/settings", p.handleSettingsPatch)
 	p.api("GET "+base+"/api/profile", p.handleProfileGet)
@@ -491,6 +497,9 @@ func (p *Panel) session(r *http.Request) (meta.Session, bool) {
 	if err != nil {
 		return meta.Session{}, false
 	}
+	if err := p.meta.TouchSession(r.Context(), s.TokenHash, time.Now(), p.idleTimeout()); err != nil {
+		return meta.Session{}, false
+	}
 	if assigned, err := p.meta.UserRole(r.Context(), s.Username); err == nil && assigned != "" {
 		s.Role = assigned
 	}
@@ -562,6 +571,11 @@ func (p *Panel) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Provider: provider, CSRF: randomToken(24), ExpiresAt: time.Now().Add(12 * time.Hour),
 	}
 	if err := p.meta.PutSession(r.Context(), s); err != nil {
+		coreErr(w, err)
+		return
+	}
+	if err := p.meta.StartSessionSecurity(r.Context(), s.TokenHash, time.Now()); err != nil {
+		_ = p.meta.DeleteSession(r.Context(), s.TokenHash)
 		coreErr(w, err)
 		return
 	}
@@ -668,21 +682,16 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		coreErr(w, err)
 		return
 	}
-	visible := []schema.Resource{}
-	for _, res := range rs {
-		if p.Can(r.Context(), s.Role, res.Key(), "read") {
-			visible = append(visible, res)
-		}
-	}
+	visible := p.visibleResources(r.Context(), s, rs)
 	counts, _ := p.meta.TrashCounts(r.Context(), activeTenantID(r.Context()))
 	resp := map[string]any{
-		"brand":     p.cfg.Brand,
-		"path":      p.cfg.Path,
-		"dev":       p.cfg.Dev,
-		"resources": visible,
-		"plugins":   p.pluginList(r.Context(), s),
-		"trash":     counts,
-		"me":        p.me(r.Context(), s),
+		"brand":              p.cfg.Brand,
+		"path":               p.cfg.Path,
+		"dev":                p.cfg.Dev,
+		"resources":          visible,
+		"plugins":            p.pluginList(r.Context(), s),
+		"trash":              counts,
+		"me":                 p.me(r.Context(), s),
 		"timezone":           p.profileTimezone(r.Context(), s),
 		"idleTimeoutSeconds": int(p.idleTimeout().Seconds()),
 	}

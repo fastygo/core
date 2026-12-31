@@ -8,6 +8,7 @@ type Json = Record<string, any>;
 export interface PanelContractResource {
   dataset: string;
   collection: string;
+  fields?: Array<{ name: string }> | null;
   actions?: Array<{ name: string; scope?: string; label?: string }>;
 }
 
@@ -45,33 +46,116 @@ export interface CompileScreenOptions {
   repoRoot?: string;
   outDir?: string;
   contract?: PanelContract;
+  customRoutes?: string[];
 }
 
-export function validateSpecAgainstContract(spec: Json, contract: PanelContract, label = "spec"): string[] {
-  const errors: string[] = [];
-  const resourceKeys = new Set(contract.resources.map((r) => r.dataset + "/" + r.collection));
-  const route = typeof spec.route === "string" ? spec.route : "";
-  const routeMatch = /^\/r\/([^/:]+)\/([^/:]+)(?:\/|$)/.exec(route);
-  if (routeMatch && contract.resources.length > 0) {
-    const key = routeMatch[1] + "/" + routeMatch[2];
-    if (!resourceKeys.has(key)) {
-      errors.push(`${label}: route "${route}" references unknown resource "${key}" not in panel contract`);
-    }
+export function validateContract(contract: any): PanelContract {
+  if (!contract || typeof contract !== "object" || contract.version !== 1 ||
+      !Array.isArray(contract.routes) || contract.routes.length === 0) {
+    throw new Error("Invalid panel contract: expected version 1 with registered API routes");
   }
-  const knownOps = new Set((contract.routes ?? []).map((r) => r.operationId));
-  if (knownOps.size > 0) {
-    for (const [k, def] of Object.entries<any>(spec.data ?? {})) {
-      if (def?.operation && !knownOps.has(String(def.operation))) {
-        errors.push(`${label}: data.${k} references unknown operation "${def.operation}" not in panel contract`);
+  for (const key of ["resources", "actions"]) {
+    if (contract[key] == null) throw new Error("Invalid panel contract: missing " + key);
+    if (!Array.isArray(contract[key])) throw new Error("Invalid panel contract: " + key + " must be an array");
+  }
+  return contract as PanelContract;
+}
+
+export function validateSpecAgainstContract(spec: Json, contract: PanelContract, label = "spec", customRoutes: string[] = []): string[] {
+  const errors: string[] = [];
+  const resources = new Map(contract.resources.map((r) => [r.dataset + "/" + r.collection, r]));
+  const datasets = new Set(contract.resources.map((r) => r.dataset));
+  const route = typeof spec.route === "string" ? spec.route : "";
+  const custom = new Set(customRoutes);
+  if (spec.customRoute === true && route) custom.add(route);
+
+  const checkRoute = (value: string, where: string) => {
+    const m = /^\/r\/([^/]+)\/([^/]+)(?:\/|$)/.exec(value);
+    if (!m) return;
+    const [, ds, col] = m;
+    if (custom.has(value)) {
+      if (!datasets.has(ds)) errors.push(label + ": " + where + ' references unknown dataset "' + ds + '" not in panel contract');
+      return;
+    }
+    if (ds === ":dataset" && col === ":collection") return;
+    if (!resources.has(ds + "/" + col)) {
+      errors.push(label + ": " + where + ' "' + value + '" references unknown resource "' + ds + "/" + col + '" not in panel contract');
+    }
+  };
+  if (route) checkRoute(route, "route");
+
+  const routeMatch = /^\/r\/([^/:]+)\/([^/:]+)(?:\/|$)/.exec(route);
+  const activeDataset = routeMatch?.[1];
+  const ops = new Set((contract.routes ?? []).map((r) => r.operationId));
+
+  const checkData = (def: any, where: string) => {
+    if (!def || !def.operation) {
+      errors.push(label + ": " + where + " has no operation");
+      return;
+    }
+    const op = String(def.operation);
+    if (!ops.has(op)) {
+      errors.push(label + ": " + where + ' references unknown operation "' + op + '" not in panel contract');
+    }
+    if (!/^(get|post|patch|put|delete)_api_(resources|modules)_/.test(op)) return;
+    const params = def.params ?? {};
+    const known = (v: any, isDataset: boolean): string | undefined => {
+      if (typeof v === "string") return v;
+      if (isDataset && v && typeof v === "object" && typeof v.$ === "string" && v.$.endsWith(".dataset")) return activeDataset;
+      return undefined;
+    };
+    const ds = known(params.dataset, true);
+    const col = typeof params.collection === "string" ? params.collection : undefined;
+    if (ds !== undefined && !datasets.has(ds)) {
+      errors.push(label + ": " + where + ' references unknown dataset "' + ds + '" not in panel contract');
+      return;
+    }
+    if (!/^(get|post|patch|put|delete)_api_resources_/.test(op)) return;
+    let matches = contract.resources.filter((r) => (ds === undefined || r.dataset === ds) && (col === undefined || r.collection === col));
+    if (matches.length === 0) {
+      errors.push(label + ": " + where + ' references unknown resource "' + (ds ?? "*") + "/" + (col ?? "*") + '" not in panel contract');
+      return;
+    }
+    for (const key of Object.keys(params)) {
+      if (!key.startsWith("filter.")) continue;
+      const field = key.slice(7).split(".")[0];
+      const withFields = matches.filter((r) => r.fields != null);
+      if (withFields.length && !withFields.some((r) => r.fields!.some((f) => f.name === field)) &&
+          !["id", "createdAt", "updatedAt"].includes(field)) {
+        errors.push(label + ": " + where + ' filters unknown field "' + field + '" not in panel contract');
       }
     }
-    for (const [k, def] of Object.entries<any>(spec.actions ?? {})) {
-      if (def?.type === "api" && def.operation && !knownOps.has(String(def.operation))) {
-        errors.push(`${label}: actions.${k} references unknown operation "${def.operation}" not in panel contract`);
-      }
+    const rowAction = op === "post_api_resources_dataset_collection_records_id_actions_name";
+    const headerAction = op === "post_api_resources_dataset_collection_actions_name";
+    if ((rowAction || headerAction) && typeof params.name === "string") {
+      const found = matches.some((r) => (contract.actions ?? []).some((a) =>
+        a.name === params.name && a.scope === (rowAction ? "row" : a.scope) &&
+        (!a.dataset || a.dataset === r.dataset) && (!a.collection || a.collection === r.collection)));
+      if (!found) errors.push(label + ": " + where + ' references unknown action "' + params.name + '" not in panel contract');
     }
+    if (op === "post_api_resources_dataset_collection_bulk" && typeof params.action === "string" &&
+        !["delete", "restore", "forceDelete", "update"].includes(params.action)) {
+      errors.push(label + ": " + where + ' references unknown bulk action "' + params.action + '"');
+    }
+  };
+
+  for (const [k, def] of Object.entries<any>(spec.data ?? {})) checkData(def, "data." + k);
+  for (const [k, def] of Object.entries<any>(spec.actions ?? {})) {
+    if (def?.type === "api" || def?.operation) checkData(def, "actions." + k);
+    else if (def?.type === "navigate" && typeof def.route === "string") checkRoute(def.route, "actions." + k + " route");
   }
   return errors;
+}
+
+const bindingMarker = "fastygo-contract-bindings:";
+
+function contractBindings(spec: Json): string {
+  const value = JSON.stringify({
+    id: spec.id, route: spec.route ?? "", customRoute: spec.customRoute === true,
+    data: spec.data ?? {}, actions: spec.actions ?? {},
+  });
+  // Encode dashes and angle brackets so the JSON cannot terminate the HTML comment.
+  return "<!-- " + bindingMarker + encodeURIComponent(value) + " -->";
 }
 
 export interface CompiledScreen {
@@ -763,12 +847,23 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
 }
 
 export function compileScreen(opts: CompileScreenOptions): CompiledScreen {
+  const compiled = compileScreenCode(opts);
+  if (opts.contract) {
+    const marker = contractBindings({ ...opts.spec, id: compiled.id });
+    const i = compiled.code.indexOf("<script");
+    compiled.code = compiled.code.slice(0, i) + marker + "\n" + compiled.code.slice(i);
+  }
+  return compiled;
+}
+
+function compileScreenCode(opts: CompileScreenOptions): CompiledScreen {
   widgetCounter = 0;
   currentCustomImports = new Map<string, string>();
   currentRepoRoot = opts.repoRoot ?? "";
   currentOutDir = opts.outDir ?? "";
   if (opts.contract) {
-    const errs = validateSpecAgainstContract(opts.spec, opts.contract, basename(opts.specPath));
+    validateContract(opts.contract);
+    const errs = validateSpecAgainstContract(opts.spec, opts.contract, basename(opts.specPath), opts.customRoutes);
     if (errs.length) throw new Error(errs.join("\n"));
   }
   const { spec, i18n = {}, runtimeImport = "@adminity/core-web/lib/compose", inlineList = false } = opts;
@@ -890,12 +985,27 @@ export function compileManifestScreens(manifestPath: string, outDir: string, che
     if (existsSync(p)) i18n[locale] = JSON.parse(readFileSync(p, "utf8"));
   }
 
-  const compiled: CompiledScreen[] = [];
-  for (const rel of (manifest.screens ?? []) as string[]) {
+  const contract: PanelContract | undefined = contractPath !== undefined
+    ? validateContract(JSON.parse(readFileSync(resolve(contractPath), "utf8")))
+    : undefined;
+  const specs = ((manifest.screens ?? []) as string[]).map((rel) => {
     const specPath = resolve(repoRoot, rel);
-    const spec = JSON.parse(readFileSync(specPath, "utf8"));
-    const contract: PanelContract | undefined = contractPath ? JSON.parse(readFileSync(resolve(contractPath), "utf8")) : undefined;
-    compiled.push(compileScreen({ specPath, spec, i18n, repoRoot, outDir, contract }));
+    return { specPath, spec: JSON.parse(readFileSync(specPath, "utf8")) as Json };
+  });
+  const customRoutes = specs.filter((x) => x.spec.customRoute === true && x.spec.route).map((x) => String(x.spec.route));
+  if (contract) {
+    const errors = specs.flatMap((x) => validateSpecAgainstContract(x.spec, contract, basename(x.specPath), customRoutes));
+    const seen = new Set<string>();
+    for (const x of specs) {
+      const id = String(x.spec.id ?? basename(x.specPath, ".json"));
+      if (seen.has(toPascal(id))) errors.push(basename(x.specPath) + ": duplicate screen " + id);
+      seen.add(toPascal(id));
+    }
+    if (errors.length) throw new Error(errors.join("\n"));
+  }
+  const compiled: CompiledScreen[] = [];
+  for (const { specPath, spec } of specs) {
+    compiled.push(compileScreen({ specPath, spec, i18n, repoRoot, outDir, contract, customRoutes }));
   }
 
   const regLines = [
@@ -926,7 +1036,90 @@ export function compileManifestScreens(manifestPath: string, outDir: string, che
       writeFileSync(target, content);
     }
   }
+  if (contract && diffs.length === 0) {
+    const errors = validateGeneratedScreens(outDir, compiled.map((c) => c.fileName), contract, customRoutes);
+    for (const [name, content] of expected) {
+      const target = join(outDir, name);
+      if (!existsSync(target) || readFileSync(target, "utf8") !== content) {
+        errors.push(name + ": generated file differs from the compiled specification");
+      }
+    }
+    if (errors.length) throw new Error(errors.join("\n"));
+  }
   return { files: [...expected.keys()].sort(), diffs };
+}
+
+function readJSONObject(code: string, variable: string): any {
+  const marker = "const " + variable + " = ";
+  const start = code.indexOf(marker);
+  if (start < 0) throw new Error("missing " + variable);
+  let i = start + marker.length;
+  const begin = i;
+  let depth = 0, quoted = false, escaped = false;
+  for (; i < code.length; i++) {
+    const c = code[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === "{" || c === "[") depth++;
+    else if (c === "}" || c === "]") {
+      depth--;
+      if (depth === 0) return JSON.parse(code.slice(begin, i + 1));
+    }
+  }
+  throw new Error("unterminated " + variable);
+}
+
+// Reads the generated files from disk and validates the bindings they contain.
+export function validateGeneratedScreens(outDir: string, files: string[], contract: PanelContract, customRoutes: string[] = []): string[] {
+  const errors: string[] = [];
+  const registryPath = join(outDir, "registry.ts");
+  if (!existsSync(registryPath)) return ["registry.ts: generated registry is missing"];
+  const registry = readFileSync(registryPath, "utf8");
+  for (const file of files) {
+    const target = join(outDir, file);
+    if (!existsSync(target)) {
+      errors.push(file + ": generated screen is missing");
+      continue;
+    }
+    try {
+      const code = readFileSync(target, "utf8");
+      const line = code.split("\n").find((l) => l.startsWith("<!-- " + bindingMarker));
+      if (!line || !line.endsWith(" -->")) throw new Error("missing contract bindings");
+      const spec = JSON.parse(decodeURIComponent(line.slice(5 + bindingMarker.length, -4)));
+      errors.push(...validateSpecAgainstContract(spec, contract, file, customRoutes));
+      const component = file.replace(/\.svelte$/, "");
+      if (!registry.includes('import ' + component + ' from "./' + file + '";')) {
+        errors.push(file + ": generated registry does not import this screen");
+      }
+      if (spec.route) {
+        const entry = registry.split("\n").find((l) => l.includes("route: " + jsStr(spec.route) + ",") && l.includes("component: " + component));
+        if (!entry) errors.push(file + ": generated registry route does not match " + spec.route);
+      }
+      if (code.includes("<List ")) {
+        const ds = /const dataset = \$derived\(routeParams\.dataset \|\| ("(?:[^"\\]|\\.)*")\);/.exec(code);
+        const col = /const collection = \$derived\(routeParams\.collection \|\| ("(?:[^"\\]|\\.)*")\);/.exec(code);
+        if (!ds || !col) throw new Error("cannot read generated list resource");
+        const resource = "/r/" + JSON.parse(ds[1]) + "/" + JSON.parse(col[1]);
+        if (resource !== spec.route) errors.push(file + ": generated list resource " + resource + " does not match " + spec.route);
+        errors.push(...validateSpecAgainstContract({ route: resource }, contract, file));
+      } else {
+        const actual = {
+          route: JSON.parse(/const screenRoute = (.*);/.exec(code)?.[1] ?? '""'),
+          customRoute: spec.customRoute,
+          data: readJSONObject(code, "screenData"),
+          actions: readJSONObject(code, "screenActions"),
+        };
+        if (actual.route !== spec.route) errors.push(file + ": generated screen route does not match its bindings");
+        errors.push(...validateSpecAgainstContract(actual, contract, file, customRoutes));
+      }
+    } catch (err) {
+      errors.push(file + ": " + (err instanceof Error ? err.message : String(err)));
+    }
+  }
+  return [...new Set(errors)];
 }
 
 const CORE_SCREEN_RUNTIME: Record<string, { component: string; importPath: string; props: string; routes?: string[] }> = {

@@ -1038,6 +1038,82 @@
         ]
       }
     },
+    "/admin/api/pii/unflag": {
+      "get": {
+        "operationId": "get_api_pii_unflag",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Panel API route",
+        "tags": [
+          "panel"
+        ]
+      },
+      "post": {
+        "operationId": "post_api_pii_unflag",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Panel API route",
+        "tags": [
+          "panel"
+        ]
+      }
+    },
     "/admin/api/plugins/backups": {
       "get": {
         "operationId": "get_api_plugins_backups",

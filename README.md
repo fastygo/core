@@ -12,7 +12,7 @@ Dependency direction:
 fastygo/server  <-  fastygo/core  <-  adminity (starter) + fastygo/crm / fastygo/cms (domain modules)
 ```
 
-The admin core carries 1:1 feature parity with [Tungsten](https://github.com/tungstengo/tungsten). Domain modules add
+The admin core aims at 1:1 feature parity with [Tungsten](https://github.com/tungstengo/tungsten); see [the parity matrix](docs/parity-tungsten.md) for the current status. Domain modules add
 scenarios (CRM, CMS, PIM) as Entity v3 schemas, workflows and screen specifications; see
 [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md).
 
@@ -75,6 +75,56 @@ Frontend: add the workspace packages as dependencies (for now through a git or w
 
 A starter keeps only its module screen specs in `design/modules/<module>/`, its module code and, optionally, its own skin
 on top of the core tokens.
+
+## Generator CLI and schema-first pipeline
+
+Admin screens are generated at build time. Entity v3 schemas define resources and fields, and screen specifications
+define routes, data sources, actions and views. The core generator compiles those specifications into Svelte 5
+components, Vite bundles them, and the application embeds the bundle in its Go binary with \`go:embed\`.
+
+1. Define an Entity v3 schema for each domain collection in the data core.
+2. Add screen specifications (\`en\` and \`ru\` translations) and list them in
+   \`design/modules/<module>/manifest.json\`. Paths in the manifest are relative to the application root.
+3. Export the full build-time contract with \`panel.ContractJSON(ctx)\`. It contains resources, custom actions,
+   API operations and plugins. The HTTP endpoint \`GET <base>/api/contract\` returns only what the signed-in caller
+   may access.
+4. Run the generator with that contract. It validates the specifications and then the generated files read back from
+   disk. An unknown resource, operation, action or filter field, or a malformed contract, fails the build before Vite
+   runs.
+5. Embed the resulting bundle in the Go application.
+
+\`fastygo-compose\` (\`tools/compose/cli.ts\`) commands:
+
+\`\`\`sh
+# Generate design CSS from packages/specs/design
+bun tools/compose/cli.ts design [--check]
+
+# Generate the core screens from packages/specs/screens
+bun tools/compose/cli.ts core-screens [--check]
+
+# Generate or check an application's module screens
+bun tools/compose/cli.ts screens --manifest design/modules/<module>/manifest.json \
+  --out web/generated/<module> --contract /tmp/contract.json [--check]
+
+# Generate all screens and bundle the panel; --mode check and --mode test run svelte-check and Vitest
+bun tools/compose/cli.ts build --out cmd/app/dist --manifest design/modules/<module>/manifest.json \
+  --contract /tmp/contract.json [--generated web/generated/<module>] [--mode build|check|test]
+\`\`\`
+
+An application pinned to core invokes the same CLI at
+\`node_modules/@fastygo/core-workspace/tools/compose/cli.ts\`.
+
+Generated screens are gitignored and must not be edited by hand. Change the schema or specification instead.
+For custom screen logic, put a custom-component slot in the specification:
+\`{ "custom": "ComponentName", "src": "path/to/Component.svelte", "props": { ... } }\`.
+A screen with its own page route under \`/r/<dataset>/...\`, such as a board, sets \`"customRoute": true\`; its data
+sources and actions are still validated. See
+[ADR-0006](docs/adr/ADR-0006-schema-first-svelte-pipeline.md).
+
+Sensitive actions—creating and revoking API keys, changing roles and users, restoring backups, removing PII flags,
+bulk deletion and changing settings—require a recent password confirmation, which the panel stores in its metadata
+store. Applications defer approved PII removals until confirmation and register them with \`panel.SetPIIUnflag\`.
+Modules protect their own sensitive routes with \`panel.RequireConfirmation\`.
 
 ## Development
 

@@ -149,10 +149,119 @@ func (p *Panel) ContractJSON(ctx context.Context) ([]byte, error) {
 	return json.MarshalIndent(c, "", "  ")
 }
 
-func (p *Panel) handleContract(w http.ResponseWriter, r *http.Request, _ Session) {
-	raw, err := p.ContractJSON(r.Context())
+// visibleResources returns the resources the session's role may read. Both /api/meta and
+// /api/contract use it.
+func (p *Panel) visibleResources(ctx context.Context, s Session, rs []schema.Resource) []schema.Resource {
+	visible := []schema.Resource{}
+	for _, res := range rs {
+		if p.Can(ctx, s.Role, res.Key(), "read") {
+			visible = append(visible, res)
+		}
+	}
+	return visible
+}
+
+func actionApplies(dataset, collection string, res schema.Resource) bool {
+	return (dataset == "" || dataset == res.Dataset) && (collection == "" || collection == res.Collection)
+}
+
+// contractFor returns the contract restricted to the caller's role, grants and tenant.
+func (p *Panel) contractFor(ctx context.Context, s Session) (Contract, error) {
+	c, err := p.Contract(ctx)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "internal", err.Error())
+		return Contract{}, err
+	}
+	p.mu.Lock()
+	rawActions := append([]CustomAction(nil), p.actions...)
+	p.mu.Unlock()
+
+	visible := p.visibleResources(ctx, s, c.Resources)
+	for i := range visible {
+		res := visible[i]
+		if len(res.Actions) == 0 {
+			continue
+		}
+		kept := make([]schema.ResourceAction, 0, len(res.Actions))
+		for _, ra := range res.Actions {
+			allowed := false
+			for _, a := range rawActions {
+				if a.Name == ra.Name && a.Scope == ra.Scope && actionApplies(a.Dataset, a.Collection, res) {
+					// The first matching registration is the one that executes.
+					allowed = p.Can(ctx, s.Role, res.Key(), a.Grant)
+					break
+				}
+			}
+			if allowed {
+				kept = append(kept, ra)
+			}
+		}
+		if len(kept) == 0 {
+			kept = nil
+		}
+		visible[i].Actions = kept
+	}
+
+	actions := make([]ContractAction, 0, len(c.Actions))
+	for _, a := range c.Actions {
+		for _, res := range visible {
+			if !actionApplies(a.Dataset, a.Collection, res) {
+				continue
+			}
+			effective, ok := p.findAction(res.Dataset, res.Collection, a.Name, a.Scope)
+			if ok && p.Can(ctx, s.Role, res.Key(), a.Grant) && p.Can(ctx, s.Role, res.Key(), effective.Grant) {
+				actions = append(actions, a)
+				break
+			}
+		}
+	}
+	c.Resources = visible
+	c.Actions = actions
+
+	allowedPlugins := map[string]bool{}
+	for _, pl := range p.pluginList(ctx, s) {
+		allowedPlugins[pl.Name] = true
+	}
+	var plugins []string
+	for _, name := range c.Plugins {
+		if allowedPlugins[name] {
+			plugins = append(plugins, name)
+		}
+	}
+	c.Plugins = plugins
+
+	routes := make([]ContractRoute, 0, len(c.Routes))
+	for _, rt := range c.Routes {
+		path := strings.TrimPrefix(rt.Path, p.cfg.Path)
+		if path == "/api/roles" || strings.HasPrefix(path, "/api/roles/") || strings.HasPrefix(path, "/api/users/") ||
+			strings.HasPrefix(path, "/api/pii/") {
+			if s.Role != "admin" {
+				continue
+			}
+		}
+		if path == "/api/settings" && !p.Can(ctx, s.Role, "*", "roles") {
+			continue
+		}
+		if rest, ok := strings.CutPrefix(path, "/api/plugins/"); ok && !strings.HasPrefix(rest, "ext/") {
+			name, _, _ := strings.Cut(rest, "/")
+			if !allowedPlugins[name] {
+				continue
+			}
+		}
+		routes = append(routes, rt)
+	}
+	c.Routes = routes
+	return c, nil
+}
+
+func (p *Panel) handleContract(w http.ResponseWriter, r *http.Request, s Session) {
+	c, err := p.contractFor(r.Context(), s)
+	var raw []byte
+	if err == nil {
+		raw, err = json.MarshalIndent(c, "", "  ")
+	}
+	if err != nil {
+		p.log.Error("build panel contract", "error", err)
+		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

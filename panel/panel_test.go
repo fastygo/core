@@ -22,6 +22,9 @@ type client struct {
 	h      http.Handler
 	cookie *http.Cookie
 	csrf   string
+
+	user, pass string
+	noConfirm  bool
 }
 
 func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
@@ -55,6 +58,23 @@ func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
 
 func (c *client) do(method, path string, body any) (*httptest.ResponseRecorder, map[string]any) {
 	c.t.Helper()
+	rec, out := c.send(method, path, body)
+	// Existing feature tests act as a user who confirms when prompted.
+	// Dedicated security tests set noConfirm to observe the server's rejection.
+	if !c.noConfirm && rec.Code == http.StatusForbidden && c.user != "" {
+		if e, ok := out["error"].(map[string]any); ok && e["code"] == "password_confirmation_required" {
+			prefix := path[:strings.Index(path, "/api/")]
+			cr, _ := c.send("POST", prefix+"/api/auth/confirm", map[string]string{"password": c.pass})
+			if cr.Code == http.StatusOK {
+				return c.send(method, path, body)
+			}
+		}
+	}
+	return rec, out
+}
+
+func (c *client) send(method, path string, body any) (*httptest.ResponseRecorder, map[string]any) {
+	c.t.Helper()
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
@@ -78,6 +98,7 @@ func (c *client) do(method, path string, body any) (*httptest.ResponseRecorder, 
 }
 
 func (c *client) login(user, pass string) int {
+	c.user, c.pass = user, pass
 	rec, out := c.do("POST", "/admin/api/auth/login", map[string]string{"username": user, "password": pass})
 	for _, ck := range rec.Result().Cookies() {
 		if ck.Name == "adminity_session" {

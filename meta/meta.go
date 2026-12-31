@@ -43,7 +43,7 @@ type tx struct {
 	s *Store
 }
 
-var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|user_dashboards|app_settings|meta_migrations)\b`)
+var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(sessions|trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|mcp_keys|user_dashboards|app_settings|session_security|confirmation_attempts|meta_migrations)\b`)
 
 // rewrite maps a query written with SQLite syntax and unprefixed table names to the store dialect.
 func (s *Store) rewrite(q string) string {
@@ -102,6 +102,17 @@ CREATE TABLE IF NOT EXISTS sessions (
   csrf TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_security (
+  token_hash TEXT PRIMARY KEY,
+  last_seen BIGINT NOT NULL,
+  confirmed_until BIGINT NOT NULL DEFAULT 0,
+  confirmed_owner TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS confirmation_attempts (
+  username TEXT PRIMARY KEY,
+  attempts BIGINT NOT NULL,
+  window_start BIGINT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS trash (
   tenant_id TEXT NOT NULL DEFAULT 'default',
@@ -491,6 +502,9 @@ type Session struct {
 
 // PutSession stores a session.
 func (s *Store) PutSession(ctx context.Context, x Session) error {
+	if err := s.clearChangedConfirmation(ctx, x); err != nil {
+		return err
+	}
 	_, err := s.exec(ctx, `INSERT INTO sessions
 	  (token_hash, user_id, username, name, role, provider, impersonator, tenant_id, csrf, created_at, expires_at)
 	  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (token_hash) DO UPDATE SET user_id = excluded.user_id, username = excluded.username, name = excluded.name, role = excluded.role, provider = excluded.provider, impersonator = excluded.impersonator, tenant_id = excluded.tenant_id, csrf = excluded.csrf, created_at = excluded.created_at, expires_at = excluded.expires_at`,
@@ -522,6 +536,10 @@ func (s *Store) Session(ctx context.Context, hash string) (Session, error) {
 // DeleteSession removes a session.
 func (s *Store) DeleteSession(ctx context.Context, hash string) error {
 	_, err := s.exec(ctx, "DELETE FROM sessions WHERE token_hash = ?", hash)
+	if err != nil {
+		return err
+	}
+	_, err = s.exec(ctx, "DELETE FROM session_security WHERE token_hash = ?", hash)
 	return err
 }
 

@@ -17,7 +17,7 @@
     "compose:design": "bun tools/compose/cli.ts design",
     "compose:screens": "bun tools/compose/cli.ts core-screens",
     "compose:check": "bun tools/compose/cli.ts design --check && bun tools/compose/cli.ts core-screens",
-    "compose:test": "bun test tools/compose/compose.test.ts",
+    "compose:test": "bun test tools/compose/compose.test.ts tools/compose/contract.test.ts",
     "build:ui": "bun run compose:screens && bun run --cwd web build",
     "check:ui": "bun run compose:screens && bun run --cwd web check",
     "test:ui": "bun run compose:screens && bun run --cwd web test",

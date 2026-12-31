@@ -8,7 +8,8 @@
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
-import { compileCoreScreens, compileManifestScreens } from "./svelte-emitter";
+import { readdirSync } from "node:fs";
+import { compileCoreScreens, compileManifestScreens, validateContract, validateSpecAgainstContract } from "./svelte-emitter";
 
 const root = resolve(import.meta.dir, "../..");
 const args = process.argv.slice(2);
@@ -18,6 +19,14 @@ const checkOnly = args.includes("--check");
 function arg(flag: string): string | undefined {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
+}
+
+if (args.includes("--contract")) {
+  const i = args.indexOf("--contract");
+  if (!args[i + 1] || args[i + 1].startsWith("--")) {
+    console.error("--contract requires a path");
+    process.exit(1);
+  }
 }
 
 function runCmd(cmdArgs: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): void {
@@ -82,6 +91,18 @@ if (cmd === "design") {
 
   // 1. Always generate core screens at build time (gitignored in core).
   const coreScreensDir = join(root, "packages", "specs", "screens");
+  if (contract) {
+    const c = validateContract(JSON.parse(readFileSync(resolve(contract), "utf8")));
+    const errors: string[] = [];
+    for (const f of readdirSync(coreScreensDir).filter((f) => f.endsWith(".json"))) {
+      const spec = JSON.parse(readFileSync(join(coreScreensDir, f), "utf8"));
+      errors.push(...validateSpecAgainstContract(spec, c, "core/" + f));
+    }
+    if (errors.length) {
+      console.error(errors.join("\n"));
+      process.exit(1);
+    }
+  }
   const coreOutDir = join(root, "web", "src", "generated");
   compileCoreScreens(coreScreensDir, coreOutDir, false);
 

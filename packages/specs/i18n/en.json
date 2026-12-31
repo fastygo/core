@@ -196,5 +196,11 @@
   "idleBody": "You have been inactive. Sign-out in",
   "staySignedIn": "Stay signed in",
   "confirmPassword": "Confirm password",
-  "confirmPasswordHint": "Enter your password to continue."
+  "confirmPasswordHint": "Enter your password to perform this sensitive action.",
+  "confirmPasswordInvalid": "Incorrect password.",
+  "confirmPasswordLimited": "Too many attempts. Try again later.",
+  "confirmPasswordFailed": "Could not confirm your password.",
+  "piiUnflagTitle": "Pending removal of personal data protection",
+  "piiUnflagHint": "These fields remain protected until an administrator confirms the approved removal.",
+  "piiUnflagApply": "Remove PII protection"
 }

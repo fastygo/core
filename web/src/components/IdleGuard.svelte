@@ -6,6 +6,7 @@
   let warning = $state(false);
   let remaining = $state(60);
   let lastActivity = Date.now();
+  let lastSync = Date.now();
 
   const totalMs = $derived(Math.max(10, timeoutSeconds ?? app.idleTimeoutSeconds ?? 1800) * 1000);
   const warnMs = $derived(Math.min(60_000, Math.max(5_000, Math.floor(totalMs / 5))));
@@ -18,6 +19,7 @@
   async function stay() {
     warning = false;
     lastActivity = Date.now();
+    lastSync = Date.now();
     try {
       await api("/auth/me");
     } catch {}
@@ -37,6 +39,13 @@
     const id = setInterval(() => {
       const idle = Date.now() - lastActivity;
       const left = totalMs - idle;
+      const syncEvery = Math.min(60_000, totalMs / 3);
+      if (!warning && left > 0 && lastActivity > lastSync && Date.now() - lastSync >= syncEvery) {
+        lastSync = Date.now();
+        api("/auth/me")
+          .then(() => {})
+          .catch(() => {});
+      }
       if (left <= 0) {
         void signOut();
       } else if (left <= warnMs) {

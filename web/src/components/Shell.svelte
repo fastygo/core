@@ -4,6 +4,7 @@
   import { TopbarScreen } from "../generated/registry";
   import Palette from "./Palette.svelte";
   import IdleGuard from "./IdleGuard.svelte";
+  import PasswordConfirmation from "./PasswordConfirmation.svelte";
   import Icon from "../lib/Icon.svelte";
   import { app, t, loadMeta } from "../lib/state.svelte";
   import { api } from "../lib/api";
@@ -73,3 +74,4 @@
 </div>
 
 <IdleGuard />
+<PasswordConfirmation />

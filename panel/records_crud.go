@@ -421,6 +421,9 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	if !ok {
 		return
 	}
+	if (body.Action == "delete" || body.Action == "forceDelete") && !p.RequireConfirmation(w, r, s) {
+		return
+	}
 	done := 0
 	failed := map[string]string{}
 	var patch map[string]any

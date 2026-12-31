@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import { api, ApiError } from "../lib/api";
-  import { t, toast, setLocale, loadMeta } from "../lib/state.svelte";
+  import { app, t, toast, setLocale, loadMeta } from "../lib/state.svelte";
 
   let { mode = "profile" }: { mode?: "profile" | "settings" } = $props();
 
@@ -19,6 +19,7 @@
   let settingDefs = $state<SettingDef[]>([]);
   let settingValues = $state<Record<string, string>>({});
   let settingErrors = $state<Record<string, string>>({});
+  let pendingPII = $state<string[]>([]);
 
   $effect(() => {
     const m = mode;
@@ -29,6 +30,10 @@
           const out = await api("/settings");
           settingDefs = out.definitions ?? [];
           settingValues = out.values ?? {};
+          if (app.me?.user.role === "admin" && !app.me.impersonator) {
+            const pii = await api("/pii/unflag");
+            pendingPII = pii.pending ?? [];
+          }
         } else {
           const out = await api("/profile");
           displayName = out.profile?.displayName ?? "";
@@ -81,6 +86,19 @@
       busy = false;
     }
   }
+  async function applyPIIUnflag() {
+    busy = true;
+    try {
+      await api("/pii/unflag", { method: "POST" });
+      pendingPII = (await api("/pii/unflag")).pending ?? [];
+      await loadMeta();
+      toast(t("saved"));
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : String(err), true);
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
 {#if mode === "settings"}
@@ -115,6 +133,19 @@
         <button class="primary" type="submit" disabled={busy}><Icon name="check" />{t("save")}</button>
       </div>
     </form>
+    {#if pendingPII.length}
+      <section class="card" data-pii-unflag>
+        <div class="card-body">
+          <h2>{t("piiUnflagTitle")}</h2>
+          <p class="muted">{t("piiUnflagHint")}</p>
+          <ul>{#each pendingPII as field (field)}<li><code>{field}</code></li>{/each}</ul>
+        </div>
+        <div class="card-foot">
+          <div class="spacer"></div>
+          <button class="danger" type="button" disabled={busy} onclick={applyPIIUnflag}>{t("piiUnflagApply")}</button>
+        </div>
+      </section>
+    {/if}
   {/if}
 {:else}
   <div class="page-head"><h1>{t("profile")}</h1></div>

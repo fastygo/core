@@ -45,7 +45,43 @@ export function endTenantTransition() {
   transition = false;
 }
 
+// The shell registers a dialog that confirms the password and reports whether it succeeded.
+let confirmationPrompt: (() => Promise<boolean>) | null = null;
+let pendingConfirmation: Promise<boolean> | null = null;
+let confirmationRevision = 0;
+
+export function setConfirmationPrompt(prompt: (() => Promise<boolean>) | null) {
+  confirmationPrompt = prompt;
+}
+
 export async function api<T = any>(path: string, init: RequestInit & { json?: unknown; independent?: boolean } = {}): Promise<T> {
+  const revision = confirmationRevision;
+  const tenant = displayedTenant;
+  const session = csrf;
+  const changed = () => transition || tenant !== displayedTenant || session !== csrf;
+  try {
+    return await sendApi<T>(path, init);
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.code !== "password_confirmation_required" || !confirmationPrompt || path.startsWith("/auth/")) {
+      throw err;
+    }
+    if (changed()) throw err;
+    if (revision !== confirmationRevision) return sendApi<T>(path, init);
+    if (!pendingConfirmation) {
+      pendingConfirmation = confirmationPrompt().then((ok) => {
+        if (ok) confirmationRevision++;
+        return ok;
+      }).finally(() => {
+        pendingConfirmation = null;
+      });
+    }
+    if (!(await pendingConfirmation)) throw err;
+    if (init.signal?.aborted || changed()) throw err;
+    return sendApi<T>(path, init);
+  }
+}
+
+async function sendApi<T = any>(path: string, init: RequestInit & { json?: unknown; independent?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   let body = init.body;
   if (init.json !== undefined) {

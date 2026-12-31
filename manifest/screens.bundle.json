@@ -28,6 +28,10 @@
         "type": "string",
         "pattern": "^/[A-Za-z0-9_./:-]*$"
       },
+      "customRoute": {
+        "type": "boolean",
+        "description": "The screen has its own page route rather than the route of a resource. Data sources and actions are still checked against the panel contract."
+      },
       "layout": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
@@ -2341,7 +2345,13 @@
     "idleBody": "You have been inactive. Sign-out in",
     "staySignedIn": "Stay signed in",
     "confirmPassword": "Confirm password",
-    "confirmPasswordHint": "Enter your password to continue."
+    "confirmPasswordHint": "Enter your password to perform this sensitive action.",
+    "confirmPasswordInvalid": "Incorrect password.",
+    "confirmPasswordLimited": "Too many attempts. Try again later.",
+    "confirmPasswordFailed": "Could not confirm your password.",
+    "piiUnflagTitle": "Pending removal of personal data protection",
+    "piiUnflagHint": "These fields remain protected until an administrator confirms the approved removal.",
+    "piiUnflagApply": "Remove PII protection"
   },
   "ru": {
     "actions": "Действия",
@@ -2541,7 +2551,13 @@
     "idleBody": "Нет активности. Выход через",
     "staySignedIn": "Остаться в системе",
     "confirmPassword": "Подтвердите пароль",
-    "confirmPasswordHint": "Введите ваш пароль для продолжения."
+    "confirmPasswordHint": "Введите пароль, чтобы выполнить это защищённое действие.",
+    "confirmPasswordInvalid": "Неверный пароль.",
+    "confirmPasswordLimited": "Слишком много попыток. Повторите позже.",
+    "confirmPasswordFailed": "Не удалось подтвердить пароль.",
+    "piiUnflagTitle": "Ожидается снятие защиты персональных данных",
+    "piiUnflagHint": "Эти поля остаются защищёнными, пока администратор не подтвердит одобренное снятие защиты.",
+    "piiUnflagApply": "Снять защиту персональных данных"
   },
   "icons": [
     "account",
