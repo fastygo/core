@@ -137,6 +137,7 @@ export type Field = {
   required: boolean; pii: boolean; options?: string[]; target?: string; sortable: boolean; readonly?: boolean; filterable?: boolean; filterOrder?: number; filterChoices?: string[]; format?: "date" | "datetime" | "money"; currencyField?: string;
   section?: string; step?: number; visibleWhen?: FieldCondition; repeaterFields?: RepeaterField[]; translatable?: boolean;
   attributeSets?: AttributeSet[]; attributeSetField?: string;
+  hasDefault?: boolean; default?: any;
 };
 export type Attribute = {
   name: string; label: string; type: string; required?: boolean; nullable?: boolean; default?: any;

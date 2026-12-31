@@ -120,7 +120,7 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 			continue
 		}
 		for k, v := range data {
-			if v == nil && !preservesNullAttributes(res, k, rawData) {
+			if v == nil && !preservesNullAttributes(res, k, rawData) && !(res.Strict && strictNullable(res, k)) {
 				delete(data, k)
 			}
 		}

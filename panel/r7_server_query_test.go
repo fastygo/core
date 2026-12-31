@@ -33,8 +33,8 @@ func setupServerQueryPanel(t *testing.T) (*client, *panel.Panel) {
 					{"name": "score", "type": "number"},
 					{"name": "tags", "type": "json"},
 					{"name": "email", "type": "string", "pii": true},
-					{"name": "startAt", "type": "datetime"},
-					{"name": "endAt", "type": "datetime"}
+					{"name": "startAt", "type": "timestamp"},
+					{"name": "endAt", "type": "timestamp"}
 				]
 			}
 		]

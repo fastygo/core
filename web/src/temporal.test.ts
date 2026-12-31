@@ -126,3 +126,52 @@ describe("profile time zone conversion", () => {
     expect(saveDateTime("2026-12-29T23:35", "2026-12-30T04:35:00Z", "America/New_York")).toBe("2026-12-30T04:35:00Z");
   });
 });
+
+describe("Entity v3 date and time field types", () => {
+  it("keeps wall-clock datetime fields and saves timestamp fields in UTC", async () => {
+    app.timezone = "Europe/Moscow";
+    const originalFields = resource.fields;
+    resource.fields = [
+      field("meeting", "datetime", "datetime"),
+      field("publishedAt", "timestamp", "datetime"),
+      field("price", "decimal", "decimal", "number"),
+    ];
+    record.data = { meeting: "2026-12-30T07:35", publishedAt: "2026-12-30T04:35:00Z", price: "12.50" };
+    try {
+      const view = render(Form, { props: { dataset: "sales", collection: "activities", id: "a1" } });
+      const c = view.container;
+      await waitFor(() => { if (!c.querySelector("#in-meeting")) throw new Error("form not loaded"); });
+      expect((c.querySelector("#in-meeting") as HTMLInputElement).value).toBe("2026-12-30T07:35");
+      expect((c.querySelector("#in-publishedAt") as HTMLInputElement).value).toBe("2026-12-30T07:35");
+      await fireEvent.input(c.querySelector("#in-meeting")!, { target: { value: "2027-01-01T01:15" } });
+      await fireEvent.input(c.querySelector("#in-publishedAt")!, { target: { value: "2027-01-01T01:15:20.250" } });
+      await fireEvent.submit(c.querySelector("form")!);
+      await waitFor(() => expect(saved.length).toBe(1));
+      expect(saved[0]).toEqual({ meeting: "2027-01-01T01:15", publishedAt: "2026-12-31T22:15:20Z", price: "12.50" });
+    } finally {
+      resource.fields = originalFields;
+      app.timezone = "UTC";
+    }
+  });
+
+  it("prefills creation defaults", async () => {
+    const originalFields = resource.fields;
+    resource.fields = [
+      { ...field("body", "string", "text"), hasDefault: true, default: "New activity" },
+      { ...field("active", "boolean", "toggle"), hasDefault: true, default: true },
+      { ...field("meeting", "datetime", "datetime"), hasDefault: true, default: "2026-12-30T07:35" },
+    ];
+    try {
+      const view = render(Form, { props: { dataset: "sales", collection: "activities" } });
+      const c = view.container;
+      await waitFor(() => { if (!c.querySelector("#in-body")) throw new Error("form not loaded"); });
+      expect((c.querySelector("#in-body") as HTMLInputElement).value).toBe("New activity");
+      expect((c.querySelector("#in-meeting") as HTMLInputElement).value).toBe("2026-12-30T07:35");
+      await fireEvent.submit(c.querySelector("form")!);
+      await waitFor(() => expect(saved.length).toBe(1));
+      expect(saved[0]).toEqual({ body: "New activity", active: true, meeting: "2026-12-30T07:35" });
+    } finally {
+      resource.fields = originalFields;
+    }
+  });
+});

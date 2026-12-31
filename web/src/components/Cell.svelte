@@ -24,6 +24,9 @@
     return formatMoney(amount, row.data[field.currencyField || "currency"], app.locale);
   }
   function fmtDate(x: string, withTime: boolean): string {
+    if (field.type === "datetime" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x)) {
+      return new Date(x + ":00Z").toLocaleString(app.locale, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
+    }
     // Plain YYYY-MM-DD dates are parsed as local dates to avoid a timezone day shift.
     const d = /^\d{4}-\d{2}-\d{2}$/.test(x) ? new Date(x + "T00:00:00") : new Date(x);
     if (Number.isNaN(d.getTime())) return x;

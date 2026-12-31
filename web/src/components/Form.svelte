@@ -6,7 +6,7 @@
   import RichEditor from "./RichEditor.svelte";
   import Attributes from "./Attributes.svelte";
   import { api, base, ApiError, type Field, type FormSection, type Resource, type Row } from "../lib/api";
-  import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
+  import { temporalControl, fieldDateTimeInput, saveFieldDateTime } from "../lib/temporal";
   import { app, t, toast } from "../lib/state.svelte";
   import { navigate, href } from "../lib/router.svelte";
 
@@ -56,7 +56,7 @@
     if (f.control === "repeater") return Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? { ...x } : {})) : [];
     if (f.control === "json") return v === undefined || v === null ? "" : JSON.stringify(v, null, 2);
     const temporal = temporalControl(f, v);
-    if (temporal === "datetime" && typeof v === "string") return toLocalInput(v, app.timezone);
+    if (temporal === "datetime" && typeof v === "string") return fieldDateTimeInput(f, v, app.timezone);
     if (v === null || v === undefined) return "";
     return v;
   }
@@ -120,7 +120,7 @@
         record = null;
       }
       const vals: Record<string, any> = {};
-      for (const f of resource!.fields) vals[f.name] = initial(f, record?.data[f.name]);
+      for (const f of resource!.fields) vals[f.name] = initial(f, record ? record.data[f.name] : f.hasDefault ? f.default : undefined);
       values = vals;
       dirty = false;
       for (const f of resource!.fields) {
@@ -178,8 +178,9 @@
         continue;
       }
       if (!f.translatable) {
-        if (tc(f) === "datetime") v = saveDateTime(v, record?.data[f.name], app.timezone);
-        if (f.control === "number" || f.control === "money" || f.control === "decimal") v = v === "" ? null : Number(String(v).replace(",", "."));
+        if (tc(f) === "datetime") v = saveFieldDateTime(f, v, record?.data[f.name], app.timezone);
+        if (f.type === "decimal" && v !== "" && v !== null && v !== undefined) v = String(v).trim().replace(",", ".");
+        else if (f.control === "number" || f.control === "money" || f.control === "decimal") v = v === "" ? null : Number(String(v).replace(",", "."));
         if (f.type === "money" && typeof v === "number") v = Math.round(v * 100);
       }
       data[f.name] = v;

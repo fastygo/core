@@ -5,7 +5,7 @@
   import History from "./History.svelte";
   import RelatedRecords from "./RelatedRecords.svelte";
   import Dialog from "./Dialog.svelte";
-  import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
+  import { temporalControl, fieldDateTimeInput, saveFieldDateTime } from "../lib/temporal";
   import { api, base, localizedValue, ApiError, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { app, t, toast, can, loadMeta, formatDateTime } from "../lib/state.svelte";
   import { localizeLabel } from "../lib/i18n";
@@ -88,7 +88,7 @@
     try {
       const field = resource?.fields.find((x) => x.name === f);
       const original = record!.data[f];
-      let value = field && temporalControl(field, original) === "datetime" ? saveDateTime(draft, original, app.timezone) : draft;
+      let value = field && temporalControl(field, original) === "datetime" ? saveFieldDateTime(field, draft, original, app.timezone) : draft;
       if (field?.type === "money" && draft !== "" && draft !== null && !Number.isNaN(Number(String(draft).replace(",", ".")))) value = Math.round(Number(String(draft).replace(",", ".")) * 100);
       await api("/resources/" + rk + "/records/" + id, { method: "PATCH", json: { version: record!.version, data: { [f]: value } } });
       editing = null;
@@ -191,7 +191,7 @@
                   <Cell row={record} field={f} {dataset} editable={can(rk, "update") && !f.readonly} ontoggle={async (v) => { draft = v; editing = f.name; await saveInline(f.name); }} />
                 {/if}
                 {#if can(rk, "update") && !f.readonly && !["toggle", "belongsTo", "manyToMany", "markdown", "gallery", "repeater"].includes(f.control) && !f.translatable}
-                  <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? toLocalInput(original, app.timezone) : f.type === "money" && typeof original === "number" ? original / 100 : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
+                  <button class="icon ghost sm" aria-label={t("edit") + " " + f.label} onclick={() => { const original = record!.data[f.name]; draft = temporalControl(f, original) === "datetime" ? fieldDateTimeInput(f, original, app.timezone) : f.type === "money" && typeof original === "number" ? original / 100 : original ?? ""; editing = f.name; }}><Icon name="edit" small /></button>
                 {/if}
               {/if}
             </dd>

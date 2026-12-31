@@ -45,6 +45,9 @@ func normalize(res schema.Resource, in map[string]any, partial bool) (map[string
 		} else if isMarkdownField(f) {
 			v = cleanMarkdownValue(v)
 		}
+		if res.Strict && normalizeStrictEmpty(f, v, partial, out, errs) {
+			continue
+		}
 		empty := v == nil || v == "" || (isEmptyList(v))
 		if empty {
 			if f.Required {
@@ -67,7 +70,9 @@ func normalize(res schema.Resource, in map[string]any, partial bool) (map[string
 				v = n
 			}
 		case "number", "decimal":
-			if s, ok := v.(string); ok {
+			if f.Type == "decimal" {
+				// The server stores decimal fields as exact strings.
+			} else if s, ok := v.(string); ok {
 				n, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", "."), 64)
 				if err != nil {
 					errs[f.Name] = "number"
@@ -140,7 +145,7 @@ func (p *Panel) handleCreate(w http.ResponseWriter, r *http.Request, s meta.Sess
 		return
 	}
 	for k, v := range data {
-		if v == nil && !preservesNullAttributes(res, k, body.Data) {
+		if v == nil && !preservesNullAttributes(res, k, body.Data) && !(res.Strict && strictNullable(res, k)) {
 			delete(data, k)
 		}
 	}

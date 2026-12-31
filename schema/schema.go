@@ -63,18 +63,21 @@ type FormSection struct {
 
 // Field is one field as the panel shows it.
 type Field struct {
-	Name     string   `json:"name"`
-	Label    string   `json:"label"`
-	Type     string   `json:"type"`
-	Control  string   `json:"control"`
-	Column   string   `json:"column"`
-	Required bool     `json:"required"`
-	PII      bool     `json:"pii"`
-	Private  bool     `json:"private,omitempty"`
-	Options  []string `json:"options,omitempty"`
-	Target   string   `json:"target,omitempty"`
-	Sortable bool     `json:"sortable"`
-	Readonly bool     `json:"readonly,omitempty"`
+	Name         string   `json:"name"`
+	Label        string   `json:"label"`
+	Type         string   `json:"type"`
+	Control      string   `json:"control"`
+	Column       string   `json:"column"`
+	Required     bool     `json:"required"`
+	PII          bool     `json:"pii"`
+	Nullable     bool     `json:"-"`
+	HasDefault   bool     `json:"hasDefault,omitempty"`
+	DefaultValue any      `json:"default,omitempty"`
+	Private      bool     `json:"private,omitempty"`
+	Options      []string `json:"options,omitempty"`
+	Target       string   `json:"target,omitempty"`
+	Sortable     bool     `json:"sortable"`
+	Readonly     bool     `json:"readonly,omitempty"`
 	// Filterable and FilterOrder are display hints registered by modules.
 	Filterable  bool `json:"filterable,omitempty"`
 	FilterOrder *int `json:"filterOrder,omitempty"`
@@ -115,6 +118,8 @@ type Resource struct {
 	FormLayout   string           `json:"formLayout,omitempty"`
 	FormSections []FormSection    `json:"formSections,omitempty"`
 	Actions      []ResourceAction `json:"actions,omitempty"`
+	// Strict is true for Entity v3 collections that declare idStrategy.
+	Strict bool `json:"-"`
 	// TenantField is set by the panel when Tenancy.Column splits this resource.
 	TenantField string `json:"-"`
 }
@@ -260,8 +265,9 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 	// Entity v3 may carry optional format or default metadata; read it without changing the core model.
 	var hints struct {
 		Collections []struct {
-			Icon   string                       `json:"icon"`
-			Fields []map[string]json.RawMessage `json:"fields"`
+			IDStrategy string                       `json:"idStrategy"`
+			Icon       string                       `json:"icon"`
+			Fields     []map[string]json.RawMessage `json:"fields"`
 		} `json:"collections"`
 	}
 	_ = json.Unmarshal(raw, &hints)
@@ -313,7 +319,28 @@ func Resources(dataset string, raw json.RawMessage) ([]Resource, error) {
 				}
 			}
 			inferPresentation(&fd, c.Fields, hintFor(ci, fi))
+			if ci < len(hints.Collections) && hints.Collections[ci].IDStrategy != "" && fi < len(hints.Collections[ci].Fields) {
+				h := hints.Collections[ci].Fields[fi]
+				_ = json.Unmarshal(h["nullable"], &fd.Nullable)
+				if d, ok := h["default"]; ok {
+					fd.HasDefault = true
+					if !fd.PII {
+						dec := json.NewDecoder(strings.NewReader(string(d)))
+						dec.UseNumber()
+						_ = dec.Decode(&fd.DefaultValue)
+					}
+				}
+				if f.Target != "" && (f.Type == "belongsTo" || f.Type == "manyToMany" || f.Type == "relation") {
+					fd.Target = f.Target
+				}
+				if f.Type == "datetime" || f.Type == "timestamp" {
+					fd.Control, fd.Column = "datetime", "datetime"
+				}
+			}
 			r.Fields = append(r.Fields, fd)
+		}
+		if ci < len(hints.Collections) {
+			r.Strict = hints.Collections[ci].IDStrategy != ""
 		}
 		attachAttributeSets(&r, c)
 		r.TitleField = titleField(r.Fields)

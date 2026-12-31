@@ -97,3 +97,23 @@ export function saveDateTime(v: unknown, original?: unknown, tz?: string): unkno
   }
   return fromLocalInput(v, tz);
 }
+
+/** Render a field value without shifting wall-clock datetime fields between time zones. */
+export function fieldDateTimeInput(f: Pick<Field, "type">, v: unknown, tz?: string): string {
+  if (f.type === "datetime" && typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return v;
+  return toLocalInput(v, tz);
+}
+
+/** Serialize according to the Entity v3 field type. */
+export function saveFieldDateTime(f: Pick<Field, "type">, v: unknown, original?: unknown, tz?: string): unknown {
+  if (f.type === "datetime") {
+    if (typeof v !== "string") return v;
+    const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}):00(?:\.0+)?$/.exec(v);
+    return m ? m[1] : v;
+  }
+  const saved = saveDateTime(v, original, tz);
+  if (f.type === "timestamp" && typeof saved === "string") {
+    return saved.replace(/\.\d+Z$/, "Z");
+  }
+  return saved;
+}

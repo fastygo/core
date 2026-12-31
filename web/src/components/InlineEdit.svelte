@@ -6,7 +6,7 @@
   import { api, type Field, type Resource, type Row } from "../lib/api";
   import { app, t, toast, can } from "../lib/state.svelte";
   import { localizeLabel } from "../lib/i18n";
-  import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
+  import { temporalControl, fieldDateTimeInput, saveFieldDateTime } from "../lib/temporal";
 
   let {
     record,
@@ -37,7 +37,7 @@
   function start() {
     const original = record?.data?.[field];
     draft = f && temporalControl(f, original) === "datetime"
-      ? toLocalInput(original, app.timezone)
+      ? fieldDateTimeInput(f, original, app.timezone)
       : f?.type === "money" && typeof original === "number" ? original / 100 : original ?? "";
     editing = true;
   }
@@ -46,7 +46,7 @@
     if (!record) return;
     try {
       const original = record.data[field];
-      let value = f && temporalControl(f, original) === "datetime" ? saveDateTime(draft, original, app.timezone) : draft;
+      let value = f && temporalControl(f, original) === "datetime" ? saveFieldDateTime(f, draft, original, app.timezone) : draft;
       if (f?.type === "money" && draft !== "" && draft !== null && !Number.isNaN(Number(String(draft).replace(",", ".")))) value = Math.round(Number(String(draft).replace(",", ".")) * 100);
       await api("/resources/" + rk + "/records/" + record.id, { method: "PATCH", json: { version: record.version, data: { [field]: value } } });
       editing = false;
