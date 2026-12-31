@@ -32,7 +32,7 @@ The shared contract limits mandatory 8+4 checks to prototypes and layouts. Admin
 
 ## Existing component inventory
 
-The shared visual specifications are in [`packages/specs/design/`](../packages/specs/design/). CMS components use [`ui8kit/editory`](https://github.com/ui8kit/editory) for rich text and the current Entity v3 schema (`smarty-cab/entity`, `urn:smarty-cab:entity:3`) for data, relations and taxonomies. Adminity generates its own primitives into `packages/ui/ui/`; the running panel composes them in `web/src/`. Do not edit generated primitives by hand.
+The shared visual specifications are in [`packages/specs/design/`](../packages/specs/design/). CMS components use [`ui8kit/editory`](https://github.com/ui8kit/editory) for rich text and the current Entity v3 schema ([`fastygo/entity`](https://github.com/fastygo/entity), `urn:smarty-cab:entity:3`) for data, relations and taxonomies. Adminity generates its own primitives into `packages/ui/ui/`; the running panel composes them in `web/src/`. Do not edit generated primitives by hand.
 
 | Components | Source |
 | --- | --- |
@@ -86,7 +86,7 @@ Props named below are proposed contracts. Check and adapt them to the generated 
 
 ## Entity v3 field mapping
 
-Canonical types below are from `smarty-cab/entity`, `v3/field-types.json`. PayloadFields dispatches each field to PayloadField, which applies this mapping.
+Canonical types below are from [`fastygo/entity`](https://github.com/fastygo/entity), `v3/field-types.json`. PayloadFields dispatches each field to PayloadField, which applies this mapping.
 Nullable values render as an em dash in lists and details. Read-only fields render as read-only values and are not submitted. Hidden fields are omitted entirely.
 
 | Entity v3 type | Form | List cell | Detail / filter |
