@@ -2336,7 +2336,12 @@
     "taxonomy.outdent": "Outdent",
     "preview.device": "Preview device",
     "preview.desktop": "Desktop",
-    "preview.mobile": "Mobile"
+    "preview.mobile": "Mobile",
+    "idleTitle": "Session expiring soon",
+    "idleBody": "You have been inactive. Sign-out in",
+    "staySignedIn": "Stay signed in",
+    "confirmPassword": "Confirm password",
+    "confirmPasswordHint": "Enter your password to continue."
   },
   "ru": {
     "actions": "Действия",
@@ -2531,7 +2536,12 @@
     "taxonomy.outdent": "Уменьшить вложенность",
     "preview.device": "Устройство предпросмотра",
     "preview.desktop": "Компьютер",
-    "preview.mobile": "Мобильный"
+    "preview.mobile": "Мобильный",
+    "idleTitle": "Сессия скоро завершится",
+    "idleBody": "Нет активности. Выход через",
+    "staySignedIn": "Остаться в системе",
+    "confirmPassword": "Подтвердите пароль",
+    "confirmPasswordHint": "Введите ваш пароль для продолжения."
   },
   "icons": [
     "account",

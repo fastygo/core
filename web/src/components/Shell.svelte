@@ -3,6 +3,7 @@
   import Sidebar from "./Sidebar.svelte";
   import { TopbarScreen } from "../generated/registry";
   import Palette from "./Palette.svelte";
+  import IdleGuard from "./IdleGuard.svelte";
   import Icon from "../lib/Icon.svelte";
   import { app, t, loadMeta } from "../lib/state.svelte";
   import { api } from "../lib/api";
@@ -70,3 +71,5 @@
     <div class={["toast", { error: x.error }]}>{x.text}</div>
   {/each}
 </div>
+
+<IdleGuard />

@@ -1,0 +1,60 @@
+name: API Stability (prepared — enable after v0.1.0 tag)
+
+# R4: Prepared Go public API compatibility gate using apidiff + gorelease.
+# Disabled for push/pull_request until the owner approves and cuts the v0.1.0 tag.
+# To enable after v0.1.0:
+#   1. Uncomment the push and pull_request triggers below.
+#   2. Set BASELINE_TAG to v0.1.0 (or the latest minor release tag).
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: "Baseline git tag to compare against (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+  # push:
+  #   branches: [main]
+  # pull_request:
+
+permissions:
+  contents: read
+
+env:
+  BASELINE_TAG: ${{ github.event.inputs.baseline || 'v0.1.0' }}
+
+jobs:
+  api-stability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+      - name: Check baseline tag exists
+        id: tag
+        run: |
+          if git rev-parse -q --verify "refs/tags/${BASELINE_TAG}" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Baseline tag ${BASELINE_TAG} does not exist yet; skipping until v0.1.0 is tagged."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install apidiff and gorelease
+        if: steps.tag.outputs.exists == 'true'
+        run: |
+          go install golang.org/x/exp/cmd/apidiff@latest
+          go install golang.org/x/exp/cmd/gorelease@latest
+      - name: Run gorelease compatibility check
+        if: steps.tag.outputs.exists == 'true'
+        run: gorelease -base="${BASELINE_TAG}"
+      - name: Run apidiff against baseline
+        if: steps.tag.outputs.exists == 'true'
+        run: |
+          git worktree add /tmp/core-base "${BASELINE_TAG}"
+          for pkg in auth manifest meta panel sanitize schema storage; do
+            echo "=== apidiff ./${pkg} ==="
+            (cd /tmp/core-base && apidiff -w "/tmp/base-${pkg}.export" "./${pkg}")
+            apidiff -incompatible "/tmp/base-${pkg}.export" "./${pkg}"
+          done

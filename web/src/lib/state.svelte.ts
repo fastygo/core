@@ -20,6 +20,7 @@ export const app = $state({
   tenantSwitching: false,
   locale: detectLocale() as Locale,
   timezone: "UTC",
+  idleTimeoutSeconds: 1800,
   toasts: [] as { id: number; text: string; error: boolean }[],
 });
 
@@ -65,7 +66,7 @@ export async function loadMe(): Promise<boolean> {
   }
 }
 
-type Meta = { brand: string; dev: boolean; resources: Resource[]; plugins: Plugin[]; trash: Record<string, number>; tenancy?: TenancyInfo | null; me: Me; timezone?: string };
+type Meta = { brand: string; dev: boolean; resources: Resource[]; plugins: Plugin[]; trash: Record<string, number>; tenancy?: TenancyInfo | null; me: Me; timezone?: string; idleTimeoutSeconds?: number };
 
 function applyMeta(m: Meta) {
   setTenantReads(m.tenancy?.current.id ?? "");
@@ -77,6 +78,7 @@ function applyMeta(m: Meta) {
   app.tenancy = m.tenancy ?? null;
   app.me = m.me;
   app.timezone = m.timezone || "UTC";
+  app.idleTimeoutSeconds = m.idleTimeoutSeconds || 1800;
   setCsrf(m.me.csrf);
 }
 

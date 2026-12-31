@@ -2,7 +2,7 @@
 
 fastygo/core: the domain-agnostic **admin core** (not the data core) on top of github.com/fastygo/server, with the
 Svelte 5 panel UI and the design system. Starters such as fastygo/adminity and domain modules (fastygo/crm, fastygo/cms)
-build on it. See [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md).
+build on it. See [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md) and [ADR-0006](docs/adr/ADR-0006-schema-first-svelte-pipeline.md).
 
 ## Rules
 
@@ -16,6 +16,7 @@ build on it. See [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md).
 - Read `docs/adr/` and `.project/` before changing architecture.
 - Design ownership: `docs/ui-contract.md`, the skins in `packages/tokens/skins/`, `packages/specs/design/` and the
   Iconoir mapping belong to the design track.
+- Schema-first UI only: screens are generated at build time (`web/src/generated/` is gitignored; no `html/template` admin runtime). Use `{ custom, src, props }` slots for custom logic.
 - Do not edit `packages/ui` by hand; regenerate with `bun run generate`.
 - Run `bun run specs:check` after changing specs.
 - Icons: Iconoir solid only, from `packages/icons/solid/`.

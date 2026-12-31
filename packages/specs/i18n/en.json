@@ -191,5 +191,10 @@
   "taxonomy.outdent": "Outdent",
   "preview.device": "Preview device",
   "preview.desktop": "Desktop",
-  "preview.mobile": "Mobile"
+  "preview.mobile": "Mobile",
+  "idleTitle": "Session expiring soon",
+  "idleBody": "You have been inactive. Sign-out in",
+  "staySignedIn": "Stay signed in",
+  "confirmPassword": "Confirm password",
+  "confirmPasswordHint": "Enter your password to continue."
 }

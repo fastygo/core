@@ -13,7 +13,7 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Inline toggles | admin inline edit | done (boolean fields) | 64a6d78 |
 | Column visibility | admin columns | done | 64a6d78 |
 | Pagination | admin pagination | done (cursor/keyset API with First/Prev/Next) | b1af94d |
-| Forms with validation | admin forms | partial (writes to read-only fields are rejected with 422; media attachment fields validate tenant upload digests on write, bulk update and import; no CRM field uses it yet) | Phase 4 |
+| Forms with validation | admin forms | done (schema validation, read-only 422 enforcement, tenant-validated media attachment and gallery fields, sections, tabs, wizards, repeaters, conditional fields) | R5 |
 | Detail pages | admin detail | done (edit controls are hidden for read-only fields; per-record history is shown) | Phase 4 |
 | Relation fields (belongs to, many to many) | admin relations | done (Combobox asks the server with q, so matches beyond the first 50 options are found) | Phase 4 |
 | Rich field types (rich text, dates, money, options) | admin fields | done (rich text buttons wrap selected text, money edited in major units, Markdown field/column with safe preview, repeaters, conditional fields) | Phase 4 |
@@ -43,7 +43,7 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Log viewer plugin | plugins | done (panel warnings and errors, and API responses with status 500 or higher, are written to the log) | Phase 4 |
 | Backups plugin | plugins | done (includes datasets, roles, users, activity, saved views, profiles, notifications and upload bytes; UI and API restore reapplies erasure tombstones and scrubs history PII; configurable retention by days) | Phase 4 |
 | Calendar plugin | plugins | done | 64a6d78 |
-| AI assistants over MCP | plugins | partial (session-only POST endpoint with two read tools; no panel JSON-RPC MCP endpoint, and advertised /mcp returns 404) | 4ed270b |
+| AI assistants over MCP | plugins | done (JSON-RPC MCP at POST /mcp via fastygo/server with panel session or scoped MCP API key bearer auth, RBAC, tenant and PII rules) | R5 |
 | Plugin mechanism | plugins API | done (external plugins appear in the menu and accept GET and POST) | Phase 4 |
 | Notifications | admin notifications | done (created for CSV import and for record create, update, delete and restore) | Phase 4 |
 | Profile and settings | admin profile | done (displayed timestamps use the saved profile timezone) | Phase 4 |
@@ -51,7 +51,7 @@ Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, part
 | Demo app | examples | done (CRM sales preset demo seeded in development) | 64a6d78 |
 | Benchmark | benchmark | done (`go test ./panel -bench .`) | 5df2f61 |
 | Password recovery | admin/reset.go | planned (no password forgot/reset flow; production sign-in waits for Authfly) | — |
-| Password confirmation and idle handling | admin/docs/security.md, admin/idle.go | planned (no password re-confirmation for sensitive actions or idle warning) | — |
+| Password confirmation and idle handling | admin/docs/security.md, admin/idle.go | done (POST/GET /api/auth/confirm with ConfirmTTL and Panel.IsConfirmed, plus Shell IdleGuard warning dialog with configurable IdleTimeout) | R5 |
 | User dashboards | admin/dashboards.go | done (registered dashboards plus user-built and shared dashboards composed from RBAC- and tenant-checked widgets, with hardened money/PII aggregation and per-widget states) | Phase 4 |
 | Custom pages | admin/pages.go | done (Panel.AddPage supports Markdown, widgets, tables and forms at /page/{slug} with RBAC checks and HTML sanitization) | Phase 4 |
 | Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete; PII fields store only `{field, changed: true}` with one-off scrub migration and mobile wrapping) | Phase 4 |

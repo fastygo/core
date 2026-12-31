@@ -75,6 +75,10 @@ type Config struct {
 	Logger *slog.Logger
 	// Version is shown by the health plugin.
 	Version string
+	// IdleTimeout sets the inactivity timeout exposed to the panel UI. Default 30m.
+	IdleTimeout time.Duration
+	// ConfirmTTL sets how long password re-confirmation remains valid. Default 15m.
+	ConfirmTTL time.Duration
 }
 
 // Panel is the HTTP handler of the admin panel.
@@ -89,6 +93,7 @@ type Panel struct {
 	mu         sync.Mutex
 	trashMu    sync.Mutex
 	attempts   map[string][]time.Time
+	confirmed  map[string]time.Time
 	extPlugins map[string]ExternalPlugin
 	aggregator Aggregator
 	dashboards []Dashboard
@@ -244,6 +249,8 @@ func (p *Panel) routes() {
 
 	p.api("GET "+base+"/api/openapi.json", p.handleOpenAPI)
 	p.api("GET "+base+"/api/contract", p.handleContract)
+	p.api("GET "+base+"/api/auth/confirm", p.handleConfirmStatus)
+	p.api("POST "+base+"/api/auth/confirm", p.handleConfirmPassword)
 	p.api("GET "+base+"/api/meta", p.handleMeta)
 	p.api("POST "+base+"/api/tenant", p.handleSwitchTenant)
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records", p.handleList)
@@ -676,7 +683,8 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		"plugins":   p.pluginList(r.Context(), s),
 		"trash":     counts,
 		"me":        p.me(r.Context(), s),
-		"timezone":  p.profileTimezone(r.Context(), s),
+		"timezone":           p.profileTimezone(r.Context(), s),
+		"idleTimeoutSeconds": int(p.idleTimeout().Seconds()),
 	}
 	if tp := p.tenancyPayload(r.Context()); tp != nil {
 		resp["tenancy"] = tp

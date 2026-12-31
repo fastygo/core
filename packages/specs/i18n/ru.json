@@ -191,5 +191,10 @@
   "taxonomy.outdent": "Уменьшить вложенность",
   "preview.device": "Устройство предпросмотра",
   "preview.desktop": "Компьютер",
-  "preview.mobile": "Мобильный"
+  "preview.mobile": "Мобильный",
+  "idleTitle": "Сессия скоро завершится",
+  "idleBody": "Нет активности. Выход через",
+  "staySignedIn": "Остаться в системе",
+  "confirmPassword": "Подтвердите пароль",
+  "confirmPasswordHint": "Введите ваш пароль для продолжения."
 }
