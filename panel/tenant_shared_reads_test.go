@@ -67,8 +67,6 @@ func TestColumnTenancySharedCollectionReadsIsolated(t *testing.T) {
 	must(p.SeedRoles(ctx))
 	c := &client{t: t, h: p.Handler()}
 	c.login("admin", "admin@123")
-	ph := panel.New(svc, m, panel.Config{Media: st, Dev: true, HTMLRuntime: true, Tenancy: tenancy()})
-	ch := &client{t: t, h: ph.Handler(), cookie: c.cookie, csrf: c.csrf}
 
 	body := func(cc *client, path string) (int, string) {
 		rec, _ := cc.do("GET", path, nil)
@@ -89,7 +87,6 @@ func TestColumnTenancySharedCollectionReadsIsolated(t *testing.T) {
 				{"/admin/api/resources/sales/" + col + "/records", c},
 				{"/admin/api/resources/sales/" + col + "/export.json", c},
 				{"/admin/api/resources/sales/" + col + "/export.csv", c},
-				{"/admin/r/sales/" + col, ch},
 			} {
 				code, b := body(pr.cc, pr.path)
 				if strings.Contains(b, f+"-") || strings.Contains(b, "deal-"+who.foreign) {

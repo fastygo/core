@@ -10,7 +10,6 @@ const screensEntry = process.env.ADMINITY_SCREENS_ENTRY
 export default defineConfig({
   plugins: [svelte()],
   base: "./",
-  define: { __ADMINITY_GENERATED_SCREENS__: JSON.stringify(process.env.ADMINITY_GENERATED_SCREENS === "1") },
   build: { outDir: "dist", emptyOutDir: true },
   server: { proxy: { "/admin/api": "http://127.0.0.1:8080" } },
   resolve: {

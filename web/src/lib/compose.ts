@@ -6,17 +6,6 @@ import { app, t, toast, formatDateTime } from "./state.svelte";
 import { formatMoney } from "./money";
 import { isDateOnly } from "./temporal";
 
-declare const __ADMINITY_GENERATED_SCREENS__: boolean | undefined;
-
-export function generatedScreensEnabled(search: string = typeof location !== "undefined" ? location.search : ""): boolean {
-  const sp = new URLSearchParams(search);
-  if (sp.get("gen") === "0") return false;
-  if (sp.get("gen") === "1") return true;
-  void __ADMINITY_GENERATED_SCREENS__;
-  // Generated screens are the default; ?gen=0 falls back to the handwritten screen.
-  return true;
-}
-
 export interface SpecRoute {
   id: string;
   route: string;

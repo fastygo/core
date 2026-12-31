@@ -47,8 +47,6 @@ type Config struct {
 	Auth auth.Chain
 	// UI is the built Svelte app (index.html at its root).
 	UI fs.FS
-	// HTMLRuntime serves server-rendered pages instead of the Svelte app.
-	HTMLRuntime bool
 	// DataDir holds backup files; empty keeps backups in memory only.
 	DataDir string
 	// Backups stores backup files. When nil, files go to DataDir/backups, or to memory if DataDir is empty.
@@ -686,10 +684,6 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 }
 
 func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
-	if p.cfg.HTMLRuntime {
-		p.serveHTML(w, r)
-		return
-	}
 	if p.cfg.UI == nil {
 		http.Error(w, "The panel UI is not built. Run: cd web && bun run build", http.StatusServiceUnavailable)
 		return
@@ -730,6 +724,13 @@ func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
 
 // stampPreferences writes the theme, skin, density and locale saved in cookies onto <html>, so the
 // Svelte shell paints the saved appearance before any script runs and keeps it when JavaScript is disabled.
+func cookieOr(r *http.Request, name, fallback string) string {
+	if c, err := r.Cookie(name); err == nil && c.Value != "" {
+		return c.Value
+	}
+	return fallback
+}
+
 func stampPreferences(page string, r *http.Request) string {
 	pick := func(name, fallback string, allowed ...string) string {
 		v := cookieOr(r, name, fallback)

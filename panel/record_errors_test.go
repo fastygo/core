@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -106,21 +105,6 @@ func TestUniqueWithTenantDuplicateReturnsFieldError(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &created)
 	expectField422(t, productRequest(t, f, "PATCH", path+"/"+created.ID, map[string]any{"sku": "A-1"}), "sku")
 
-	f.p.cfg.HTMLRuntime = true
-	form := url.Values{"csrf": {f.csrf}, "sku": {"A-1"}, "_attributes.attributes": {"1"}, "attributes.weight": {"4"}, "attributes.color": {"red"}, "attributes.active": {"true"}}
-	w = f.do("POST", "/admin/r/catalog/products/new", []byte(form.Encode()), "application/x-www-form-urlencoded")
-	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "This value already exists.") {
-		t.Fatalf("HTML duplicate: %d %s", w.Code, w.Body)
-	}
-	if !strings.Contains(w.Body.String(), "name=\"attributes.weight\"") || !strings.Contains(w.Body.String(), "name=\"attributes.color\"") {
-		t.Fatalf("HTML form does not render typed attributes: %s", w.Body)
-	}
-	form.Set("sku", "HTML-1")
-	w = f.do("POST", "/admin/r/catalog/products/new", []byte(form.Encode()), "application/x-www-form-urlencoded")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("HTML create: %d %s", w.Code, w.Body)
-	}
-
 	// The same value is allowed in another tenant.
 	f.tenant("beta")
 	if w := productRequest(t, f, "POST", path, first); w.Code != http.StatusCreated {
@@ -143,13 +127,6 @@ func TestTypedAttributeMismatchReturnsFieldError(t *testing.T) {
 	var created Row
 	_ = json.Unmarshal(w.Body.Bytes(), &created)
 	expectField422(t, productRequest(t, f, "PATCH", path+"/"+created.ID, map[string]any{"attributes": map[string]any{"color": "green"}}), "attributes.color")
-
-	f.p.cfg.HTMLRuntime = true
-	form := url.Values{"csrf": {f.csrf}, "sku": {"B-3"}, "_attributes.attributes": {"1"}, "attributes.weight": {"heavy"}}
-	w = f.do("POST", "/admin/r/catalog/products/new", []byte(form.Encode()), "application/x-www-form-urlencoded")
-	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "expects integer") {
-		t.Fatalf("HTML attribute error: %d %s", w.Code, w.Body)
-	}
 
 	res, err := f.p.Resource(scopedCtx("alpha"), "catalog", "products")
 	if err != nil {
@@ -230,12 +207,6 @@ func TestUniqueViolationWithoutTenantKeyIsGeneric(t *testing.T) {
 		t.Fatalf("MCP generic duplicate: %s", b)
 	}
 
-	f.p.cfg.HTMLRuntime = true
-	form := url.Values{"csrf": {f.csrf}, "sku": {"C-3"}, "barcode": {"SECRET-1"}, "kind": {"x"}, "_attributes.attributes": {"1"}, "attributes.weight": {"1"}}
-	w = f.do("POST", "/admin/r/catalog/products/new", []byte(form.Encode()), "application/x-www-form-urlencoded")
-	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), genericDuplicateMessage) || strings.Contains(w.Body.String(), "entity_idx_") {
-		t.Fatalf("HTML generic duplicate: %d %s", w.Code, w.Body)
-	}
 }
 
 func TestCreateWithForeignTenantRecordIDReturnsNotFound(t *testing.T) {

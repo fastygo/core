@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"reflect"
 	"testing"
 
@@ -76,7 +75,6 @@ func TestAttributeObjectsPreserveAbsenceNullAndDefaults(t *testing.T) {
 		{"empty", "plain", map[string]any{}, map[string]any{}},
 		{"default", "nullable", absent, map[string]any{"note": nil}},
 	}
-	f.p.cfg.HTMLRuntime = true
 	for _, c := range cases {
 		data := map[string]any{"name": c.name, "kind": c.kind}
 		if _, none := c.in.(marker); !none {
@@ -84,12 +82,6 @@ func TestAttributeObjectsPreserveAbsenceNullAndDefaults(t *testing.T) {
 		}
 		if w := productRequest(t, f, "POST", base+"/records", data); w.Code != http.StatusCreated {
 			t.Fatalf("%s create: %d %s", c.name, w.Code, w.Body)
-		}
-		check(c.name, c.want)
-		rec := get(c.name)
-		form := url.Values{"csrf": {f.csrf}, "name": {c.name}, "kind": {c.kind}, "_attributes.details": {"1"}, "details.label": {""}}
-		if w := f.do("POST", "/admin/r/attrs/items/"+rec.ID+"/edit", []byte(form.Encode()), "application/x-www-form-urlencoded"); w.Code != http.StatusSeeOther {
-			t.Fatalf("%s HTML edit: %d %s", c.name, w.Code, w.Body)
 		}
 		check(c.name, c.want)
 	}
@@ -116,16 +108,4 @@ func TestAttributeObjectsPreserveAbsenceNullAndDefaults(t *testing.T) {
 	check("csv-null", nil)
 	check("csv-default", map[string]any{"note": nil})
 
-	for _, kind := range []string{"plain", "nullable"} {
-		name := "html-" + kind
-		form := url.Values{"csrf": {f.csrf}, "name": {name}, "kind": {kind}, "_attributes.details": {"1"}}
-		if w := f.do("POST", "/admin/r/attrs/items/new", []byte(form.Encode()), "application/x-www-form-urlencoded"); w.Code != http.StatusSeeOther {
-			t.Fatalf("HTML create: %d %s", w.Code, w.Body)
-		}
-		if kind == "plain" {
-			check(name, absent)
-		} else {
-			check(name, map[string]any{"note": nil})
-		}
-	}
 }

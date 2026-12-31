@@ -5,7 +5,7 @@ import DashboardWidget from "./components/DashboardWidget.svelte";
 import Lightbox from "./components/Lightbox.svelte";
 import { formatMoney } from "./lib/money";
 import { localizeLabel } from "./lib/i18n";
-import { generatedScreensEnabled, matchSpecRoute } from "./lib/compose";
+import { matchSpecRoute } from "./lib/compose";
 
 describe("Phase 5 spec-driven components & P3 fixes", () => {
   it("History renders region landmark, column headers, and lock icon on redacted PII", () => {
@@ -94,12 +94,6 @@ describe("Phase 5 spec-driven components & P3 fixes", () => {
     expect(localizeLabel("ru", "Occurred at")).toBe("Дата события");
   });
 
-  it("generatedScreensEnabled defaults to true and falls back on ?gen=0", () => {
-    expect(generatedScreensEnabled("")).toBe(true);
-    expect(generatedScreensEnabled("?foo=1")).toBe(true);
-    expect(generatedScreensEnabled("?gen=1")).toBe(true);
-    expect(generatedScreensEnabled("?gen=0")).toBe(false);
-  });
 
   it("matchSpecRoute matches static and parameterized routes", () => {
     const dummy = (() => null) as any;

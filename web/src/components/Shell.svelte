@@ -1,14 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Sidebar from "./Sidebar.svelte";
-  import TopBar from "./TopBar.svelte";
   import { TopbarScreen } from "../generated/registry";
-  import { generatedScreensEnabled } from "../lib/compose";
   import Palette from "./Palette.svelte";
   import Icon from "../lib/Icon.svelte";
   import { app, t, loadMeta } from "../lib/state.svelte";
   import { api } from "../lib/api";
-  import { link, router } from "../lib/router.svelte";
+  import { link } from "../lib/router.svelte";
 
   let { children }: { children: Snippet } = $props();
   let sheet = $state<HTMLDialogElement | null>(null);
@@ -51,11 +49,7 @@
         <button class="sm" onclick={leave}>{t("leaveImpersonation")}</button>
       </div>
     {/if}
-    {#if generatedScreensEnabled(router.search)}
-      <TopbarScreen onmenu={openMenu} menuOpen={menuOpen} onsearch={() => (palette = true)} />
-    {:else}
-      <TopBar onmenu={openMenu} menuOpen={menuOpen} onsearch={() => (palette = true)} />
-    {/if}
+    <TopbarScreen onmenu={openMenu} menuOpen={menuOpen} onsearch={() => (palette = true)} />
     <main class="content">{@render children()}</main>
   </div>
 </div>

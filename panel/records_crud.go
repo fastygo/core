@@ -478,3 +478,22 @@ func (p *Panel) handleBulk(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"done": done, "failed": failed})
 }
+
+// preservesNullAttributes keeps an explicitly null attributes object distinct from an absent one.
+func preservesNullAttributes(res schema.Resource, key string, raw map[string]any) bool {
+	v, present := raw[key]
+	if !present {
+		return false
+	}
+	for _, f := range res.Fields {
+		if f.Name == key && len(f.AttributeSets) > 0 {
+			if v == nil {
+				return true
+			}
+			if s, ok := v.(string); ok && strings.TrimSpace(s) == "null" {
+				return true
+			}
+		}
+	}
+	return false
+}

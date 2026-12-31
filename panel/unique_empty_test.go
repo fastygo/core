@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -130,22 +129,6 @@ func TestEmptyOptionalUniqueFieldsBecomeNull(t *testing.T) {
 	}
 	cleared("import1")
 	cleared("import2")
-
-	// HTML create and edit.
-	f.p.cfg.HTMLRuntime = true
-	for _, n := range []string{"html1", "html2"} {
-		form := url.Values{"csrf": {f.csrf}, "name": {n}, "code": {"c-" + n}, "email": {n + "@example.test"}, "requiredCode": {n}}
-		if w := f.do("POST", "/admin/r/uniq/items/new", []byte(form.Encode()), "application/x-www-form-urlencoded"); w.Code != http.StatusSeeOther {
-			t.Fatalf("HTML create: %d %s", w.Code, w.Body)
-		}
-		form.Set("code", "")
-		form.Set("email", "")
-		rec := find(n)
-		if w := f.do("POST", "/admin/r/uniq/items/"+rec.ID+"/edit", []byte(form.Encode()), "application/x-www-form-urlencoded"); w.Code != http.StatusSeeOther {
-			t.Fatalf("HTML edit: %d %s", w.Code, w.Body)
-		}
-		cleared(n)
-	}
 
 	// Required unique fields are not turned into null.
 	bad := payload("required", "")

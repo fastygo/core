@@ -27,8 +27,6 @@ jobs:
         run: bun run generate:check
       - name: Other runtimes generate
         run: bun run verify:runtimes
-      - name: Shared fixtures render identical DOM in Svelte and html/template (#7)
-        run: bun run fixtures:dom
       - name: Embedded screen specifications are current
         run: bun scripts/sync-manifest-specs.ts --check
       - name: Specs are valid

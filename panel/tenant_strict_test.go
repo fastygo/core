@@ -88,12 +88,6 @@ func TestStrictTenancyRejectsUnregisteredCollections(t *testing.T) {
 		if err := f.p.restoreRows(ctx, res, nil, true, nil); !errors.Is(err, domain.ErrTenantUnconfigured) {
 			t.Errorf("restore %s/%s: %v", ds, col, err)
 		}
-		hw := httptest.NewRecorder()
-		hr := httptest.NewRequest(http.MethodGet, "/admin/r/"+ds+"/"+col, nil).WithContext(ctx)
-		f.p.htmlResourceList(hw, hr, admin, ds, col)
-		if hw.Code != http.StatusForbidden {
-			t.Errorf("HTML %s/%s: %d, want 403", ds, col, hw.Code)
-		}
 	}
 
 	if out, raw := mcp("records.list", "sales", "contacts"); out["error"] != nil {
