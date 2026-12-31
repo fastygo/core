@@ -2,7 +2,7 @@
 
 Tungsten reference: tungstengo/tungsten at bffb5eb. Status is one of: done, partial, stub, planned. A feature is done only when it covers the referenced Tungsten behavior.
 
-Audited 2026-12-31: 58 features — 34 done, 22 partial, 1 stub, 1 planned.
+Audited 2026-12-31 (Phase R7): 58 features — 52 done, 4 partial (all Authfly-bound), 1 stub (Authfly-bound), 1 planned (Authfly-bound).
 
 | Feature | Tungsten reference | Adminity status | Commit |
 | --- | --- | --- | --- |
@@ -10,23 +10,23 @@ Audited 2026-12-31: 58 features — 34 done, 22 partial, 1 stub, 1 planned.
 | Resource lists generated from schema | admin resources | done (Entity v3 at runtime) | 64a6d78 |
 | List search | admin list search | done | 64a6d78 |
 | List sorting | admin list sort | done | b1af94d |
-| List filters | admin filters | partial (exact filters pushed down to core. Remaining: Filters are exact matches or ranges; there is no dedicated substring filter for a single text field or shared-tag filter.) | b1af94d |
-| List tabs | admin tabs | partial (tab counts and totals cover all filtered rows, including multi-page lists. Remaining: Tabs are grouped by the values of one tab field; custom tabs with null, inequality or range conditions are not supported.) | Phase 4 |
+| List filters | admin filters | done (SQL predicates via fastygo/server: eq, Unicode case-insensitive contains with literal %/_, in, hasAny JSON-array tags, inclusive-to-exclusive range; PII filter 403 guard and UI hiding) | 9e178a9 |
+| List tabs | admin tabs | done (tab counts/totals cover all filtered rows; Panel.AddTabs supports custom Where/WhereNot/WhereNull/WhereNotNull/WhereGe/WhereLe/WhereGt/WhereLt conditions and hides PII-field tabs without pii grant) | ef34761 |
 | Inline toggles | admin inline edit | done (boolean fields) | 64a6d78 |
 | Column visibility | admin columns | done | 64a6d78 |
 | Pagination | admin pagination | done (cursor/keyset API with First/Prev/Next) | b1af94d |
 | Forms with validation | admin forms | done (schema validation, read-only 422 enforcement, tenant-validated media attachment and gallery fields, sections, tabs, wizards, repeaters, conditional fields) | R5 |
-| Detail pages | admin detail | partial (edit controls are hidden for read-only fields; per-record history is shown. Remaining: No generic has-many list of related records.) | Phase 4 |
-| Relation fields (belongs to, many to many) | admin relations | partial (Combobox asks the server with q, so matches beyond the first 50 options are found. Remaining: Fields support belongs-to and many-to-many relations; there is no generic has-many relation panel on generated detail pages.) | Phase 4 |
+| Detail pages | admin detail | done (read-only edit hiding, per-record history, and reusable RelatedRecords has-many panel on runtime and generated detail pages) | 84002cb |
+| Relation fields (belongs to, many to many) | admin relations | done (server-queried combobox plus generic RelatedRecords has-many panel wired in svelte-emitter for generated detail pages) | 84002cb |
 | Rich field types (rich text, dates, money, options) | admin fields | done (rich text buttons wrap selected text, money edited in major units, Markdown field/column with safe preview, repeaters, conditional fields) | Phase 4 |
 | Media library and uploads | admin uploads | done (standalone library, tenant-validated media attachment fields, and multi-upload media galleries with lightbox) | Phase 4 |
 | Trash and soft delete | admin trash | done (panel trash) | 64a6d78 |
-| Bulk actions | admin bulk actions | partial (delete, restore, force delete. Remaining: Built-in delete, restore, force delete and update only; modules cannot register custom bulk actions.) | 64a6d78 |
-| CSV export | admin export | partial (Remaining: Exports every schema field and loads all rows into memory rather than streaming only the visible columns.) | 64a6d78 |
-| Excel export | admin export | partial (exports only the selected rows when rows are selected. Remaining: Exports all schema fields rather than following the visible columns.) | Phase 4 |
-| Import | admin import | partial (CSV import with schema validation. Remaining: Valid rows are saved even when other rows fail; there is no dry run or all-or-nothing import.) | 4ed270b |
+| Bulk actions | admin bulk actions | done (built-in delete/restore/forceDelete/update plus custom bulk actions via Panel.AddAction Scope: bulk, AlsoRow, InTrash, and modal input forms) | ef34761 |
+| CSV export | admin export | done (streamed via fastygo/server StreamRecords cursor iterator with visible-column ?columns=... selection, SQL predicates, tenant/record-policy/PII checks) | 9e178a9 |
+| Excel export | admin export | done (selected rows, visible-column ?columns=... selection, and StreamRecords query pushdown) | 9e178a9 |
+| Import | admin import | done (CSV import with schema validation, dryRun=1 validation preview, and atomic=1 all-or-nothing rollback mode) | ef34761 |
 | Saved views | admin views | done (create, apply, delete per resource) | 4ed270b |
-| Roles and permissions | admin roles | partial (role matrix and user role assignment. Remaining: Each user has one role; combining several roles and per-record permission rules are not supported.) | 64a6d78 |
+| Roles and permissions | admin roles | done (role matrix, multi-role assignment per user with union of grants, and per-record policies via Panel.AddRecordPolicy) | 84002cb |
 | Sign-in | admin auth | partial (development login admin / admin@123, dev mode only. Remaining: Production sign-in is unavailable until Authfly is connected.) | 64a6d78 |
 | Two-factor sign-in | admin 2FA | stub (deferred behind auth port until Authfly OIDC) | 64a6d78 |
 | Impersonation | plugins/impersonation | done | 64a6d78 |
@@ -38,17 +38,17 @@ Audited 2026-12-31: 58 features — 34 done, 22 partial, 1 stub, 1 planned.
 | i18n (en, ru) | admin translations | done (en and ru across shell, lists, forms, media, profile, notifications) | 4ed270b |
 | Strict CSP | admin security | done (per-request nonce) | 64a6d78 |
 | Server-side rich text sanitizing | admin sanitizer | done | 64a6d78 |
-| Upload content checks | admin uploads | partial (Remaining: Content is checked, but uploads are not limited per user by request rate or daily volume.) | 64a6d78 |
+| Upload content checks | admin uploads | done (content checks plus per-user 60/min rate limit and 500 MB/day volume quota returning HTTP 429) | 84002cb |
 | Installer and CLI (make-user) | admin commands | partial (install, make-user, backup. Remaining: adminity:make-user assigns a role but cannot enable production sign-in until Authfly is connected.) | 64a6d78 |
-| Queue monitor plugin | plugins | partial (Remaining: Shows pending count and failed jobs with individual retry; no running or delayed jobs, batch retry, deletion or scheduler history.) | 64a6d78 |
-| System health plugin | plugins | partial (Remaining: No cache, queue or scheduler checks.) | 64a6d78 |
+| Queue monitor plugin | plugins | done (pending, running, delayed jobs, failed jobs with individual and batch retry-all, job deletion, and scheduler history) | R7 |
+| System health plugin | plugins | done (Database, Panel store, Disk, Production settings, Cache, Queue, and Scheduler checks) | R7 |
 | Log viewer plugin | plugins | done (panel warnings and errors, and API responses with status 500 or higher, are written to the log) | Phase 4 |
-| Backups plugin | plugins | partial (includes datasets, roles, users, activity, saved views, profiles, notifications and upload bytes; UI and API restore reapplies erasure tombstones and scrubs history PII; configurable retention by days. Remaining: Local storage only; daily backups require calling adminity:backup from an external scheduler.) | Phase 4 |
-| Calendar plugin | plugins | partial (Remaining: Monthly calendar in UTC; no multi-day events or user-timezone placement.) | 64a6d78 |
+| Backups plugin | plugins | done (full backup/restore with erasure tombstones, PII scrub, retention, built-in daily UTC scheduler StartBackupScheduler, and optional remote storage adapter Config.RemoteBackups) | R7 |
+| Calendar plugin | plugins | done (SQL range-queried monthly calendar with multi-day events and user-timezone day placement) | 9e178a9 |
 | AI assistants over MCP | plugins | done (JSON-RPC MCP at POST /mcp via fastygo/server with panel session or scoped MCP API key bearer auth, RBAC, tenant and PII rules) | R5 |
-| Plugin mechanism | plugins API | partial (external plugins appear in the menu and accept GET and POST. Remaining: External plugins only add a menu entry and HTTP handler; they have no unified registry for migrations, resources, widgets, themes or banners.) | Phase 4 |
+| Plugin mechanism | plugins API | done (unified Panel.Use(PanelPlugin) registry for migrations, HTTP handlers, actions, tabs, dashboards, pages, themes, banners, locales, and settings) | R7 |
 | Notifications | admin notifications | done (created for CSV import and for record create, update, delete and restore) | Phase 4 |
-| Profile and settings | admin profile | partial (displayed timestamps use the saved profile timezone. Remaining: Users cannot change their password from the profile, and changing the email does not ask for the current password.) | Phase 4 |
+| Profile and settings | admin profile | partial (saved profile timezone, plus POST /api/profile/password and POST /api/profile/email requiring current password behind auth.AccountProvider. Remaining: Production password/email verification awaits Authfly.) | R7 |
 | Tenancy | admin tenancy | done (dataset & column scoping, desktop/mobile switcher, SQLite migration) | 75585c5 |
 | Demo app | examples | done (CRM sales preset demo seeded in development) | 64a6d78 |
 | Benchmark | benchmark | done (`go test ./panel -bench .`) | 5df2f61 |
@@ -59,8 +59,8 @@ Audited 2026-12-31: 58 features — 34 done, 22 partial, 1 stub, 1 planned.
 | Record history (before/after) | admin/docs/events.md | done (before/after history for create, update and delete; PII fields store only `{field, changed: true}` with one-off scrub migration and mobile wrapping) | Phase 4 |
 | MCP API keys | plugins/mcp/keys.go | done (scoped, SHA-256 hashed at rest, revocable, expiring, explicit pii.read scope only, secret shown once on creation, bearer auth on /mcp and UI management) | Phase 4 |
 | Form sections, tabs, wizards and repeaters | admin/docs/forms.md | done (FieldPresentation supports sections, tabs, wizard steps, visibleWhen conditional fields and repeater sub-items) | Phase 4 |
-| Custom row and header actions | admin/docs/actions.md | partial (Panel.AddAction supports RBAC-checked row and header actions with optional input modal forms and confirmation. Remaining: No conditional visibility, initialization from the current record or availability in trash.) | Phase 4 |
+| Custom row and header actions | admin/docs/actions.md | done (Panel.AddAction with When/WhenNot conditions, FromRecord prefill and readonly field stripping, InTrash, and Scope: bulk with AlsoRow) | ef34761 |
 | Markdown fields and columns | admin/field/, admin/column/ | done (Markdown control with write/preview tabs and toolbar, safe HTML-escaped renderer in list and detail) | Phase 4 |
-| Media galleries and private files | admin/docs/media.md | partial (tenant-validated multi-upload gallery field and column with thumbnail grid and lightbox dialog. Remaining: Files require sign-in and tenant-level media access; there is no per-field private setting that restricts a file to users who can see its record.) | Phase 4 |
-| Translated content, RTL and additional languages | admin/docs/languages.md, admin/docs/tags-and-translations.md | partial (en and ru locales with automatic dir="rtl" layout support and translatable record fields. Remaining: Only en and ru are supported, as decided by the owner; additional interface languages cannot be registered.) | Phase 4 |
+| Media galleries and private files | admin/docs/media.md | done (tenant-validated galleries with lightbox plus per-field Private: true / Panel.SetFieldPrivate restricting GET /api/uploads/{digest} to users who can view an owning record) | 84002cb |
+| Translated content, RTL and additional languages | admin/docs/languages.md, admin/docs/tags-and-translations.md | done (ships en and ru only per owner decision, automatic RTL layout, translatable fields, plus Panel.AddLocale runtime registration for extra interface languages) | R7 |
 | Application settings | admin/settings.go | done (tenant-scoped app_settings table, Panel.AddSetting, admin GET/PATCH /api/settings, and /settings UI screen) | Phase 4 |

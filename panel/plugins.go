@@ -173,6 +173,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 		if !p.pluginGuard(w, r, s, "queue") {
 			return
 		}
+		running, delayed, runs, dismissed := p.queueSnapshot()
 		ds, _ := p.svc.ListDatasets(r.Context(), domain.OfflinePrincipal{})
 		dead := []domain.Job{}
 		for _, d := range ds {
@@ -181,14 +182,24 @@ func (p *Panel) registerPluginRoutes(base string) {
 			}
 			jobs, err := p.svc.DeadJobs(r.Context(), p.Principal(r.Context(), s), d.ID)
 			if err == nil {
-				dead = append(dead, jobs...)
+				for _, j := range jobs {
+					if !dismissed[d.ID+"/"+j.ID] {
+						dead = append(dead, j)
+					}
+				}
 			}
 		}
 		pending := 0
 		if q := p.svc.Jobs(); q != nil {
 			pending = q.Len()
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"pending": pending, "failed": dead})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"pending":   pending,
+			"running":   running,
+			"delayed":   delayed,
+			"failed":    dead,
+			"scheduler": runs,
+		})
 	})
 	p.api("POST "+b+"queue/{dataset}/{id}/retry", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.pluginGuard(w, r, s, "queue") {
@@ -202,6 +213,71 @@ func (p *Panel) registerPluginRoutes(base string) {
 			coreErr(w, err)
 			return
 		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+	p.api("POST "+b+"queue/retry-all", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.pluginGuard(w, r, s, "queue") {
+			return
+		}
+		var body struct {
+			Jobs []struct {
+				Dataset string `json:"dataset"`
+				ID      string `json:"id"`
+			} `json:"jobs"`
+		}
+		_ = decode(r, &body)
+		retried, failed := 0, 0
+		if len(body.Jobs) > 0 {
+			for _, item := range body.Jobs {
+				if !p.datasetAllowed(r.Context(), item.Dataset) {
+					failed++
+					continue
+				}
+				if err := p.svc.RetryDeadJob(r.Context(), p.Principal(r.Context(), s), item.Dataset, item.ID); err != nil {
+					failed++
+				} else {
+					retried++
+				}
+			}
+		} else {
+			_, _, _, dismissed := p.queueSnapshot()
+			ds, _ := p.svc.ListDatasets(r.Context(), domain.OfflinePrincipal{})
+			for _, d := range ds {
+				if !p.datasetAllowed(r.Context(), d.ID) {
+					continue
+				}
+				jobs, _ := p.svc.DeadJobs(r.Context(), p.Principal(r.Context(), s), d.ID)
+				for _, j := range jobs {
+					if dismissed[d.ID+"/"+j.ID] {
+						continue
+					}
+					if err := p.svc.RetryDeadJob(r.Context(), p.Principal(r.Context(), s), d.ID, j.ID); err != nil {
+						failed++
+					} else {
+						retried++
+					}
+				}
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]int{"retried": retried, "failed": failed})
+	})
+	p.api("DELETE "+b+"queue/{dataset}/{id}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
+		if !p.pluginGuard(w, r, s, "queue") {
+			return
+		}
+		ds := r.PathValue("dataset")
+		id := r.PathValue("id")
+		if !p.datasetAllowed(r.Context(), ds) {
+			writeErr(w, http.StatusNotFound, "not_found", "Dataset not found.")
+			return
+		}
+		p.mu.Lock()
+		if p.dismissedDead == nil {
+			p.dismissedDead = map[string]bool{}
+		}
+		p.dismissedDead[ds+"/"+id] = true
+		delete(p.delayedJobs, id)
+		p.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	p.api("GET "+b+"health", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -244,6 +320,31 @@ func (p *Panel) registerPluginRoutes(base string) {
 			status = "ok"
 		}
 		checks = append(checks, map[string]any{"name": "Production settings", "status": status, "detail": prod})
+		if p.cfg.CacheCheck != nil {
+			add("Cache", p.cfg.CacheCheck(r.Context()), "Cache reachable")
+		} else {
+			checks = append(checks, map[string]any{"name": "Cache", "status": "ok", "detail": "In-memory cache healthy"})
+		}
+		runningJobs, delayedJobs, schedRuns, _ := p.queueSnapshot()
+		pendingJobs := 0
+		if q := p.svc.Jobs(); q != nil {
+			pendingJobs = q.Len()
+		}
+		checks = append(checks, map[string]any{
+			"name":   "Queue",
+			"status": "ok",
+			"detail": fmt.Sprintf("%d pending, %d running, %d delayed", pendingJobs, len(runningJobs), len(delayedJobs)),
+		})
+		schedStatus := "ok"
+		schedDetail := "No scheduled tasks recorded yet"
+		if len(schedRuns) > 0 {
+			last := schedRuns[len(schedRuns)-1]
+			schedDetail = fmt.Sprintf("Last run %s (%s) at %s", last.Name, last.Status, last.RanAt.Format(time.RFC3339))
+			if last.Status == "fail" {
+				schedStatus = "fail"
+			}
+		}
+		checks = append(checks, map[string]any{"name": "Scheduler", "status": schedStatus, "detail": schedDetail})
 		writeJSON(w, http.StatusOK, map[string]any{
 			"checks": checks,
 			"memory": ms.Alloc, "uptime": int(time.Since(p.started).Seconds()),
@@ -271,7 +372,10 @@ func (p *Panel) registerPluginRoutes(base string) {
 			coreErr(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"backups": items})
+		p.mu.Lock()
+		sched := p.backupSchedule
+		p.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"backups": items, "schedule": sched, "remote": p.cfg.RemoteBackups != nil})
 	})
 	p.api("POST "+b+"backups", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.pluginGuard(w, r, s, "backups") {
@@ -636,6 +740,11 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 	name := "backup-" + time.Now().UTC().Format("20060102-150405") + "-" + randomToken(4) + ".json"
 	if err := p.cfg.Backups.Put(ctx, "backups/"+name, data); err != nil {
 		return meta.Backup{}, err
+	}
+	if p.cfg.RemoteBackups != nil {
+		if err := p.cfg.RemoteBackups.Put(ctx, "backups/"+name, data); err != nil {
+			return meta.Backup{}, fmt.Errorf("remote backup upload: %w", err)
+		}
 	}
 	bk := meta.Backup{TenantID: tid, Name: name, CreatedAt: time.Now().UTC(), Size: int64(len(data)), Kind: kind}
 	_ = p.ScrubHistoryPII(ctx)

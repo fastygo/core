@@ -38,6 +38,13 @@ type PasswordProvider interface {
 	Authenticate(ctx context.Context, username, password string) (Identity, error)
 }
 
+// AccountProvider is an optional port implemented by identity providers (such as Authfly)
+// that support self-service password and email changes requiring current-password verification.
+type AccountProvider interface {
+	ChangePassword(ctx context.Context, username, currentPassword, newPassword string) error
+	ChangeEmail(ctx context.Context, username, currentPassword, newEmail string) error
+}
+
 // RedirectProvider starts and finishes a browser redirect sign-in (OIDC authorization code flow).
 type RedirectProvider interface {
 	Provider

@@ -83,6 +83,12 @@ type Config struct {
 	IdleTimeout time.Duration
 	// ConfirmTTL sets how long password re-confirmation remains valid. Default 15m.
 	ConfirmTTL time.Duration
+	// RemoteBackups optionally mirrors created backups to remote object storage.
+	RemoteBackups BackupStorage
+	// CacheCheck optionally verifies cache health in GET /api/plugins/health.
+	CacheCheck func(ctx context.Context) error
+	// Account optionally handles self-service password/email changes requiring current password.
+	Account auth.AccountProvider
 }
 
 // Panel is the HTTP handler of the admin panel.
@@ -118,6 +124,16 @@ type Panel struct {
 	tenantFieldsDone  map[string]string
 	tenantDefaultDone bool
 	restoreHooks      []func(context.Context) error
+
+	runningJobs    map[string]QueueJob
+	delayedJobs    map[string]QueueJob
+	dismissedDead  map[string]bool
+	schedulerRuns  []ScheduledRun
+	backupSchedule string
+	locales        []LocaleDef
+	themes         []ThemeDef
+	banners        []Banner
+	usedPlugins    []string
 
 	policies       []FieldPolicy
 	recordPolicies []recordPolicyEntry
@@ -313,6 +329,8 @@ func (p *Panel) routes() {
 	p.api("PATCH "+base+"/api/settings", p.handleSettingsPatch)
 	p.api("GET "+base+"/api/profile", p.handleProfileGet)
 	p.api("PATCH "+base+"/api/profile", p.handleProfilePatch)
+	p.api("POST "+base+"/api/profile/password", p.handleProfilePassword)
+	p.api("POST "+base+"/api/profile/email", p.handleProfileEmail)
 	p.api("POST "+base+"/api/plugins/mcp/call", p.handleMCPCall)
 	p.api("GET "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
 	p.api("POST "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
@@ -631,6 +649,19 @@ func (p *Panel) me(ctx context.Context, s meta.Session) map[string]any {
 	if tp := p.tenancyPayload(ctx); tp != nil {
 		out["tenancy"] = tp
 	}
+	locs, locMsgs := p.localeList()
+	out["locales"] = locs
+	if len(locMsgs) > 0 {
+		out["localeMessages"] = locMsgs
+	}
+	p.mu.Lock()
+	if len(p.themes) > 0 {
+		out["themes"] = append([]ThemeDef(nil), p.themes...)
+	}
+	if len(p.banners) > 0 {
+		out["banners"] = append([]Banner(nil), p.banners...)
+	}
+	p.mu.Unlock()
 	return out
 }
 
@@ -714,6 +745,19 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	if tp := p.tenancyPayload(r.Context()); tp != nil {
 		resp["tenancy"] = tp
 	}
+	locs, locMsgs := p.localeList()
+	resp["locales"] = locs
+	if len(locMsgs) > 0 {
+		resp["localeMessages"] = locMsgs
+	}
+	p.mu.Lock()
+	if len(p.themes) > 0 {
+		resp["themes"] = append([]ThemeDef(nil), p.themes...)
+	}
+	if len(p.banners) > 0 {
+		resp["banners"] = append([]Banner(nil), p.banners...)
+	}
+	p.mu.Unlock()
 	writeJSON(w, http.StatusOK, resp)
 }
 

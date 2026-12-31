@@ -114,7 +114,8 @@ func (p *Panel) handleProfileGet(w http.ResponseWriter, r *http.Request, s meta.
 			Timezone:    "UTC",
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"profile": prof, "role": s.Role, "provider": s.Provider})
+	hasAccount := p.accountProvider() != nil
+	writeJSON(w, http.StatusOK, map[string]any{"profile": prof, "role": s.Role, "provider": s.Provider, "canChangePassword": hasAccount, "canChangeEmail": hasAccount})
 }
 
 func (p *Panel) handleProfilePatch(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -132,8 +133,8 @@ func (p *Panel) handleProfilePatch(w http.ResponseWriter, r *http.Request, s met
 	if name == "" {
 		name = s.Name
 	}
-	loc := strings.TrimSpace(body.Locale)
-	if loc != "ru" && loc != "en" {
+	loc := strings.ToLower(strings.TrimSpace(body.Locale))
+	if !p.isAllowedLocale(loc) {
 		loc = "en"
 	}
 	tz := strings.TrimSpace(body.Timezone)
