@@ -296,7 +296,7 @@ func renameLegacyPrefix(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-var legacyTables = []string{"trash", "roles", "users", "activity", "logs", "backups", "views", "uploads", "notifications", "profiles", "meta_migrations"}
+var legacyTables = []string{"trash", "roles", "users", "activity", "logs", "backups", "views", "uploads", "notifications", "profiles", "meta_migrations", "sessions", "session_security", "confirmation_attempts", "mcp_keys"}
 
 func openPostgres(ctx context.Context, dsn string) (*Store, error) {
 	db, err := sql.Open("pgx", dsn)

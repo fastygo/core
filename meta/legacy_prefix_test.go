@@ -18,7 +18,7 @@ func TestLegacyAdminityPrefixIsRenamed(t *testing.T) {
 	defer db.Close()
 	for _, q := range []string{
 		`CREATE TABLE adminity_panel_roles (name TEXT PRIMARY KEY, label TEXT NOT NULL, grants TEXT NOT NULL)`,
-		`INSERT INTO adminity_panel_roles VALUES ('editor', 'Editor', '[]')`,
+		`INSERT INTO adminity_panel_roles VALUES ('editor', 'Editor', '{}')`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
