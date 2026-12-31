@@ -6,7 +6,7 @@
   let roles = $state<Role[]>([]);
   let resources = $state<string[]>([]);
   let operations = $state<string[]>([]);
-  let users = $state<{ username: string; name: string; role: string }[]>([]);
+  let users = $state<{ username: string; name: string; role: string; roles?: string[] }[]>([]);
   let plugins = $state<string[]>([]);
   let current = $state<string>("");
   let newRole = $state("");
@@ -61,9 +61,16 @@
       toast(e instanceof Error ? e.message : String(e), true);
     }
   }
-  async function setUserRole(username: string, name: string, r: string) {
+  function userRoles(u: { role: string; roles?: string[] }): string[] {
+    if (u.roles?.length) return u.roles;
+    return u.role ? u.role.split(",").map((s) => s.trim()).filter(Boolean) : [];
+  }
+  async function toggleUserRole(u: { username: string; name: string; role: string; roles?: string[] }, rName: string) {
+    const cur = userRoles(u);
+    const next = cur.includes(rName) ? cur.filter((x) => x !== rName) : [...cur, rName];
+    if (!next.length) return;
     try {
-      await api("/users/" + username, { method: "PUT", json: { name, role: r } });
+      await api("/users/" + u.username, { method: "PUT", json: { name: u.name, roles: next } });
       toast(t("saved"));
       await load();
     } catch (e) {
@@ -102,7 +109,7 @@
     <thead><tr><th>{t("username")}</th><th>Name</th><th>{t("role")}</th></tr></thead>
     <tbody>
       {#each users as u}
-        <tr><td>{u.username}</td><td>{u.name}</td><td><select style="width: auto" value={u.role} onchange={(e) => setUserRole(u.username, u.name, e.currentTarget.value)}>{#each roles as r}<option value={r.name}>{r.label}</option>{/each}</select></td></tr>
+        <tr><td>{u.username}</td><td>{u.name}</td><td><div class="row" style="gap: 10px; flex-wrap: wrap">{#each roles as r}<label class="row" style="gap: 4px"><input type="checkbox" checked={userRoles(u).includes(r.name)} onchange={() => toggleUserRole(u, r.name)} /><span>{r.label}</span></label>{/each}</div></td></tr>
       {/each}
     </tbody>
   </table>

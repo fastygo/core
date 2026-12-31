@@ -70,6 +70,7 @@ type Field struct {
 	Column   string   `json:"column"`
 	Required bool     `json:"required"`
 	PII      bool     `json:"pii"`
+	Private  bool     `json:"private,omitempty"`
 	Options  []string `json:"options,omitempty"`
 	Target   string   `json:"target,omitempty"`
 	Sortable bool     `json:"sortable"`

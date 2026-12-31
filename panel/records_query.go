@@ -297,7 +297,8 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	}
 
 	// Fast path: direct keyset cursor query against fastygo/server with exact filters pushed down.
-	fastPath := !lq.Trash && activeCustomTab == nil && lq.Search == "" && len(lq.Ranges) == 0 && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
+	hasRecPolicies := !hasRole(s.Role, "admin") && p.hasRecordPolicies(res.Dataset, res.Collection)
+	fastPath := !lq.Trash && !hasRecPolicies && activeCustomTab == nil && lq.Search == "" && len(lq.Ranges) == 0 && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
 	if fastPath {
 		coreFilter := pushedFilters(res, lq, true)
 		if res.TenantField != "" {
@@ -381,6 +382,15 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	if err != nil {
 		coreErr(w, err)
 		return
+	}
+	if hasRecPolicies {
+		allowed := make([]Row, 0, len(all))
+		for _, row := range all {
+			if p.canRecord(r.Context(), s, res, "read", row) {
+				allowed = append(allowed, row)
+			}
+		}
+		all = allowed
 	}
 	tabs := []map[string]any{}
 	if len(customTabs) > 0 || res.TabField != "" {

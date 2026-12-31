@@ -765,6 +765,12 @@ function compileComponent(node: Json, locals: Set<string>, indent: string): stri
       return `${indent}<div class="table-wrap"${aria}>\n${indent}  <table class="data">\n${headHtml}\n${bodySection}\n${indent}  </table>\n${indent}</div>`;
     }
 
+    case "RelatedRecords": {
+      const bind = node.bind?.items;
+      const src = bind?.source || "record";
+      const field = bind?.field || "related";
+      return `${indent}<RelatedRecords related={asList(getPath(ctx(), ${jsStr(src + "." + field)}))} />`;
+    }
     case "History": {
       const bindEnt = node.bind?.entries;
       const src = bindEnt?.source ?? "history";
@@ -904,6 +910,7 @@ function compileScreenCode(opts: CompileScreenOptions): CompiledScreen {
   const viewHtml = compileNode(spec.view, new Set<string>(), "  ");
   const extraImports: string[] = [];
   if (viewHtml.includes("<History ")) extraImports.push('  import History from "@adminity/core-web/components/History.svelte";');
+  if (viewHtml.includes("<RelatedRecords ")) extraImports.push('  import RelatedRecords from "@adminity/core-web/components/RelatedRecords.svelte";');
   if (viewHtml.includes("use:kanbanBoard")) extraImports.push('  import { kanbanBoard } from "@adminity/core-web/lib/kanban";');
   if (viewHtml.includes("<InlineEdit")) extraImports.push('  import InlineEdit from "@adminity/core-web/components/InlineEdit.svelte";');
   if (viewHtml.includes("<Dialog ")) extraImports.push('  import Dialog from "@adminity/core-web/components/Dialog.svelte";');

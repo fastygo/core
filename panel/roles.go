@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/fastygo/core/meta"
+	"github.com/fastygo/core/schema"
 )
 
 // Operations a role can be granted on a resource.
@@ -58,19 +59,77 @@ func (p *Panel) role(ctx context.Context, name string) (meta.Role, bool) {
 	return meta.Role{}, false
 }
 
-// can reports whether role may perform op on resource key "dataset/collection".
-func (p *Panel) Can(ctx context.Context, role, key, op string) bool {
-	if role == "admin" {
+// RecordPolicy decides whether session s may perform op on a specific record.
+type RecordPolicy func(ctx context.Context, s meta.Session, op string, rec Row) bool
+
+type recordPolicyEntry struct {
+	dataset    string
+	collection string
+	fn         RecordPolicy
+}
+
+// AddRecordPolicy registers a per-record permission policy for a resource.
+func (p *Panel) AddRecordPolicy(dataset, collection string, fn RecordPolicy) {
+	if fn == nil {
+		return
+	}
+	p.mu.Lock()
+	p.recordPolicies = append(p.recordPolicies, recordPolicyEntry{dataset: dataset, collection: collection, fn: fn})
+	p.mu.Unlock()
+}
+
+func (p *Panel) hasRecordPolicies(dataset, collection string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, rp := range p.recordPolicies {
+		if (rp.dataset == "" || rp.dataset == dataset) && (rp.collection == "" || rp.collection == collection) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Panel) canRecord(ctx context.Context, s meta.Session, res schema.Resource, op string, rec Row) bool {
+	if hasRole(s.Role, "admin") {
 		return true
 	}
-	r, ok := p.role(ctx, role)
-	if !ok {
-		return false
+	p.mu.Lock()
+	entries := append([]recordPolicyEntry(nil), p.recordPolicies...)
+	p.mu.Unlock()
+	for _, rp := range entries {
+		if (rp.dataset == "" || rp.dataset == res.Dataset) && (rp.collection == "" || rp.collection == res.Collection) {
+			if !rp.fn(ctx, s, op, rec) {
+				return false
+			}
+		}
 	}
-	for _, k := range []string{key, "*"} {
-		for _, g := range r.Grants[k] {
-			if g == op || g == "*" {
-				return true
+	return true
+}
+
+func hasRole(roleStr, target string) bool {
+	for _, r := range meta.SplitRoles(roleStr) {
+		if r == target {
+			return true
+		}
+	}
+	return false
+}
+
+// Can reports whether any assigned role (single or comma-separated) may perform op on resource key "dataset/collection".
+func (p *Panel) Can(ctx context.Context, role, key, op string) bool {
+	if hasRole(role, "admin") {
+		return true
+	}
+	for _, rName := range meta.SplitRoles(role) {
+		r, ok := p.role(ctx, rName)
+		if !ok {
+			continue
+		}
+		for _, k := range []string{key, "*"} {
+			for _, g := range r.Grants[k] {
+				if g == op || g == "*" {
+					return true
+				}
 			}
 		}
 	}
@@ -97,14 +156,14 @@ func (p *Panel) grantsFor(ctx context.Context, role string) map[string][]string 
 		}
 	}
 	out["plugins"] = plugins
-	if role == "admin" {
+	if hasRole(role, "admin") {
 		out["admin"] = []string{"roles", "users"}
 	}
 	return out
 }
 
 func (p *Panel) canPlugin(ctx context.Context, role, name string) bool {
-	if role == "admin" {
+	if hasRole(role, "admin") {
 		return true
 	}
 	for _, pl := range p.plugins() {
@@ -112,20 +171,22 @@ func (p *Panel) canPlugin(ctx context.Context, role, name string) bool {
 			return false
 		}
 	}
-	r, ok := p.role(ctx, role)
-	if !ok {
-		return false
-	}
-	for _, g := range r.Grants["plugin:"+name] {
-		if g == "read" || g == "*" {
-			return true
+	for _, rName := range meta.SplitRoles(role) {
+		r, ok := p.role(ctx, rName)
+		if !ok {
+			continue
+		}
+		for _, g := range r.Grants["plugin:"+name] {
+			if g == "read" || g == "*" {
+				return true
+			}
 		}
 	}
 	return false
 }
 
 func (p *Panel) requireAdmin(w http.ResponseWriter, s meta.Session) bool {
-	if s.Role != "admin" {
+	if !hasRole(s.Role, "admin") {
 		writeErr(w, http.StatusForbidden, "forbidden", "Only admins may manage roles.")
 		return false
 	}
@@ -148,7 +209,16 @@ func (p *Panel) registerAdminRoutes(base string) {
 			keys = append(keys, res.Key())
 		}
 		sort.Strings(keys)
-		users, _ := p.meta.Users(r.Context())
+		rawUsers, _ := p.meta.Users(r.Context())
+		users := make([]map[string]any, 0, len(rawUsers))
+		for _, u := range rawUsers {
+			users = append(users, map[string]any{
+				"username": u["username"],
+				"name":     u["name"],
+				"role":     u["role"],
+				"roles":    meta.SplitRoles(u["role"]),
+			})
+		}
 		plugins := []string{}
 		for _, pl := range p.plugins() {
 			plugins = append(plugins, pl.Name)
@@ -201,21 +271,34 @@ func (p *Panel) registerAdminRoutes(base string) {
 			return
 		}
 		var body struct {
-			Name string `json:"name"`
-			Role string `json:"role"`
+			Name  string   `json:"name"`
+			Role  string   `json:"role"`
+			Roles []string `json:"roles"`
 		}
 		if err := decode(r, &body); err != nil {
 			writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
 			return
 		}
-		if _, ok := p.role(r.Context(), body.Role); !ok {
-			writeErr(w, http.StatusUnprocessableEntity, "validation", "Unknown role.")
+		assigned := body.Roles
+		if len(assigned) == 0 && body.Role != "" {
+			assigned = meta.SplitRoles(body.Role)
+		}
+		joined := meta.JoinRoles(assigned)
+		names := meta.SplitRoles(joined)
+		if len(names) == 0 {
+			writeErr(w, http.StatusUnprocessableEntity, "validation", "Select at least one role.")
 			return
 		}
-		if err := p.meta.PutUser(r.Context(), r.PathValue("username"), body.Name, body.Role); err != nil {
+		for _, rn := range names {
+			if _, ok := p.role(r.Context(), rn); !ok {
+				writeErr(w, http.StatusUnprocessableEntity, "validation", "Unknown role: "+rn)
+				return
+			}
+		}
+		if err := p.meta.PutUser(r.Context(), r.PathValue("username"), body.Name, joined); err != nil {
 			coreErr(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "role": joined, "roles": names})
 	})
 }

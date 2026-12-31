@@ -737,6 +737,36 @@ func (s *Store) DeleteRole(ctx context.Context, name string) error {
 	return err
 }
 
+// SplitRoles parses a single or comma-separated role string into unique non-empty role names.
+func SplitRoles(role string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, part := range strings.Split(role, ",") {
+		name := strings.TrimSpace(part)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
+}
+
+// JoinRoles normalizes and joins one or more role names for storage.
+func JoinRoles(roles []string) string {
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range roles {
+		for _, name := range SplitRoles(r) {
+			if !seen[name] {
+				seen[name] = true
+				out = append(out, name)
+			}
+		}
+	}
+	return strings.Join(out, ",")
+}
+
 // UserRole returns the role assigned to a username, if any.
 func (s *Store) UserRole(ctx context.Context, username string) (string, error) {
 	var role string

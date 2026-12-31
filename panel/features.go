@@ -449,6 +449,10 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 			coreErr(w, err)
 			return
 		}
+		if !p.canRecord(r.Context(), s, res, act.Grant, rowOf(rec)) {
+			writeErr(w, http.StatusForbidden, "forbidden", "You do not have permission to run this action on this record.")
+			return
+		}
 		if !actionMatchesRecord(act, rec.Data) {
 			writeErr(w, http.StatusUnprocessableEntity, "action_not_applicable", "This action does not apply to this record.")
 			return
@@ -467,6 +471,10 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 			rec, err := p.loadActionRecord(r.Context(), s, res, id, act.InTrash)
 			if err != nil {
 				coreErr(w, err)
+				return
+			}
+			if !p.canRecord(r.Context(), s, res, act.Grant, rowOf(rec)) {
+				writeErr(w, http.StatusForbidden, "forbidden", "You do not have permission to run this action on record "+id+".")
 				return
 			}
 			if !actionMatchesRecord(act, rec.Data) {

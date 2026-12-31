@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -252,6 +253,11 @@ func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Sess
 		writeErr(w, http.StatusUnsupportedMediaType, "unsupported", "This file type is not allowed.")
 		return
 	}
+	if retrySec, code, msg := p.checkUploadQuota(actor(s), int64(len(data))); retrySec > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+		writeErr(w, http.StatusTooManyRequests, code, msg)
+		return
+	}
 	ctx := r.Context()
 	stored, err := p.cfg.Media.PutBlob(ctx, data)
 	if err != nil {
@@ -294,6 +300,7 @@ func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Sess
 		coreErr(w, err)
 		return
 	}
+	p.recordUploadQuota(actor(s), int64(len(data)))
 	writeJSON(w, http.StatusCreated, map[string]any{"digest": digest, "mime": up.MIME, "image": up.Image, "name": name, "size": len(data), "url": p.cfg.Path + "/api/uploads/" + digest})
 }
 
@@ -332,6 +339,10 @@ func (p *Panel) handleUploadGet(w http.ResponseWriter, r *http.Request, s meta.S
 	}
 	if !ok {
 		writeErr(w, http.StatusNotFound, "not_found", "File not found.")
+		return
+	}
+	if !p.canAccessMedia(r.Context(), s, digest) {
+		writeErr(w, http.StatusForbidden, "forbidden", "You do not have permission to view this file.")
 		return
 	}
 	data, err := p.cfg.Media.GetBlob(r.Context(), blobPrefix+digest)

@@ -59,6 +59,10 @@ type Config struct {
 	MediaDataset string
 	// MaxUploadBytes limits one upload. Default 25 MB.
 	MaxUploadBytes int64
+	// MaxUploadsPerMin limits uploads per user per minute. Default 60.
+	MaxUploadsPerMin int
+	// MaxUploadBytesPerDay limits total uploaded bytes per user per 24h. Default 500 MiB.
+	MaxUploadBytesPerDay int64
 	// BlobDeleter removes unreferenced blobs during garbage collection. Default: Config.Media when it implements DeleteBlob.
 	BlobDeleter BlobDeleter
 	// Datasets limits the panel to these datasets; empty means every dataset.
@@ -115,8 +119,14 @@ type Panel struct {
 	tenantDefaultDone bool
 	restoreHooks      []func(context.Context) error
 
-	policies      []FieldPolicy
-	presentations []FieldPresentation
+	policies       []FieldPolicy
+	recordPolicies []recordPolicyEntry
+	privateFields  map[string]bool
+	presentations  []FieldPresentation
+
+	uploadMu    sync.Mutex
+	uploadHits  map[string][]time.Time
+	uploadDaily map[string][]uploadByteEntry
 
 	apiRoutes []apiRoute
 }
@@ -420,21 +430,25 @@ func (p *Panel) sessionPrincipal(ctx context.Context, s meta.Session) domain.Pri
 	}
 	role := domain.RoleRead
 	pii := false
-	if s.Role == "admin" {
+	if hasRole(s.Role, "admin") {
 		role = domain.RoleAdmin
 		pii = true
-	} else if r, ok := p.role(ctx, s.Role); ok {
-		for _, ops := range r.Grants {
-			for _, op := range ops {
-				switch op {
-				case "*":
-					role = domain.RoleWrite
-					pii = true
-				case "pii":
-					pii = true
-				case "create", "update", "delete", "restore", "forceDelete":
-					if role == domain.RoleRead {
-						role = domain.RoleWrite
+	} else {
+		for _, rName := range meta.SplitRoles(s.Role) {
+			if r, ok := p.role(ctx, rName); ok {
+				for _, ops := range r.Grants {
+					for _, op := range ops {
+						switch op {
+						case "*":
+							role = domain.RoleWrite
+							pii = true
+						case "pii":
+							pii = true
+						case "create", "update", "delete", "restore", "forceDelete":
+							if role == domain.RoleRead {
+								role = domain.RoleWrite
+							}
+						}
 					}
 				}
 			}
@@ -642,7 +656,7 @@ func (p *Panel) resources(ctx context.Context) ([]schema.Resource, error) {
 			return nil, err
 		}
 		for _, res := range rs {
-			out = append(out, p.applyResourceActions(ctx, p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(p.resourceTenantField(ctx, res))))))
+			out = append(out, p.applyResourceActions(ctx, p.applyPrivateFields(p.applyPresentationMetadata(p.applyFieldPresentations(p.applyFieldPolicies(p.resourceTenantField(ctx, res)))))))
 		}
 	}
 	return out, nil

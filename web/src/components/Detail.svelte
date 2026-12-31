@@ -3,6 +3,7 @@
   import Cell from "./Cell.svelte";
   import Lightbox from "./Lightbox.svelte";
   import History from "./History.svelte";
+  import RelatedRecords from "./RelatedRecords.svelte";
   import Dialog from "./Dialog.svelte";
   import { temporalControl, toLocalInput, saveDateTime } from "../lib/temporal";
   import { api, base, localizedValue, ApiError, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
@@ -201,25 +202,7 @@
       </dl>
     </div>
   </section>
-  {#each related as rel}
-    <section class="card">
-      <div class="card-head"><h2>{localizeLabel(app.locale, rel.resource.label)}</h2><span class="badge">{rel.total}</span></div>
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr>{#each rel.resource.fields.slice(0, 5) as f}<th>{relatedLabel(f)}</th>{/each}</tr></thead>
-          <tbody>
-            {#each rel.records as row}
-              <tr>
-                {#each rel.resource.fields.slice(0, 5) as f, i}
-                  <td>{#if i === 0}<a href={href("/r/" + rel.resource.dataset + "/" + rel.resource.collection + "/" + row.id)}><strong>{relatedTitle(rel.resource, row, f.name)}</strong></a>{:else}<Cell {row} field={f} dataset={rel.resource.dataset} />{/if}</td>
-                {/each}
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {/each}
+  <RelatedRecords {related} />
 {/if}
 
 <History entries={history} state={historyState} fields={resource?.fields ?? []} onretry={() => historyTick++} />

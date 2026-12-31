@@ -176,6 +176,10 @@ func (p *Panel) handleGet(w http.ResponseWriter, r *http.Request, s meta.Session
 		return
 	}
 	row := rowOf(rec)
+	if !p.canRecord(r.Context(), s, res, "read", row) {
+		writeErr(w, http.StatusForbidden, "forbidden", "You do not have permission to view this record.")
+		return
+	}
 	row.Data = p.stripPII(r.Context(), s, res, row.Data)
 	rows := []Row{row}
 	p.resolveRelations(r.Context(), s, res, rows)
@@ -273,6 +277,10 @@ func (p *Panel) handlePatch(w http.ResponseWriter, r *http.Request, s meta.Sessi
 	}
 	var beforePatch map[string]any
 	if prev, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, r.PathValue("id")); err == nil {
+		if !p.canRecord(r.Context(), s, res, "update", rowOf(prev)) {
+			writeErr(w, http.StatusForbidden, "forbidden", "You do not have permission to update this record.")
+			return
+		}
 		beforePatch = prev.Data
 	}
 	data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, true)
@@ -298,6 +306,9 @@ func (p *Panel) softDelete(ctx context.Context, s meta.Session, res schema.Resou
 	}
 	if !recordInTenant(ctx, res, rec.Data) {
 		return domain.ErrNotFound
+	}
+	if !p.canRecord(ctx, s, res, "delete", rowOf(rec)) {
+		return domain.ErrForbidden
 	}
 	item := meta.TrashItem{TenantID: activeTenantID(ctx), Dataset: res.Dataset, Collection: res.Collection, ID: id, Data: rec.Data, Version: rec.Version, CreatedAt: rec.CreatedAt.Format(time.RFC3339), DeletedAt: time.Now(), DeletedBy: actor(s)}
 	previous, err := p.meta.StageTrash(ctx, item)
@@ -339,6 +350,9 @@ func (p *Panel) restore(ctx context.Context, s meta.Session, res schema.Resource
 	t, err := p.meta.TrashItem(ctx, tid, res.Dataset, res.Collection, id)
 	if err != nil {
 		return fmt.Errorf("%w: not in trash", domain.ErrNotFound)
+	}
+	if !p.canRecord(ctx, s, res, "restore", Row{ID: t.ID, Version: t.Version, Data: t.Data}) {
+		return domain.ErrForbidden
 	}
 	if _, err := p.svc.CreateRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id, p.uniqueData(ctx, res.Dataset, res.Collection, t.Data, false)); err != nil {
 		return err
