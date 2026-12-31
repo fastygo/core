@@ -1,13 +1,14 @@
 <script lang="ts">
   import Shell from "./components/Shell.svelte";
   import Dashboard from "./components/Dashboard.svelte";
-  import CustomDashboard from "./components/CustomDashboard.svelte";
-  import CustomPage from "./components/CustomPage.svelte";
   import List from "./components/List.svelte";
-  import Board from "./components/Board.svelte";
   import Detail from "./components/Detail.svelte";
-  import Plugin from "./components/Plugin.svelte";
-  import Appearance from "./components/Appearance.svelte";
+  import Lazy from "./components/Lazy.svelte";
+  const loadBoard = () => import("./components/Board.svelte");
+  const loadPlugin = () => import("./components/Plugin.svelte");
+  const loadCustomDashboard = () => import("./components/CustomDashboard.svelte");
+  const loadCustomPage = () => import("./components/CustomPage.svelte");
+  const loadAppearance = () => import("./components/Appearance.svelte");
   import { app, loadMe, loadMeta, t } from "./lib/state.svelte";
   import { router, navigate } from "./lib/router.svelte";
   import { applyTheme, getTheme, watchSystemTheme } from "./lib/prefs";
@@ -55,18 +56,18 @@
       {#if parts[3]}
         <Detail dataset={parts[1]} collection={parts[2]} id={parts[3]} />
       {:else if parts.length === 3 && parts[2].endsWith("-board") && parts[2].length > 6}
-        <Board dataset={parts[1]} collection={parts[2].slice(0, -6)} />
+        <Lazy load={loadBoard} props={{ dataset: parts[1], collection: parts[2].slice(0, -6) }} />
       {:else}
         <List dataset={parts[1]} collection={parts[2]} />
       {/if}
     {:else if parts[0] === "p" && parts[1]}
-      <Plugin name={parts[1]} />
+      <Lazy load={loadPlugin} props={{ name: parts[1] }} />
     {:else if parts[0] === "d" && parts[1]}
-      <CustomDashboard id={parts[1]} />
+      <Lazy load={loadCustomDashboard} props={{ id: parts[1] }} />
     {:else if parts[0] === "page" && parts[1]}
-      <CustomPage slug={parts[1]} />
+      <Lazy load={loadCustomPage} props={{ slug: parts[1] }} />
     {:else if parts[0] === "appearance"}
-      <Appearance />
+      <Lazy load={loadAppearance} />
     {:else}
       <div class="card empty">{t("empty")}</div>
     {/if}

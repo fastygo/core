@@ -34,8 +34,25 @@
   let activeAction = $state<ResourceAction | null>(null);
   let actionInput = $state<Record<string, any>>({});
   let actionBusy = $state(false);
+  function actionApplies(a: ResourceAction): boolean {
+    if (a.inTrash) return false;
+    if (a.scope !== "row" && !(a.scope === "bulk" && a.alsoRow)) return false;
+    const data = record?.data ?? {};
+    for (const [k, vs] of Object.entries(a.when ?? {})) if (!vs.includes(String(data[k] ?? ""))) return false;
+    for (const [k, vs] of Object.entries(a.whenNot ?? {})) if (vs.includes(String(data[k] ?? ""))) return false;
+    return true;
+  }
   async function triggerRowAction(a: ResourceAction) {
-    if (a.fields?.length) { activeAction = a; actionInput = {}; return; }
+    if (a.fields?.length) {
+      const init: Record<string, any> = {};
+      for (const af of a.fields) {
+        if (a.fromRecord && record?.data[af.name] !== undefined) init[af.name] = record.data[af.name];
+        else if (af.default !== undefined) init[af.name] = af.default;
+      }
+      activeAction = a;
+      actionInput = init;
+      return;
+    }
     if (a.confirm && !confirm(a.confirm)) return;
     await runRowAction(a, {});
   }
@@ -134,7 +151,7 @@
   <div class="crumbs"><a href={href("/r/" + rk)}>{localizeLabel(app.locale, resource.label)}</a><span>/</span><span>{title}</span></div>
   <div class="page-head">
     <h1>{title}</h1>
-    {#each (resource.actions ?? []).filter((a) => a.scope === "row") as a}
+    {#each (resource.actions ?? []).filter(actionApplies) as a}
       <button class={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : ""} onclick={() => triggerRowAction(a)}>{a.label}</button>
     {/each}
     {#if can(rk, "delete")}<button class="danger" onclick={remove}><Icon name="delete" />{t("delete")}</button>{/if}
@@ -216,14 +233,14 @@
       <div class="stack" style="gap: 10px">
         {#each activeAction.fields ?? [] as af}
           <div class="field">
-            <label for={"act-" + af.name}>{af.label}{#if af.required} *{/if}</label>
+            <label for={"act-" + af.name}>{af.label}{#if af.required && !af.readonly} *{/if}</label>
             {#if af.options?.length}
-              <select id={"act-" + af.name} bind:value={actionInput[af.name]} required={af.required}>
+              <select id={"act-" + af.name} bind:value={actionInput[af.name]} required={af.required && !af.readonly} disabled={af.readonly}>
                 <option value="">{t("none")}</option>
                 {#each af.options as o}<option value={o}>{o}</option>{/each}
               </select>
             {:else}
-              <input id={"act-" + af.name} type={af.type === "number" ? "number" : "text"} bind:value={actionInput[af.name]} required={af.required} />
+              <input id={"act-" + af.name} type={af.type === "number" ? "number" : "text"} bind:value={actionInput[af.name]} required={af.required && !af.readonly} disabled={af.readonly} />
             {/if}
           </div>
         {/each}

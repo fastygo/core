@@ -143,8 +143,8 @@ export type Attribute = {
   minLength?: number; maxLength?: number; minimum?: number; maximum?: number; currency?: string; options?: string[];
 };
 export type AttributeSet = { name: string; title?: string; attributes: Attribute[] };
-export type ActionField = { name: string; label: string; type?: string; required?: boolean; options?: string[] };
-export type ResourceAction = { name: string; label: string; scope: "row" | "header"; tone?: string; confirm?: string; fields?: ActionField[] };
+export type ActionField = { name: string; label: string; type?: string; required?: boolean; readonly?: boolean; default?: any; options?: string[] };
+export type ResourceAction = { name: string; label: string; scope: "row" | "header" | "bulk"; alsoRow?: boolean; tone?: string; confirm?: string; fields?: ActionField[]; when?: Record<string, string[]>; whenNot?: Record<string, string[]>; fromRecord?: boolean; inTrash?: boolean };
 export type Resource = {
   dataset: string; collection: string; label: string; singular: string; icon: string;
   titleField: string; tabField?: string; fields: Field[]; readonly?: boolean;

@@ -74,6 +74,8 @@ func (p *Panel) Contract(ctx context.Context) (Contract, error) {
 		endpoint := p.cfg.Path + "/api/resources/" + ds + "/" + col + "/actions/" + a.Name
 		if a.Scope == "row" {
 			endpoint = p.cfg.Path + "/api/resources/" + ds + "/" + col + "/records/{id}/actions/" + a.Name
+		} else if a.Scope == "bulk" {
+			endpoint = p.cfg.Path + "/api/resources/" + ds + "/" + col + "/bulk-actions/" + a.Name
 		}
 		actions = append(actions, ContractAction{
 			Name:       a.Name,

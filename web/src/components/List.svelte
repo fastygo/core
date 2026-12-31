@@ -17,7 +17,7 @@
   let nextCursor = $state("");
   let hasMore = $state(false);
   let prevCursors = $state<string[]>([]);
-  let tabs = $state<{ value: string; count?: number }[]>([]);
+  let tabs = $state<{ value: string; label?: string; count?: number }[]>([]);
   let totals = $state<Record<string, number>>({});
   let currencyTotals = $state<Record<string, Record<string, number>>>({});
   function totalText(f: Field): string {
@@ -34,22 +34,40 @@
   let hidden = $state<string[]>([]);
   type SavedView = { id: string; name: string; query: string; shared: boolean };
   let views = $state<SavedView[]>([]);
-  let csvInput = $state<HTMLInputElement | null>(null);
   let importing = $state(false);
+  let importOpen = $state(false);
+  let importFile = $state<File | null>(null);
+  let importAtomic = $state(false);
+  let importPreview = $state<{ valid: number; failed: number; errors: any[] } | null>(null);
   let activeAction = $state<ResourceAction | null>(null);
+  let activeActionMode = $state<"header" | "bulk">("header");
   let actionInput = $state<Record<string, any>>({});
   let actionBusy = $state(false);
-  async function triggerHeaderAction(a: ResourceAction) {
-    if (a.fields?.length) { activeAction = a; actionInput = {}; return; }
-    if (a.confirm && !confirm(a.confirm)) return;
-    await runHeaderAction(a, {});
+  function initActionInput(a: ResourceAction) {
+    const init: Record<string, any> = {};
+    for (const af of a.fields ?? []) if (af.default !== undefined) init[af.name] = af.default;
+    return init;
   }
-  async function runHeaderAction(a: ResourceAction, input: Record<string, any>) {
+  async function triggerHeaderAction(a: ResourceAction) {
+    if (a.fields?.length) { activeActionMode = "header"; activeAction = a; actionInput = initActionInput(a); return; }
+    if (a.confirm && !confirm(a.confirm)) return;
+    await runAction(a, "header", {});
+  }
+  async function triggerBulkAction(a: ResourceAction) {
+    if (!selected.length) return;
+    if (a.fields?.length) { activeActionMode = "bulk"; activeAction = a; actionInput = initActionInput(a); return; }
+    if (a.confirm && !confirm(a.confirm)) return;
+    await runAction(a, "bulk", {});
+  }
+  async function runAction(a: ResourceAction, mode: "header" | "bulk", input: Record<string, any>) {
     actionBusy = true;
     try {
-      const out = await api("/resources/" + rk + "/actions/" + encodeURIComponent(a.name), { method: "POST", json: { input } });
+      const path = mode === "bulk" ? "/resources/" + rk + "/bulk-actions/" + encodeURIComponent(a.name) : "/resources/" + rk + "/actions/" + encodeURIComponent(a.name);
+      const payload = mode === "bulk" ? { ids: selected, input } : { input };
+      const out = await api(path, { method: "POST", json: payload });
       toast(out.message || t("saved"));
       activeAction = null;
+      if (mode === "bulk") selected = [];
       await load();
     } catch (e) { toast(e instanceof Error ? e.message : String(e), true); } finally { actionBusy = false; }
   }
@@ -182,16 +200,18 @@
   async function exportXlsx() {
     const p = new URLSearchParams(params);
     if (selected.length) p.set("ids", selected.join(","));
+    if (hidden.length) p.set("columns", visibleFields.map((f) => f.name).join(","));
     await download("/resources/" + rk + "/export.xlsx?" + p.toString(), collection + ".xlsx");
   }
 
-  async function importCsv(e: Event) {
-    const f = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (!f) return;
+  async function runImport(dryRun: boolean) {
+    if (!importFile) return;
     importing = true;
     try {
       const fd = new FormData();
-      fd.append("file", f);
+      fd.append("file", importFile);
+      if (dryRun) fd.append("dryRun", "1");
+      if (importAtomic) fd.append("atomic", "1");
       const res = await fetch(base + "/api/resources/" + rk + "/import.csv", {
         method: "POST",
         credentials: "same-origin",
@@ -200,14 +220,20 @@
       });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(out?.error?.message ?? res.statusText);
+      if (dryRun) {
+        importPreview = { valid: out.valid ?? 0, failed: out.failed ?? 0, errors: out.errors ?? [] };
+        return;
+      }
       toast(t("saved") + " (" + out.imported + (out.failed ? ", " + out.failed + " failed" : "") + ")");
+      importOpen = false;
+      importFile = null;
+      importPreview = null;
       await load();
       await loadMeta();
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), true);
     } finally {
       importing = false;
-      if (csvInput) csvInput.value = "";
     }
   }
 
@@ -246,8 +272,7 @@
     {/each}
     {#if can(rk, "export")}<button onclick={exportCsv}><Icon name="download" />{t("export")}</button><button onclick={exportXlsx}><Icon name="download" />{t("exportExcel")}</button>{/if}
     {#if can(rk, "create") && !resource?.readonly && !trash}
-      <input bind:this={csvInput} type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
-      <button disabled={importing} onclick={() => csvInput?.click()}><Icon name="file-up" />{t("importCsv")}</button>
+      <button disabled={importing} onclick={() => { importOpen = true; importPreview = null; }}><Icon name="file-up" />{t("importCsv")}</button>
     {/if}
     {#if trash}
       <button onclick={() => setParam({ trash: null })}><Icon name="chevron-left" />{t("back")}</button>
@@ -262,7 +287,7 @@
       <div class="tabs" role="tablist">
         {#each tabs as tab}
           <button role="tab" aria-selected={(params.get("tab") || "") === tab.value} onclick={() => setParam({ tab: tab.value || null })}>
-            {tab.value ? localizeValue(app.locale, tab.value) : t("all")}{#if tab.count !== undefined}<span class="badge pill">{tab.count}</span>{/if}
+            {tab.label || (tab.value ? localizeValue(app.locale, tab.value) : t("all"))}{#if tab.count !== undefined}<span class="badge pill">{tab.count}</span>{/if}
           </button>
         {/each}
       </div>
@@ -350,6 +375,9 @@
         {:else if can(rk, "delete")}
           <button class="sm danger" onclick={() => bulk("delete")}><Icon name="delete" small />{t("delete")}</button>
         {/if}
+        {#each (resource?.actions ?? []).filter((a) => a.scope === "bulk" && !!a.inTrash === trash) as a}
+          <button class={"sm" + (a.tone === "danger" ? " danger" : a.tone === "primary" ? " primary" : "")} onclick={() => triggerBulkAction(a)}>{a.label}</button>
+        {/each}
       </div>
     {/if}
 
@@ -413,21 +441,44 @@
   <div class="skeleton"></div>
 {/if}
 
+{#if importOpen}
+  <Dialog open label={t("importCsv")} onclose={() => (importOpen = false)}>
+    <h2 class="modal-title">{t("importCsv")}</h2>
+    <div class="stack" style="gap: 10px">
+      <input type="file" accept=".csv,text/csv" onchange={(e) => { importFile = (e.currentTarget as HTMLInputElement).files?.[0] ?? null; importPreview = null; }} />
+      <label class="row" style="gap: 6px"><input type="checkbox" bind:checked={importAtomic} /><span>{t("allOrNothing")}</span></label>
+      {#if importPreview}
+        <div class="muted" style="font-size: 13px">{importPreview.valid} OK, {importPreview.failed} failed</div>
+        {#if importPreview.errors.length}
+          <ul style="margin: 0; padding-left: 18px; max-height: 140px; overflow: auto; font-size: 12px">
+            {#each importPreview.errors.slice(0, 10) as err}<li>Row {err.row}: {err.error || JSON.stringify(err.fields)}</li>{/each}
+          </ul>
+        {/if}
+      {/if}
+    </div>
+    <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 14px">
+      <button type="button" onclick={() => (importOpen = false)}>{t("cancel")}</button>
+      <button type="button" disabled={importing || !importFile} onclick={() => runImport(true)}>{t("importValidate")}</button>
+      <button type="button" class="primary" disabled={importing || !importFile} onclick={() => runImport(false)}>{t("importRun")}</button>
+    </div>
+  </Dialog>
+{/if}
+
 {#if activeAction}
   <Dialog open label={activeAction.label} onclose={() => (activeAction = null)}>
-    <form onsubmit={(e) => { e.preventDefault(); runHeaderAction(activeAction!, actionInput); }}>
+    <form onsubmit={(e) => { e.preventDefault(); runAction(activeAction!, activeActionMode, actionInput); }}>
       <h2 class="modal-title">{activeAction.label}</h2>
       <div class="stack" style="gap: 10px">
         {#each activeAction.fields ?? [] as af}
           <div class="field">
-            <label for={"lact-" + af.name}>{af.label}{#if af.required} *{/if}</label>
+            <label for={"lact-" + af.name}>{af.label}{#if af.required && !af.readonly} *{/if}</label>
             {#if af.options?.length}
-              <select id={"lact-" + af.name} bind:value={actionInput[af.name]} required={af.required}>
+              <select id={"lact-" + af.name} bind:value={actionInput[af.name]} required={af.required && !af.readonly} disabled={af.readonly}>
                 <option value="">{t("none")}</option>
                 {#each af.options as o}<option value={o}>{o}</option>{/each}
               </select>
             {:else}
-              <input id={"lact-" + af.name} type={af.type === "number" ? "number" : "text"} bind:value={actionInput[af.name]} required={af.required} />
+              <input id={"lact-" + af.name} type={af.type === "number" ? "number" : "text"} bind:value={actionInput[af.name]} required={af.required && !af.readonly} disabled={af.readonly} />
             {/if}
           </div>
         {/each}

@@ -288,8 +288,16 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		trashCount = counts[res.Key()]
 	}
 
+	customTabs := p.visibleTabs(r.Context(), s.Role, res)
+	var activeCustomTab *Tab
+	if len(customTabs) > 0 && lq.Tab != "" {
+		if ct, ok := findCustomTab(customTabs, lq.Tab); ok {
+			activeCustomTab = &ct
+		}
+	}
+
 	// Fast path: direct keyset cursor query against fastygo/server with exact filters pushed down.
-	fastPath := !lq.Trash && lq.Search == "" && len(lq.Ranges) == 0 && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
+	fastPath := !lq.Trash && activeCustomTab == nil && lq.Search == "" && len(lq.Ranges) == 0 && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
 	if fastPath {
 		coreFilter := pushedFilters(res, lq, true)
 		if res.TenantField != "" {
@@ -337,7 +345,12 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 				filteredRows = append(filteredRows, row)
 			}
 		}
-		tabs := schemaTabs(res, tabRows, true)
+		var tabs []map[string]any
+		if len(customTabs) > 0 {
+			tabs = buildCustomTabs(customTabs, tabRows, true)
+		} else {
+			tabs = schemaTabs(res, tabRows, true)
+		}
 		totals := computeTotals(res, filteredRows)
 		resp := map[string]any{
 			"resource":       res,
@@ -370,18 +383,26 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		return
 	}
 	tabs := []map[string]any{}
-	if res.TabField != "" {
+	if len(customTabs) > 0 || res.TabField != "" {
 		tabRows := make([]Row, 0, len(all))
 		for _, row := range all {
 			if matches(row, res, lq, true) {
 				tabRows = append(tabRows, row)
 			}
 		}
-		tabs = schemaTabs(res, tabRows, true)
+		if len(customTabs) > 0 {
+			tabs = buildCustomTabs(customTabs, tabRows, true)
+		} else {
+			tabs = schemaTabs(res, tabRows, true)
+		}
 	}
 	filtered := make([]Row, 0, len(all))
 	for _, row := range all {
-		if matches(row, res, lq, false) {
+		if activeCustomTab != nil {
+			if matches(row, res, lq, true) && matchesTab(row, *activeCustomTab) {
+				filtered = append(filtered, row)
+			}
+		} else if matches(row, res, lq, false) {
 			filtered = append(filtered, row)
 		}
 	}

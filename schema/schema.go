@@ -33,17 +33,24 @@ type ActionField struct {
 	Label    string   `json:"label"`
 	Type     string   `json:"type,omitempty"`
 	Required bool     `json:"required,omitempty"`
+	Readonly bool     `json:"readonly,omitempty"`
+	Default  any      `json:"default,omitempty"`
 	Options  []string `json:"options,omitempty"`
 }
 
-// ResourceAction describes a custom row or header action exposed to the UI.
+// ResourceAction describes a custom row, header or bulk action exposed to the UI.
 type ResourceAction struct {
-	Name    string        `json:"name"`
-	Label   string        `json:"label"`
-	Scope   string        `json:"scope"` // "row" or "header"
-	Tone    string        `json:"tone,omitempty"`
-	Confirm string        `json:"confirm,omitempty"`
-	Fields  []ActionField `json:"fields,omitempty"`
+	Name       string              `json:"name"`
+	Label      string              `json:"label"`
+	Scope      string              `json:"scope"` // "row", "header", or "bulk"
+	AlsoRow    bool                `json:"alsoRow,omitempty"`
+	Tone       string              `json:"tone,omitempty"`
+	Confirm    string              `json:"confirm,omitempty"`
+	Fields     []ActionField       `json:"fields,omitempty"`
+	When       map[string][]string `json:"when,omitempty"`
+	WhenNot    map[string][]string `json:"whenNot,omitempty"`
+	FromRecord bool                `json:"fromRecord,omitempty"`
+	InTrash    bool                `json:"inTrash,omitempty"`
 }
 
 // FormSection groups fields into a section, tab or wizard step.

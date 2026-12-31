@@ -99,6 +99,7 @@ type Panel struct {
 	dashboards []Dashboard
 	pages      []CustomPage
 	actions    []CustomAction
+	tabs       []resourceTab
 	logHTTP    bool
 	httpTotal  atomic.Int64
 	http5xx    atomic.Int64
@@ -295,6 +296,7 @@ func (p *Panel) routes() {
 	p.api("POST "+base+"/api/notifications/read-all", p.handleNotificationReadAll)
 	p.api("POST "+base+"/api/resources/{dataset}/{collection}/actions/{name}", p.handleResourceAction)
 	p.api("POST "+base+"/api/resources/{dataset}/{collection}/records/{id}/actions/{name}", p.handleRowAction)
+	p.api("POST "+base+"/api/resources/{dataset}/{collection}/bulk-actions/{name}", p.handleBulkAction)
 	p.api("GET "+base+"/api/pii/unflag", p.handlePIIUnflagGet)
 	p.api("POST "+base+"/api/pii/unflag", p.handlePIIUnflagPost)
 	p.api("GET "+base+"/api/settings", p.handleSettingsGet)

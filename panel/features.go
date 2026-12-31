@@ -246,6 +246,9 @@ type ActionRequest struct {
 	Collection string
 	RecordID   string
 	Record     *domain.Record
+	IDs        []string
+	Records    []domain.Record
+	InTrash    bool
 	Input      map[string]any
 }
 
@@ -255,21 +258,26 @@ type ActionResult struct {
 	Data    map[string]any `json:"data,omitempty"`
 }
 
-// CustomAction registers a declarative row or header action on a resource.
+// CustomAction registers a declarative row, header or bulk action on a resource.
 type CustomAction struct {
 	Name       string
 	Label      string
-	Scope      string // "row" or "header"
+	Scope      string // "row", "header", or "bulk"
+	AlsoRow    bool   // when Scope == "bulk", also offer the action on a single row
 	Dataset    string
 	Collection string
 	Grant      string // defaults to "update"
 	Tone       string // "", "primary", "danger"
 	Confirm    string
 	Fields     []schema.ActionField
+	When       map[string][]string // record field must match one of the listed values
+	WhenNot    map[string][]string // record field must match none of the listed values
+	FromRecord bool                // prefill form fields from the record when run on one record
+	InTrash    bool                // offer and run on trashed records only
 	Run        func(ctx context.Context, req ActionRequest) (ActionResult, error)
 }
 
-// AddAction registers a custom row or header action on a resource.
+// AddAction registers a custom row, header or bulk action on a resource.
 func (p *Panel) AddAction(a CustomAction) {
 	if a.Name == "" || a.Run == nil {
 		return
@@ -277,7 +285,7 @@ func (p *Panel) AddAction(a CustomAction) {
 	if a.Label == "" {
 		a.Label = a.Name
 	}
-	if a.Scope != "row" && a.Scope != "header" {
+	if a.Scope != "row" && a.Scope != "header" && a.Scope != "bulk" {
 		a.Scope = "row"
 	}
 	if a.Grant == "" {
@@ -286,6 +294,33 @@ func (p *Panel) AddAction(a CustomAction) {
 	p.mu.Lock()
 	p.actions = append(p.actions, a)
 	p.mu.Unlock()
+}
+
+func cloneConditionMap(m map[string][]string) map[string][]string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(m))
+	for k, vs := range m {
+		out[k] = append([]string(nil), vs...)
+	}
+	return out
+}
+
+func actionMatchesRecord(a CustomAction, data map[string]any) bool {
+	for field, want := range a.When {
+		v := str(data[field])
+		if !contains(want, v) {
+			return false
+		}
+	}
+	for field, deny := range a.WhenNot {
+		v := str(data[field])
+		if contains(deny, v) {
+			return false
+		}
+	}
+	return true
 }
 
 func (p *Panel) applyResourceActions(ctx context.Context, res schema.Resource) schema.Resource {
@@ -297,12 +332,17 @@ func (p *Panel) applyResourceActions(ctx context.Context, res schema.Resource) s
 			continue
 		}
 		res.Actions = append(res.Actions, schema.ResourceAction{
-			Name:    a.Name,
-			Label:   a.Label,
-			Scope:   a.Scope,
-			Tone:    a.Tone,
-			Confirm: a.Confirm,
-			Fields:  append([]schema.ActionField(nil), a.Fields...),
+			Name:       a.Name,
+			Label:      a.Label,
+			Scope:      a.Scope,
+			AlsoRow:    a.AlsoRow,
+			Tone:       a.Tone,
+			Confirm:    a.Confirm,
+			Fields:     append([]schema.ActionField(nil), a.Fields...),
+			When:       cloneConditionMap(a.When),
+			WhenNot:    cloneConditionMap(a.WhenNot),
+			FromRecord: a.FromRecord,
+			InTrash:    a.InTrash,
 		})
 	}
 	return res
@@ -312,7 +352,8 @@ func (p *Panel) findAction(dataset, collection, name, scope string) (CustomActio
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, a := range p.actions {
-		if a.Name == name && a.Scope == scope &&
+		matchesScope := a.Scope == scope || (scope == "row" && a.Scope == "bulk" && a.AlsoRow)
+		if a.Name == name && matchesScope &&
 			(a.Dataset == "" || a.Dataset == dataset) &&
 			(a.Collection == "" || a.Collection == collection) {
 			return a, true
@@ -327,6 +368,28 @@ func (p *Panel) handleResourceAction(w http.ResponseWriter, r *http.Request, s m
 
 func (p *Panel) handleRowAction(w http.ResponseWriter, r *http.Request, s meta.Session) {
 	p.runCustomAction(w, r, s, "row", r.PathValue("id"))
+}
+
+func (p *Panel) handleBulkAction(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	p.runCustomAction(w, r, s, "bulk", "")
+}
+
+func (p *Panel) loadActionRecord(ctx context.Context, s meta.Session, res schema.Resource, id string, inTrash bool) (domain.Record, error) {
+	if inTrash {
+		item, err := p.meta.TrashItem(ctx, activeTenantID(ctx), res.Dataset, res.Collection, id)
+		if err != nil {
+			return domain.Record{}, domain.ErrNotFound
+		}
+		return domain.Record{ID: item.ID, Version: item.Version, Data: item.Data}, nil
+	}
+	rec, err := p.svc.GetRecord(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, id)
+	if err != nil {
+		return domain.Record{}, err
+	}
+	if res.TenantField != "" && str(rec.Data[res.TenantField]) != activeTenantID(ctx) {
+		return domain.Record{}, domain.ErrNotFound
+	}
+	return rec, nil
 }
 
 func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.Session, scope, recordID string) {
@@ -345,16 +408,29 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 		return
 	}
 	var body struct {
+		IDs   []string       `json:"ids"`
 		Input map[string]any `json:"input"`
 	}
 	_ = decode(r, &body)
 	if body.Input == nil {
 		body.Input = map[string]any{}
 	}
+	// Strip readonly action fields so browser-sent values never reach the handler.
+	sanitizedInput := make(map[string]any, len(body.Input))
+	for k, v := range body.Input {
+		sanitizedInput[k] = v
+	}
 	errs := map[string]string{}
 	for _, f := range act.Fields {
+		if f.Readonly {
+			delete(sanitizedInput, f.Name)
+			if f.Default != nil {
+				sanitizedInput[f.Name] = f.Default
+			}
+			continue
+		}
 		if f.Required {
-			v, exists := body.Input[f.Name]
+			v, exists := sanitizedInput[f.Name]
 			if !exists || v == nil || strings.TrimSpace(str(v)) == "" {
 				errs[f.Name] = "required"
 			}
@@ -365,17 +441,45 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 		return
 	}
 	var recPtr *domain.Record
+	var ids []string
+	var recs []domain.Record
 	if scope == "row" {
-		rec, err := p.svc.GetRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, recordID)
+		rec, err := p.loadActionRecord(r.Context(), s, res, recordID, act.InTrash)
 		if err != nil {
 			coreErr(w, err)
 			return
 		}
-		if res.TenantField != "" && str(rec.Data[res.TenantField]) != activeTenantID(r.Context()) {
-			writeErr(w, http.StatusNotFound, "not_found", "Record not found.")
+		if !actionMatchesRecord(act, rec.Data) {
+			writeErr(w, http.StatusUnprocessableEntity, "action_not_applicable", "This action does not apply to this record.")
 			return
 		}
 		recPtr = &rec
+		ids = []string{rec.ID}
+		recs = []domain.Record{rec}
+	} else if scope == "bulk" {
+		if len(body.IDs) == 0 || len(body.IDs) > 500 {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Select between 1 and 500 records.")
+			return
+		}
+		ids = make([]string, 0, len(body.IDs))
+		recs = make([]domain.Record, 0, len(body.IDs))
+		for _, id := range body.IDs {
+			rec, err := p.loadActionRecord(r.Context(), s, res, id, act.InTrash)
+			if err != nil {
+				coreErr(w, err)
+				return
+			}
+			if !actionMatchesRecord(act, rec.Data) {
+				writeErr(w, http.StatusUnprocessableEntity, "action_not_applicable", "This action does not apply to record "+id+".")
+				return
+			}
+			ids = append(ids, rec.ID)
+			recs = append(recs, rec)
+		}
+		if len(recs) == 1 {
+			recPtr = &recs[0]
+			recordID = recs[0].ID
+		}
 	}
 	out, err := act.Run(p.TenantContext(r.Context()), ActionRequest{
 		Session:    s,
@@ -384,7 +488,10 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 		Collection: res.Collection,
 		RecordID:   recordID,
 		Record:     recPtr,
-		Input:      body.Input,
+		IDs:        ids,
+		Records:    recs,
+		InTrash:    act.InTrash,
+		Input:      sanitizedInput,
 	})
 	if err != nil {
 		if p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err) != nil {

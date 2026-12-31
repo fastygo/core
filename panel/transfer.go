@@ -61,7 +61,29 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		}
 	}
 
-	imported := 0
+	flag := func(keys ...string) bool {
+		for _, k := range keys {
+			v := strings.ToLower(strings.TrimSpace(r.URL.Query().Get(k)))
+			if v == "" && r.MultipartForm != nil {
+				if vs := r.MultipartForm.Value[k]; len(vs) > 0 {
+					v = strings.ToLower(strings.TrimSpace(vs[0]))
+				}
+			}
+			if v == "1" || v == "true" {
+				return true
+			}
+		}
+		return false
+	}
+	dryRun := flag("dryRun", "dry_run")
+	atomic := flag("atomic", "allOrNothing")
+
+	type preparedRow struct {
+		rowNum int
+		rawID  string
+		data   map[string]any
+	}
+	var prepared []preparedRow
 	failed := 0
 	rowErrors := []map[string]any{}
 	rowNum := 1
@@ -104,18 +126,64 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		}
 		data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, false)
 		stampTenant(r.Context(), res, data)
-		created, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, rawID, data)
+		prepared = append(prepared, preparedRow{rowNum: rowNum, rawID: rawID, data: data})
+	}
+
+	if dryRun {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"dryRun":   true,
+			"valid":    len(prepared),
+			"imported": 0,
+			"failed":   failed,
+			"errors":   rowErrors,
+		})
+		return
+	}
+	if atomic && failed > 0 {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"atomic":   true,
+			"imported": 0,
+			"failed":   failed,
+			"errors":   rowErrors,
+		})
+		return
+	}
+
+	imported := 0
+	var createdIDs []string
+	for _, pr := range prepared {
+		created, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, pr.rawID, pr.data)
 		if err != nil {
 			failed++
-			rowError := map[string]any{"row": rowNum, "error": p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)}
+			rowError := map[string]any{"row": pr.rowNum, "error": p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)}
 			if e := p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err); e != nil && len(e.fields) > 0 {
 				rowError["fields"] = e.fields
 			}
 			rowErrors = append(rowErrors, rowError)
+			if atomic {
+				for _, id := range createdIDs {
+					_, _ = p.svc.DeleteRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, id)
+				}
+				writeJSON(w, http.StatusOK, map[string]any{
+					"atomic":   true,
+					"imported": 0,
+					"failed":   failed,
+					"errors":   rowErrors,
+				})
+				return
+			}
 			continue
 		}
-		p.activity(r.Context(), s, res, created.ID, "created")
+		createdIDs = append(createdIDs, created.ID)
+		if !atomic {
+			p.activity(r.Context(), s, res, created.ID, "created")
+		}
 		imported++
+	}
+	if atomic {
+		for _, id := range createdIDs {
+			p.activity(r.Context(), s, res, id, "created")
+		}
 	}
 	if imported > 0 {
 		_ = p.meta.AddNotification(r.Context(), activeTenantID(r.Context()), s.Username,
@@ -123,11 +191,15 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 			fmt.Sprintf("%d imported, %d failed.", imported, failed),
 			"/r/"+res.Key())
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"imported": imported,
 		"failed":   failed,
 		"errors":   rowErrors,
-	})
+	}
+	if atomic {
+		resp["atomic"] = true
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -163,7 +235,8 @@ func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.
 		filtered = kept
 	}
 
-	xlsxBytes, err := buildXLSX(res, cleanMarkdownRows(res, filtered, false))
+	fields := exportFields(res, r.URL.Query().Get("columns"))
+	xlsxBytes, err := buildXLSX(fields, cleanMarkdownRows(res, filtered, false))
 	if err != nil {
 		coreErr(w, err)
 		return
@@ -174,8 +247,32 @@ func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.
 	_, _ = w.Write(xlsxBytes)
 }
 
+// exportFields selects the requested visible columns in order, falling back to all schema fields.
+func exportFields(res schema.Resource, colsParam string) []schema.Field {
+	colsParam = strings.TrimSpace(colsParam)
+	if colsParam == "" {
+		return res.Fields
+	}
+	var out []schema.Field
+	seen := map[string]bool{}
+	for _, raw := range strings.Split(colsParam, ",") {
+		name := strings.TrimSpace(raw)
+		if name == "" || seen[name] {
+			continue
+		}
+		if f, ok := res.Field(name); ok {
+			seen[name] = true
+			out = append(out, f)
+		}
+	}
+	if len(out) == 0 {
+		return res.Fields
+	}
+	return out
+}
+
 // buildXLSX writes a minimal valid OOXML workbook with zero external dependencies.
-func buildXLSX(res schema.Resource, rows []Row) ([]byte, error) {
+func buildXLSX(fields []schema.Field, rows []Row) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 
@@ -226,7 +323,7 @@ func buildXLSX(res schema.Resource, rows []Row) ([]byte, error) {
 	// Header row
 	sheet.WriteString(`<row r="1">`)
 	writeStrCell("A1", "id")
-	for i, f := range res.Fields {
+	for i, f := range fields {
 		writeStrCell(xlsxCol(i+1)+"1", f.Name)
 	}
 	sheet.WriteString(`</row>`)
@@ -235,7 +332,7 @@ func buildXLSX(res schema.Resource, rows []Row) ([]byte, error) {
 		rn := fmt.Sprintf("%d", rIdx+2)
 		sheet.WriteString(`<row r="` + rn + `">`)
 		writeStrCell("A"+rn, row.ID)
-		for cIdx, f := range res.Fields {
+		for cIdx, f := range fields {
 			ref := xlsxCol(cIdx+1) + rn
 			if v, ok := num(row.Data[f.Name]); ok && (f.Type == "integer" || f.Type == "number" || f.Type == "money" || f.Type == "decimal") {
 				sheet.WriteString(fmt.Sprintf(`<c r="%s"><v>%v</v></c>`, ref, v))
