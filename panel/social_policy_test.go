@@ -2,9 +2,11 @@ package panel_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -44,7 +46,7 @@ func TestTenantSocialPolicyRejectsUnsafeConfiguration(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"DATABASE_URL", "APP_KEY", "FASTYGO_AUTH_SOCIAL_", "FASTYGO_AUTH_SOCIAL_lower"} {
+	for _, name := range []string{"DATABASE_URL", "APP_KEY", "FASTYGO_AUTH_SOCIAL_", "FASTYGO_AUTH_SOCIAL_bad-name"} {
 		p := f.tenantProvider(f.a, "custom")
 		p.ClientSecretEnv = name
 		send(p, "clientSecretEnv")
@@ -54,8 +56,14 @@ func TestTenantSocialPolicyRejectsUnsafeConfiguration(t *testing.T) {
 	}
 	for _, endpoint := range []string{"http://idp.example.com/x", "http://localhost.example.com/x", "https://user:pass@idp.example.com/x"} {
 		p := f.tenantProvider(f.a, "custom")
-		p.AuthorizeURL, p.TokenURL, p.UserinfoURL = endpoint, endpoint, endpoint
-		send(p, "authorizeUrl", "tokenUrl", "userinfoUrl")
+		p.AuthorizeURL = endpoint
+		send(p, "authorizeUrl")
+		p = f.tenantProvider(f.a, "custom")
+		p.TokenURL = endpoint
+		send(p, "tokenUrl")
+		p = f.tenantProvider(f.a, "custom")
+		p.UserinfoURL = endpoint
+		send(p, "userinfoUrl")
 	}
 	saved, err := f.m.AppSettings(context.Background(), meta.DefaultTenant)
 	if err != nil {
@@ -101,8 +109,19 @@ func TestTenantSocialPolicyIgnoresUnsafeSavedConfiguration(t *testing.T) {
 		"FASTYGO_AUTH_SOCIAL_TEST_IDP_ID":     "test-client",
 		"FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET": "test-secret",
 	}
-	// The operator's static provider is unrestricted.
-	staticProvider := f.b.provider("operator")
+	// Static operator providers follow the same rules.
+	legacy := f.b.provider("operator")
+	legacy.ClientIDEnv = "FASTYGO_TEST_IDP_ID"
+	legacy.ClientSecretEnv = "FASTYGO_TEST_IDP_SECRET"
+	invalidStatic := adminityRuntimeConfig()
+	invalidStatic.Social.Providers = []authconfig.SocialProvider{legacy}
+	if _, err := panel.NewSocialAuth(invalidStatic, func(string) string {
+		t.Fatal("invalid static provider read a credential")
+		return ""
+	}); err == nil {
+		t.Fatal("static provider accepted credential names outside the allowed namespace")
+	}
+	staticProvider := f.tenantProvider(f.b, "operator")
 	static := adminityRuntimeConfig()
 	static.Social.Providers = []authconfig.SocialProvider{staticProvider}
 	var err error
@@ -121,8 +140,8 @@ func TestTenantSocialPolicyIgnoresUnsafeSavedConfiguration(t *testing.T) {
 	badKey := builtinTenantProvider("google")
 	badKey.ClientIDEnv = "APP_KEY"
 	stolen := f.tenantProvider(f.a, "stolen")
-	stolen.ClientIDEnv = staticProvider.ClientIDEnv
-	stolen.ClientSecretEnv = staticProvider.ClientSecretEnv
+	stolen.ClientIDEnv = legacy.ClientIDEnv
+	stolen.ClientSecretEnv = legacy.ClientSecretEnv
 	insecure := f.tenantProvider(f.a, "insecure")
 	insecure.TokenURL = "http://idp.example.com/token"
 	good := f.tenantProvider(f.a, "good")
@@ -152,18 +171,16 @@ func TestTenantSocialPolicyIgnoresUnsafeSavedConfiguration(t *testing.T) {
 	saveConstructorConfig(t, f.c, cfg)
 	expectSocialButtons(t, f.c, "operator")
 
-	// The runtime lookup itself refuses variables outside the allowlist.
-	for _, name := range []string{"DATABASE_URL", "APP_KEY", "FASTYGO_AUTH_SOCIAL_"} {
-		if got := panel.SocialEnvForTest(f.p, name); got != "" {
-			t.Fatalf("runtime lookup returned %s", name)
+	get, _ := f.c.send("GET", "/admin/api/auth-constructor", nil)
+	if get.Code != http.StatusOK {
+		t.Fatalf("constructor GET: %d %s", get.Code, get.Body)
+	}
+	for _, name := range []string{"DATABASE_URL", "APP_KEY", "FASTYGO_TEST_IDP_SECRET"} {
+		if strings.Contains(get.Body.String(), name) {
+			t.Fatalf("constructor returned removed credential %s: %s", name, get.Body)
 		}
 	}
-	if panel.SocialEnvForTest(f.p, good.ClientSecretEnv) != "test-secret" {
-		t.Fatal("runtime lookup refused an allowed variable")
-	}
-	if panel.SocialEnvForTest(f.p, staticProvider.ClientSecretEnv) != "test-secret" {
-		t.Fatal("runtime lookup refused an operator variable")
-	}
+
 	tenantSwitch(t, f.c, "beta")
 	expectSocialButtons(t, f.c, "baddb")
 
@@ -196,7 +213,11 @@ func TestTenantSocialPolicyHTTPSOutsideDevelopment(t *testing.T) {
 				m := openMeta(t, ":memory:")
 				data, err := authconfig.Marshal(cfg)
 				if err != nil {
-					t.Fatal(err)
+					// Legacy saved configurations predate the current validation rules.
+					data, err = json.Marshal(cfg)
+					if err != nil {
+						t.Fatal(err)
+					}
 				}
 				if err := m.PutAppSettings(context.Background(), meta.DefaultTenant, map[string]string{"auth.constructor.config": string(data)}); err != nil {
 					t.Fatal(err)

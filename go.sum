@@ -15,6 +15,8 @@ github.com/fastygo/auth v0.0.0-20270101013058-1e830108b044 h1:MSQM6OXlM3SF3ibzfI
 github.com/fastygo/auth v0.0.0-20270101013058-1e830108b044/go.mod h1:QVblH3ZBv0N07Iipdx+dMSsUD6AlLvxjcnB9ArjMUJ0=
 github.com/fastygo/auth v0.0.0-20270101022336-0494c7b079ae h1:QuNE50a2RPbNtgMtx9V9ZmmQpUR+uUHfwGoM9Ght5h8=
 github.com/fastygo/auth v0.0.0-20270101022336-0494c7b079ae/go.mod h1:QVblH3ZBv0N07Iipdx+dMSsUD6AlLvxjcnB9ArjMUJ0=
+github.com/fastygo/auth v0.0.0-20270101025534-0135c24c27a4 h1:1Xxx0qfAvGISPbBbouv+px8j4OasVRnVXRU7YOMOD24=
+github.com/fastygo/auth v0.0.0-20270101025534-0135c24c27a4/go.mod h1:QVblH3ZBv0N07Iipdx+dMSsUD6AlLvxjcnB9ArjMUJ0=
 github.com/fastygo/server v0.0.0-20261231234644-d206056b3d91 h1:F/r0E/8YvwsWpBaTcfGmHr5ZSal10uX5IOttO1vr3Lo=
 github.com/fastygo/server v0.0.0-20261231234644-d206056b3d91/go.mod h1:brOpI0Ibz8RnR5SE4CSMn+LXda7bTCfCSQJb6HGxh/w=
 github.com/gabriel-vasile/mimetype v1.4.16 h1:5izNFuvA37st1dDRAcA7TtmngBmRgiIPDmTtiEvjx1E=

@@ -18,8 +18,6 @@ import (
 
 	authschema "github.com/fastygo/auth/schema"
 
-	"github.com/fastygo/core/meta"
-
 	"github.com/fastygo/auth/config"
 	"github.com/fastygo/auth/export"
 )
@@ -142,7 +140,7 @@ func TestAuthConstructorDefaultsValidationAndConfirmation(t *testing.T) {
 // config, the constructor export equals export.Build and config.Marshal run
 // directly, and the zip carries the same files and manifest.
 func TestAuthConstructorExportParity(t *testing.T) {
-	c, _, m := setupMeta(t)
+	c, _ := setup(t, true)
 	c.login("admin", "admin@123")
 
 	for _, name := range []string{"adminity.auth.config.json", "authfly.auth.config.json"} {
@@ -198,17 +196,7 @@ func TestAuthConstructorExportParity(t *testing.T) {
 			t.Fatalf("%s tree JSON differs from export.Build MarshalJSON", name)
 		}
 
-		if name == "authfly.auth.config.json" {
-			// The standalone example uses credential names that tenant
-			// administrators cannot save. A previously stored copy must still
-			// export byte for byte.
-			if rec, _ := c.do("PUT", "/admin/api/auth-constructor", json.RawMessage(raw)); rec.Code != http.StatusUnprocessableEntity {
-				t.Fatalf("%s save: %d %s", name, rec.Code, rec.Body)
-			}
-			if err := m.PutAppSettings(context.Background(), meta.DefaultTenant, map[string]string{"auth.constructor.config": string(directCanonical)}); err != nil {
-				t.Fatal(err)
-			}
-		} else if rec, _ := c.do("PUT", "/admin/api/auth-constructor", json.RawMessage(raw)); rec.Code != 200 {
+		if rec, _ := c.do("PUT", "/admin/api/auth-constructor", json.RawMessage(raw)); rec.Code != 200 {
 			t.Fatalf("%s save: %d %s", name, rec.Code, rec.Body)
 		}
 		rec, out = c.send("POST", "/admin/api/auth-constructor/export", nil)

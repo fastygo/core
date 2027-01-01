@@ -2,6 +2,7 @@ package panel_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -55,7 +56,11 @@ func (f *tenantSocialFixture) saved(tenant string, link bool, providers ...authc
 	cfg.Social.LinkByVerifiedEmail = link
 	data, err := authconfig.Marshal(cfg)
 	if err != nil {
-		f.t.Fatal(err)
+		// Legacy saved configurations predate the current validation rules.
+		data, err = json.Marshal(cfg)
+		if err != nil {
+			f.t.Fatal(err)
+		}
 	}
 	if err := f.m.PutAppSettings(context.Background(), tenant, map[string]string{"auth.constructor.config": string(data)}); err != nil {
 		f.t.Fatal(err)
@@ -328,7 +333,7 @@ func TestTenantSocialCustomOIDCRequiresRestart(t *testing.T) {
 
 	// Hosts that register with Laravel before creating the panel can load the
 	// same union directly from metadata.
-	union, err := panel.TenantSocialAuth(context.Background(), f.cfg.Social, f.m)
+	union, err := panel.TenantSocialAuth(context.Background(), f.cfg.Social, f.m, true)
 	if err != nil || !union.Enabled() {
 		t.Fatalf("startup union: %v", err)
 	}

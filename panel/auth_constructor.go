@@ -51,7 +51,7 @@ func (p *Panel) storedAuthConfig(r *http.Request) (config.Config, bool, error) {
 	if !ok {
 		return p.defaultRuntimeAuthConfig(), false, nil
 	}
-	cfg, err := config.Load([]byte(raw))
+	cfg, err := loadStoredAuthConfig([]byte(raw))
 	if err != nil {
 		return config.Config{}, false, err
 	}
@@ -69,6 +69,9 @@ func readAuthConfigBody(w http.ResponseWriter, r *http.Request) (config.Config, 
 }
 
 func writeAuthConfigError(w http.ResponseWriter, err error) {
+	if writeSocialPolicyError(w, err) {
+		return
+	}
 	writeErr(w, http.StatusUnprocessableEntity, "validation", err.Error())
 }
 

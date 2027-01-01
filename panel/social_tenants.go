@@ -75,7 +75,7 @@ func (s *SocialAuth) defaultProviders() []authconfig.SocialProvider {
 // precedence; tenant providers follow in tenant ID order. If two custom OIDC
 // providers share a name but use different endpoints, only the first is
 // registered. Pass dev as true only in development or tests to allow HTTP
-// endpoints on loopback addresses; otherwise tenant OIDC endpoints must use HTTPS.
+// endpoints on loopback addresses; otherwise OIDC endpoints must use HTTPS.
 func TenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, dev ...bool) (*SocialAuth, error) {
 	return tenantSocialAuth(ctx, static, m, slog.Default(), len(dev) > 0 && dev[0])
 }
@@ -100,6 +100,19 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 			providers = slices.Clone(static.config.Social.Providers)
 		}
 	}
+	if !dev {
+		kept := filterTenantSocial(providers, false)
+		if len(kept) != len(providers) {
+			log.Warn("static social providers using HTTP are disabled outside development")
+			built, err := fgauth.BuildSocialProviders(kept, env)
+			if err != nil {
+				return nil, err
+			}
+			providers = kept
+			u.defaults = slices.Clone(kept)
+			u.static = built
+		}
+	}
 	for _, p := range providers {
 		u.addCallback(p, false)
 	}
@@ -112,14 +125,14 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 		}
 	}
 	for _, row := range saved {
-		cfg, err := authconfig.Load([]byte(row.Value))
+		cfg, err := loadStoredAuthConfig([]byte(row.Value))
 		if err != nil {
 			log.Error("skip invalid tenant auth configuration", "tenant", row.TenantID, "error", err)
 			continue
 		}
 		for i, p := range cfg.Social.Providers {
-			if errs := validateTenantSocialProvider(u.defaults, p, i, dev); len(errs) > 0 {
-				log.Warn("skip tenant social provider that violates the security policy", "tenant", row.TenantID, "provider", p.Name, "field", errs[0].Field, "reason", errs[0].Code)
+			if err := loopbackHTTPError(p, i, dev); err != nil {
+				log.Warn("skip tenant social provider that violates the security policy", "tenant", row.TenantID, "provider", p.Name, "field", err.Field)
 				continue
 			}
 			u.addCallback(p, true)

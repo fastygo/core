@@ -1,158 +1,127 @@
 package panel
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
-	"net/url"
-	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	authconfig "github.com/fastygo/auth/config"
 )
 
-// tenantSocialEnvPrefix is the namespace for credentials that tenant
-// administrators may reference in the auth constructor.
-const tenantSocialEnvPrefix = "FASTYGO_AUTH_SOCIAL_"
+// Map upstream field paths such as social.providers[2].clientSecretEnv to the
+// constructor's social.providers.2.clientSecretEnv.
+var socialProviderField = regexp.MustCompile("^social\\.providers\\[([0-9]+)\\]\\.([A-Za-z]+)$")
 
-var tenantSocialEnvPattern = regexp.MustCompile("^[A-Z0-9_]+$")
-
-func allowedTenantSocialEnv(name string) bool {
-	suffix, ok := strings.CutPrefix(name, tenantSocialEnvPrefix)
-	return ok && tenantSocialEnvPattern.MatchString(suffix)
+func socialPolicyField(err error) (index int, field string, ve *authconfig.ValidationError) {
+	if !errors.As(err, &ve) {
+		return -1, "", nil
+	}
+	m := socialProviderField.FindStringSubmatch(ve.Field)
+	if m == nil {
+		return -1, "", nil
+	}
+	switch m[2] {
+	case "clientIdEnv", "clientSecretEnv", "authorizeUrl", "tokenUrl", "userinfoUrl":
+		i, _ := strconv.Atoi(m[1])
+		return i, m[1] + "." + m[2], ve
+	}
+	return -1, "", nil
 }
 
-type socialFieldError struct {
-	Field   string // social.providers.<index>.<field>
-	Code    string // social_env_not_allowed or social_url_insecure
-	Message string
-}
-
-func secureSocialURL(raw string, dev bool) bool {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.Hostname() == "" || u.User != nil {
-		return false
-	}
-	if u.Scheme == "https" {
-		return true
-	}
-	if dev && u.Scheme == "http" {
-		switch strings.ToLower(u.Hostname()) {
-		case "localhost", "127.0.0.1", "::1":
-			return true
-		}
-	}
-	return false
-}
-
-// operatorSocialProvider reports whether p is an unchanged provider from the
-// operator's static server configuration, which is not restricted.
-func operatorSocialProvider(static []authconfig.SocialProvider, p authconfig.SocialProvider) bool {
-	norm := func(sp authconfig.SocialProvider) authconfig.SocialProvider {
-		if sp.Kind == "" {
-			if sp.Name == "google" || sp.Name == "github" || sp.Name == "microsoft" {
-				sp.Kind = "builtin"
-			} else {
-				sp.Kind = "oidc"
-			}
-		}
-		if sp.Kind == "oidc" && len(sp.Scopes) == 0 {
-			sp.Scopes = []string{"openid", "email", "profile"}
-		}
-		return sp
-	}
-	p = norm(p)
-	for _, q := range static {
-		q = norm(q)
-		if slices.Equal(p.Scopes, q.Scopes) && equalSocialProviders(p, q) {
-			return true
-		}
-	}
-	return false
-}
-
-func equalSocialProviders(a, b authconfig.SocialProvider) bool {
-	return a.Name == b.Name && a.Kind == b.Kind && a.ClientIDEnv == b.ClientIDEnv &&
-		a.ClientSecretEnv == b.ClientSecretEnv && a.RedirectURL == b.RedirectURL &&
-		a.Issuer == b.Issuer && a.AuthorizeURL == b.AuthorizeURL &&
-		a.TokenURL == b.TokenURL && a.UserinfoURL == b.UserinfoURL
-}
-
-// validateTenantSocialProvider checks one tenant-configured provider. It is the
-// single policy used by the constructor, the runtime configuration and startup.
-func validateTenantSocialProvider(static []authconfig.SocialProvider, p authconfig.SocialProvider, i int, dev bool) []socialFieldError {
-	if operatorSocialProvider(static, p) {
+// loopbackHTTPError keeps HTTP endpoints limited to development and tests.
+// Replace it with the upstream option once fastygo/auth provides one.
+func loopbackHTTPError(p authconfig.SocialProvider, i int, dev bool) *authconfig.ValidationError {
+	if dev || !isCustomSocial(p) {
 		return nil
 	}
-	var out []socialFieldError
-	add := func(field, code, message string) {
-		out = append(out, socialFieldError{Field: fmt.Sprintf("social.providers.%d.%s", i, field), Code: code, Message: message})
-	}
 	for _, f := range []struct{ key, value string }{
-		{"clientIdEnv", p.ClientIDEnv},
-		{"clientSecretEnv", p.ClientSecretEnv},
+		{"authorizeUrl", p.AuthorizeURL}, {"tokenUrl", p.TokenURL}, {"userinfoUrl", p.UserinfoURL},
 	} {
-		if !allowedTenantSocialEnv(f.value) {
-			add(f.key, "social_env_not_allowed", "must name an environment variable starting with "+tenantSocialEnvPrefix+" followed by uppercase letters, digits or underscores")
-		}
-	}
-	if isCustomSocial(p) {
-		for _, f := range []struct{ key, value string }{
-			{"authorizeUrl", p.AuthorizeURL},
-			{"tokenUrl", p.TokenURL},
-			{"userinfoUrl", p.UserinfoURL},
-		} {
-			if !secureSocialURL(f.value, dev) {
-				msg := "must be an HTTPS URL without user information"
-				if dev {
-					msg += " (HTTP is allowed only for localhost, 127.0.0.1 and ::1 in development)"
-				}
-				add(f.key, "social_url_insecure", msg)
+		if strings.HasPrefix(strings.ToLower(f.value), "http:") {
+			return &authconfig.ValidationError{
+				Field:   fmt.Sprintf("social.providers[%d].%s", i, f.key),
+				Message: "must use HTTPS outside development and test mode",
 			}
 		}
 	}
-	return out
+	return nil
 }
 
-func (p *Panel) writeTenantSocialPolicyError(w http.ResponseWriter, cfg authconfig.Config) bool {
-	fields := map[string]string{}
-	codes := map[string]string{}
-	var messages []string
-	code := ""
-	for i, sp := range cfg.Social.Providers {
-		for _, e := range validateTenantSocialProvider(p.cfg.Social.defaultProviders(), sp, i, p.cfg.Dev) {
-			fields[e.Field] = e.Message
-			codes[e.Field] = e.Code
-			if code == "" {
-				code = e.Code
-			}
-			field := e.Field
-			parts := strings.SplitN(field, ".", 4)
-			messages = append(messages, fmt.Sprintf("social.providers[%s].%s %s", parts[2], parts[3], e.Message))
-		}
-	}
-	if len(fields) == 0 {
+func writeSocialPolicyError(w http.ResponseWriter, err error) bool {
+	_, field, ve := socialPolicyField(err)
+	if ve == nil {
 		return false
 	}
+	code := "social_url_insecure"
+	if strings.HasSuffix(field, "Env") {
+		code = "social_env_not_allowed"
+	}
 	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{
-		"code": code, "message": strings.Join(messages, "; "), "fields": fields, "fieldCodes": codes,
+		"code": code, "message": ve.Error(), "fields": map[string]string{"social.providers." + field: ve.Message},
+		"fieldCodes": map[string]string{"social.providers." + field: code},
 	}})
 	return true
 }
 
-// filterTenantSocial removes providers from saved configurations, including
-// older ones, that violate the tenant policy. The input slice is not modified.
-
-func filterTenantSocial(static, providers []authconfig.SocialProvider, dev bool) []authconfig.SocialProvider {
-	if providers == nil {
-		return nil
+func (p *Panel) writeTenantSocialPolicyError(w http.ResponseWriter, cfg authconfig.Config) bool {
+	for i, sp := range cfg.Social.Providers {
+		if err := loopbackHTTPError(sp, i, p.cfg.Dev); err != nil {
+			return writeSocialPolicyError(w, err)
+		}
 	}
-	for i, sp := range providers {
-		if len(validateTenantSocialProvider(static, sp, i, dev)) > 0 {
+	return false
+}
+
+// loadStoredAuthConfig loads a saved configuration. When a configuration saved
+// before the current social provider rules is invalid, only the offending
+// providers are removed, so the other settings remain in effect.
+func loadStoredAuthConfig(data []byte) (authconfig.Config, error) {
+	cfg, err := authconfig.Load(data)
+	if err == nil {
+		return cfg, nil
+	}
+	original := err
+	var root map[string]json.RawMessage
+	var social map[string]json.RawMessage
+	var providers []json.RawMessage
+	if json.Unmarshal(data, &root) != nil || json.Unmarshal(root["social"], &social) != nil ||
+		json.Unmarshal(social["providers"], &providers) != nil {
+		return authconfig.Config{}, original
+	}
+	for err != nil {
+		i, _, ve := socialPolicyField(err)
+		if ve == nil || i < 0 || i >= len(providers) {
+			return authconfig.Config{}, original
+		}
+		slog.Warn("ignore saved social provider that violates the security policy", "field", ve.Field)
+		providers = slices.Delete(providers, i, i+1)
+		social["providers"], _ = json.Marshal(providers)
+		root["social"], _ = json.Marshal(social)
+		updated, marshalErr := json.Marshal(root)
+		if marshalErr != nil {
+			return authconfig.Config{}, original
+		}
+		cfg, err = authconfig.Load(updated)
+	}
+	return cfg, nil
+}
+
+// filterTenantSocial removes loopback HTTP providers outside development.
+func filterTenantSocial(providers []authconfig.SocialProvider, dev bool) []authconfig.SocialProvider {
+	if dev {
+		return providers
+	}
+	for i, p := range providers {
+		if loopbackHTTPError(p, i, dev) != nil {
 			out := make([]authconfig.SocialProvider, 0, len(providers))
 			for j, q := range providers {
-				if len(validateTenantSocialProvider(static, q, j, dev)) == 0 {
+				if loopbackHTTPError(q, j, dev) == nil {
 					out = append(out, q)
 				}
 			}
@@ -160,33 +129,4 @@ func filterTenantSocial(static, providers []authconfig.SocialProvider, dev bool)
 		}
 	}
 	return providers
-}
-
-func lookupSocialEnv(env func(string) string, name string) string {
-	if env == nil {
-		return os.Getenv(name)
-	}
-	return env(name)
-}
-
-// socialEnv implements handlers.Hooks.SocialEnv. It reads only tenant
-// credential variables and the exact variables of operator-configured providers.
-func (p *Panel) socialEnv(name string) string {
-	allowed := allowedTenantSocialEnv(name)
-	if !allowed && name != "" {
-		for _, sp := range p.cfg.Social.defaultProviders() {
-			if name == sp.ClientIDEnv || name == sp.ClientSecretEnv {
-				allowed = true
-				break
-			}
-		}
-	}
-	if !allowed {
-		return ""
-	}
-	var env func(string) string
-	if p.startupSocial != nil {
-		env = p.startupSocial.env
-	}
-	return lookupSocialEnv(env, name)
 }

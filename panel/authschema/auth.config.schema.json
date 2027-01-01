@@ -259,12 +259,12 @@
               "clientIdEnv": {
                 "type": "string",
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                "description": "Name of the environment variable holding the client id. Never the value."
+                "description": "Name of the environment variable holding the client id. Never the value. By default it must start with FASTYGO_AUTH_SOCIAL_ followed by a name. The host can replace this prefix with config.Options.SocialEnvPrefix or handlers.Hooks.SocialEnvPrefix."
               },
               "clientSecretEnv": {
                 "type": "string",
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-                "description": "Name of the environment variable holding the client secret. Never the value."
+                "description": "Name of the environment variable holding the client secret. Never the value. By default it must start with FASTYGO_AUTH_SOCIAL_ followed by a name. The host can replace this prefix with config.Options.SocialEnvPrefix or handlers.Hooks.SocialEnvPrefix."
               },
               "redirectUrl": {
                 "type": "string",
@@ -296,18 +296,21 @@
               },
               "authorizeUrl": {
                 "type": "string",
+                "pattern": "^(?:|https://[^/?#@\\s]+(?:[/?#]\\S*)?|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:[/?#]\\S*)?)$",
                 "default": "",
-                "description": "social.OAuth2.AuthorizeURL Required for kind oidc, absolute http(s) URL."
+                "description": "social.OAuth2.AuthorizeURL Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1."
               },
               "tokenUrl": {
                 "type": "string",
+                "pattern": "^(?:|https://[^/?#@\\s]+(?:[/?#]\\S*)?|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:[/?#]\\S*)?)$",
                 "default": "",
-                "description": "social.OAuth2.TokenURL Required for kind oidc, absolute http(s) URL."
+                "description": "social.OAuth2.TokenURL Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1."
               },
               "userinfoUrl": {
                 "type": "string",
+                "pattern": "^(?:|https://[^/?#@\\s]+(?:[/?#]\\S*)?|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:[/?#]\\S*)?)$",
                 "default": "",
-                "description": "User info endpoint read with social.UserInfo. Required for kind oidc, absolute http(s) URL."
+                "description": "User info endpoint read with social.UserInfo. Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1."
               }
             }
           }

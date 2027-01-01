@@ -103,15 +103,15 @@ func (f *fakeOAuth) authorize(t *testing.T, location string) string {
 func (f *fakeOAuth) provider(name string) authconfig.SocialProvider {
 	return authconfig.SocialProvider{
 		Name: name, Kind: "oidc", Scopes: []string{"openid", "email", "profile"},
-		ClientIDEnv: "FASTYGO_TEST_IDP_ID", ClientSecretEnv: "FASTYGO_TEST_IDP_SECRET",
+		ClientIDEnv: "FASTYGO_AUTH_SOCIAL_TEST_IDP_ID", ClientSecretEnv: "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET",
 		AuthorizeURL: f.srv.URL + "/authorize", TokenURL: f.srv.URL + "/token", UserinfoURL: f.srv.URL + "/userinfo",
 	}
 }
 
 func socialFixture(t *testing.T, custom bool) (*client, *testAuthEnv, *fakeOAuth) {
 	t.Helper()
-	t.Setenv("FASTYGO_TEST_IDP_ID", "test-client")
-	t.Setenv("FASTYGO_TEST_IDP_SECRET", "test-secret")
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_IDP_ID", "test-client")
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET", "test-secret")
 	f := newFakeOAuth(t)
 	p := f.provider("authfly")
 	if custom {
@@ -237,7 +237,7 @@ func TestSocialLinkLoginUnlink(t *testing.T) {
 			if rec.Code != http.StatusOK || len(list) != 2 {
 				t.Fatalf("options: %d %s", rec.Code, rec.Body)
 			}
-			for _, secret := range []string{"test-secret", "test-client", "FASTYGO_TEST_IDP_SECRET"} {
+			for _, secret := range []string{"test-secret", "test-client", "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET"} {
 				if strings.Contains(rec.Body.String(), secret) {
 					t.Fatalf("options expose %s: %s", secret, rec.Body)
 				}
@@ -385,7 +385,7 @@ func TestSocialDisabledByDefault(t *testing.T) {
 func TestSocialProviderConfiguration(t *testing.T) {
 	cfg := authconfig.Config{Version: 1}
 	cfg.Social.Providers = []authconfig.SocialProvider{
-		{Name: "google", Kind: "builtin", ClientIDEnv: "GOOGLE_ID", ClientSecretEnv: "GOOGLE_SECRET"},
+		{Name: "google", Kind: "builtin", ClientIDEnv: "FASTYGO_AUTH_SOCIAL_GOOGLE_ID", ClientSecretEnv: "FASTYGO_AUTH_SOCIAL_GOOGLE_SECRET"},
 	}
 	values := map[string]string{}
 	s, err := panel.NewSocialAuth(cfg, func(k string) string { return values[k] })
@@ -396,8 +396,8 @@ func TestSocialProviderConfiguration(t *testing.T) {
 	if err := s.ApplyBuiltin(&framework); err == nil {
 		t.Fatal("expected missing environment variables to fail")
 	}
-	values["GOOGLE_ID"] = "id"
-	values["GOOGLE_SECRET"] = "secret"
+	values["FASTYGO_AUTH_SOCIAL_GOOGLE_ID"] = "id"
+	values["FASTYGO_AUTH_SOCIAL_GOOGLE_SECRET"] = "secret"
 	if err := s.ApplyBuiltin(&framework); err != nil {
 		t.Fatal(err)
 	}

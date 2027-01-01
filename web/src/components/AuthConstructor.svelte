@@ -164,7 +164,7 @@
     const list: Obj[] = config.social.providers ?? [];
     const used = new Set(list.map((p) => p.name));
     const builtin = ["google", "github", "microsoft"].find((n) => !used.has(n));
-    const upper = (builtin ?? "PROVIDER").toUpperCase();
+    const upper = "FASTYGO_AUTH_SOCIAL_" + (builtin ?? "PROVIDER").toUpperCase();
     list.push(
       builtin
         ? { name: builtin, kind: "builtin", clientIdEnv: upper + "_CLIENT_ID", clientSecretEnv: upper + "_CLIENT_SECRET", redirectUrl: "", scopes: [] }

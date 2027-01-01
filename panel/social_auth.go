@@ -121,17 +121,11 @@ func (s *SocialAuth) Register(r *laravel.Registrar) error {
 		if !isCustomSocial(p) {
 			continue
 		}
-		if errs := validateTenantSocialProvider(s.union.defaults, p, 0, s.union.dev); len(errs) > 0 {
-			s.union.log.Warn("tenant social provider is not registered", "provider", p.Name, "field", errs[0].Field, "reason", errs[0].Code)
+		if err := loopbackHTTPError(p, 0, s.union.dev); err != nil {
+			s.union.log.Warn("tenant social provider is not registered", "provider", p.Name, "field", err.Field)
 			continue
 		}
-		env := func(name string) string {
-			if !allowedTenantSocialEnv(name) {
-				return ""
-			}
-			return lookupSocialEnv(s.env, name)
-		}
-		one, err := fgauth.BuildSocialProviders([]authconfig.SocialProvider{p}, env)
+		one, err := fgauth.BuildSocialProviders([]authconfig.SocialProvider{p}, s.env)
 		if err != nil {
 			return err
 		}
