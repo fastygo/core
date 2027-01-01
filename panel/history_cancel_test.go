@@ -3,7 +3,6 @@ package panel_test
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,11 +13,12 @@ import (
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
 
+	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
 	_ "modernc.org/sqlite"
 )
 
-func historyFixture(t *testing.T) (*client, string, *bytes.Buffer) {
+func historyFixture(t *testing.T) (*client, *meta.Store, *bytes.Buffer) {
 	t.Helper()
 	ctx := context.Background()
 	st := openCore(t)
@@ -38,7 +38,7 @@ func historyFixture(t *testing.T) (*client, string, *bytes.Buffer) {
 	if code := c.login("admin", "admin@123"); code != 200 {
 		t.Fatalf("login: %d", code)
 	}
-	return c, path, &logs
+	return c, m, &logs
 }
 
 func historyRequest(c *client, ctx context.Context) *httptest.ResponseRecorder {
@@ -73,13 +73,9 @@ func TestHistoryClientCanceledIs499(t *testing.T) {
 
 // A real storage failure on the history route stays a 500.
 func TestHistoryRealErrorStays500(t *testing.T) {
-	c, path, _ := historyFixture(t)
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec("DROP TABLE record_history"); err != nil {
+	c, m, _ := historyFixture(t)
+	// Closing the panel store makes the history query fail on both SQLite and PostgreSQL.
+	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
 	rec := historyRequest(c, context.Background())
