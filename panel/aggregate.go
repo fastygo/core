@@ -53,6 +53,12 @@ type Aggregator interface {
 	Aggregate(ctx context.Context, p *Panel, s meta.Session, q AggregateQuery) (AggregateResult, error)
 }
 
+// TableAggregator is an optional interface that an Aggregator registered via
+// Panel.SetAggregator may implement to serve dashboard table widgets directly.
+type TableAggregator interface {
+	QueryTable(ctx context.Context, p *Panel, s meta.Session, res schema.Resource, limit int) ([]Row, error)
+}
+
 // SetAggregator replaces the aggregation implementation.
 func (p *Panel) SetAggregator(a Aggregator) {
 	if a != nil {

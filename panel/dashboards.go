@@ -238,15 +238,33 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 			writeErr(w, http.StatusNotFound, "not_found", "Not found.")
 			return
 		}
-		rows, err := p.queryAllPushed(r.Context(), s, res, nil)
-		if err != nil {
-			coreErr(w, err)
-			return
-		}
-		sort.SliceStable(rows, func(i, j int) bool { return rows[i].UpdatedAt.After(rows[j].UpdatedAt) })
 		limit := wd.Limit
 		if limit <= 0 {
 			limit = 5
+		}
+		var rows []Row
+		if ta, ok := p.agg().(TableAggregator); ok {
+			rows, err = ta.QueryTable(r.Context(), p, s, res, limit)
+			if err != nil {
+				coreErr(w, err)
+				return
+			}
+			filtered := make([]Row, 0, len(rows))
+			for _, row := range rows {
+				if !recordInTenant(r.Context(), res, row.Data) || !p.canRecord(r.Context(), s, res, "read", row) {
+					continue
+				}
+				row.Data = p.stripPII(r.Context(), s, res, row.Data)
+				filtered = append(filtered, row)
+			}
+			rows = filtered
+		} else {
+			rows, err = p.queryAllPushed(r.Context(), s, res, nil)
+			if err != nil {
+				coreErr(w, err)
+				return
+			}
+			sort.SliceStable(rows, func(i, j int) bool { return rows[i].UpdatedAt.After(rows[j].UpdatedAt) })
 		}
 		if len(rows) > limit {
 			rows = rows[:limit]

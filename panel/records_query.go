@@ -145,6 +145,9 @@ func (p *Panel) queryAllPushed(ctx context.Context, s meta.Session, res schema.R
 				continue
 			}
 			row := rowOf(rec)
+			if !p.canRecord(ctx, s, res, "read", row) {
+				continue
+			}
 			row.Data = p.stripPII(ctx, s, res, row.Data)
 			out = append(out, row)
 		}
@@ -496,7 +499,11 @@ func (p *Panel) handleSearch(w http.ResponseWriter, r *http.Request, s meta.Sess
 					if !recordInTenant(r.Context(), res, rec.Data) {
 						continue
 					}
-					rows = append(rows, rowOf(rec))
+					row := rowOf(rec)
+					if !p.canRecord(r.Context(), s, res, "read", row) {
+						continue
+					}
+					rows = append(rows, row)
 				}
 				p.resolveRelations(r.Context(), s, res, rows)
 				for _, rec := range rows {
