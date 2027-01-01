@@ -25,8 +25,9 @@ import (
 // errSocialNoTenant marks a social sign-in whose user belongs to no workspace.
 var errSocialNoTenant = errors.New("social sign-in user has no workspace")
 
-// defaultRuntimeAuthConfig returns the auth.config.json a tenant uses until the
-// auth constructor saves one. AdminitY enables remember-me, two-factor
+// defaultRuntimeAuthConfig is the single source of the auth.config.json a
+// tenant uses until the auth constructor saves one, for both the runtime and
+// the constructor (GET, preview, export and zip). AdminitY enables remember-me, two-factor
 // authentication and password reset, leaves email verification off, ends idle
 // sessions after 30 minutes and keeps password confirmation valid for 15
 // minutes. Social providers come from the loaded auth.config.json, but linking

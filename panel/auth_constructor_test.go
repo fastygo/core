@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	authschema "github.com/fastygo/auth/schema"
 
@@ -85,7 +86,7 @@ func TestAuthConstructorDefaultsValidationAndConfirmation(t *testing.T) {
 	if rec.Code != 200 || out["stored"] != false {
 		t.Fatalf("defaults: %d %s", rec.Code, rec.Body)
 	}
-	def, _ := config.Marshal(config.Defaults())
+	def, _ := config.Marshal(adminityRuntimeConfig())
 	if out["canonical"] != string(def) {
 		t.Fatalf("defaults canonical mismatch:\n%s\n%s", out["canonical"], def)
 	}
@@ -284,4 +285,87 @@ func TestAuthConstructorSchemaMatchesModule(t *testing.T) {
 	if !bytes.Equal(got, authschema.JSON) {
 		t.Fatal("panel/authschema/auth.config.schema.json differs from schema.JSON")
 	}
+}
+
+// When a tenant has saved nothing, the constructor shows and exports the
+// AdminitY defaults, and saving them unchanged keeps the runtime behavior.
+func TestAuthConstructorUnchangedSaveKeepsDefaults(t *testing.T) {
+	c, _ := setup(t, true)
+	c.login("admin", "admin@123")
+	want := adminityRuntimeConfig()
+	canonical, err := config.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := export.Build(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON, err := export.ConstructorJSON(tree, canonical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantZip, err := tree.Zip()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	runtime := func() string {
+		t.Helper()
+		_, opts := c.send("GET", "/admin/api/auth/options", nil)
+		_, m := c.send("GET", "/admin/api/meta", nil)
+		if rec, _ := c.do("POST", "/admin/api/auth/confirm", map[string]string{"password": "admin@123"}); rec.Code != 200 {
+			t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
+		}
+		rec, status := c.send("GET", "/admin/api/auth/confirm", nil)
+		if rec.Code != 200 || status["confirmed"] != true {
+			t.Fatalf("confirm status: %d %s", rec.Code, rec.Body)
+		}
+		exp, err := time.Parse(time.RFC3339, status["expiresAt"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		window := time.Until(exp).Round(time.Minute)
+		fresh := &client{t: t, h: c.h}
+		login, _ := fresh.do("POST", "/admin/api/auth/login", map[string]any{"username": "admin", "password": "admin@123", "remember": true})
+		remember := hasRememberCookie(fresh)
+		if opts["twoFactor"] != true || opts["passwordReset"] != true || opts["remember"] != true || m["idleTimeoutSeconds"] != float64(1800) || window != 15*time.Minute || login.Code != 200 || !remember {
+			t.Fatalf("runtime is not using AdminitY defaults: options=%v idle=%v confirm=%v login=%d remember=%v", opts, m["idleTimeoutSeconds"], window, login.Code, remember)
+		}
+		b, _ := json.Marshal(map[string]any{
+			"options":       opts,
+			"idle":          m["idleTimeoutSeconds"],
+			"confirmWindow": window.String(),
+			"login":         login.Code,
+			"remember":      remember,
+		})
+		return string(b)
+	}
+	checkExports := func(stage string) {
+		t.Helper()
+		preview, _ := c.send("POST", "/admin/api/auth-constructor/export", nil)
+		if preview.Code != 200 || !bytes.Equal(preview.Body.Bytes(), wantJSON) {
+			t.Fatalf("%s preview: %d %s", stage, preview.Code, preview.Body)
+		}
+		z, _ := c.send("GET", "/admin/api/auth-constructor/export.zip", nil)
+		if z.Code != 200 || !bytes.Equal(z.Body.Bytes(), wantZip) {
+			t.Fatalf("%s zip does not contain the AdminitY defaults: %d", stage, z.Code)
+		}
+	}
+
+	before := runtime()
+	rec, out := c.send("GET", "/admin/api/auth-constructor", nil)
+	if rec.Code != 200 || out["stored"] != false || out["canonical"] != string(canonical) {
+		t.Fatalf("unsaved constructor config: %d %s", rec.Code, rec.Body)
+	}
+	checkExports("before save")
+
+	rec, out = c.do("PUT", "/admin/api/auth-constructor", json.RawMessage([]byte(out["canonical"].(string))))
+	if rec.Code != 200 || out["stored"] != true || out["canonical"] != string(canonical) {
+		t.Fatalf("save unchanged config: %d %s", rec.Code, rec.Body)
+	}
+	if after := runtime(); after != before {
+		t.Fatalf("runtime changed after unchanged save:\nbefore %s\nafter  %s", before, after)
+	}
+	checkExports("after save")
 }

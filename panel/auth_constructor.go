@@ -40,7 +40,8 @@ func (p *Panel) requireAuthConstructorAdmin(w http.ResponseWriter, s meta.Sessio
 	return true
 }
 
-// storedAuthConfig returns the tenant's saved config, or the defaults when none is saved.
+// storedAuthConfig returns the tenant's saved config, or the same AdminitY
+// defaults the runtime uses when none is saved.
 func (p *Panel) storedAuthConfig(r *http.Request) (config.Config, bool, error) {
 	saved, err := p.meta.AppSettings(r.Context(), activeTenantID(r.Context()))
 	if err != nil {
@@ -48,7 +49,7 @@ func (p *Panel) storedAuthConfig(r *http.Request) (config.Config, bool, error) {
 	}
 	raw, ok := saved[authConstructorKey]
 	if !ok {
-		return config.Defaults(), false, nil
+		return p.defaultRuntimeAuthConfig(), false, nil
 	}
 	cfg, err := config.Load([]byte(raw))
 	if err != nil {
@@ -140,6 +141,9 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 }
 
 // exportAuthConstructor builds the tree exactly as export.Build does.
+// For a saved config, the export is byte-identical to fastygo-auth export of
+// that config. When the tenant has not saved a config, the panel exports its
+// own AdminitY defaults, which differ from the fastygo/auth library defaults.
 func exportAuthConstructor(cfg config.Config) (export.Tree, []byte, error) {
 	tree, err := export.Build(cfg)
 	if err != nil {
