@@ -158,6 +158,7 @@ type Panel struct {
 	apiRoutes []apiRoute
 
 	authHandlers *handlers.Handlers
+	authConfigs  authConfigCache
 }
 
 const defaultSessionCookie = "laravel_session"
@@ -609,20 +610,15 @@ func (p *Panel) sessionFromContext(ctx context.Context) (meta.Session, bool) {
 	}, true
 }
 
+// session returns the signed-in panel session. The idle timeout is enforced
+// earlier by handlers.IdleMiddleware, attached in Mount.
 func (p *Panel) session(r *http.Request) (meta.Session, bool) {
 	ctx := r.Context()
-	sess := fgauth.Session(ctx)
-	if sess == nil {
+	if fgauth.Session(ctx) == nil {
 		return meta.Session{}, false
 	}
 	u := lgauth.User[fgauth.User](ctx)
 	if u == nil {
-		return meta.Session{}, false
-	}
-	if !fgauth.CheckIdle(sess, time.Now(), p.idleTimeout()) {
-		if wr := fgauth.WebRequest(ctx); wr != nil {
-			_ = lgauth.Logout(wr)
-		}
 		return meta.Session{}, false
 	}
 	return p.sessionFromContext(ctx)
@@ -732,7 +728,7 @@ func (p *Panel) handleMeta(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		"trash":              counts,
 		"me":                 p.me(r.Context(), s),
 		"timezone":           p.profileTimezone(r.Context(), s),
-		"idleTimeoutSeconds": int(p.idleTimeout().Seconds()),
+		"idleTimeoutSeconds": int(p.idleTimeout(r.Context()).Seconds()),
 	}
 	if tp := p.tenancyPayload(r.Context()); tp != nil {
 		resp["tenancy"] = tp

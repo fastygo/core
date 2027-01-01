@@ -10,6 +10,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	fgauth "github.com/fastygo/auth"
 	authconfig "github.com/fastygo/auth/config"
@@ -23,21 +25,92 @@ import (
 // errSocialNoTenant marks a social sign-in whose user belongs to no workspace.
 var errSocialNoTenant = errors.New("social sign-in user has no workspace")
 
-// runtimeAuthConfig returns the auth.config.json the running panel uses.
-// AdminitY enables remember-me, two-factor authentication and password reset,
-// and leaves email verification off. Social providers come from the loaded
-// auth.config.json, but linking by verified email stays off, as before.
-func (p *Panel) runtimeAuthConfig() authconfig.Config {
+// defaultRuntimeAuthConfig returns the auth.config.json a tenant uses until the
+// auth constructor saves one. AdminitY enables remember-me, two-factor
+// authentication and password reset, leaves email verification off, ends idle
+// sessions after 30 minutes and keeps password confirmation valid for 15
+// minutes. Social providers come from the loaded auth.config.json, but linking
+// by verified email stays off, as before.
+func (p *Panel) defaultRuntimeAuthConfig() authconfig.Config {
 	cfg := authconfig.Defaults()
 	cfg.Remember.Enabled = true
 	cfg.TwoFactor.Enabled = true
 	cfg.PasswordReset.Enabled = true
 	cfg.EmailVerification.Enabled = false
+	cfg.IdleTimeout.Minutes = int(defaultIdleTimeout / time.Minute)
+	cfg.PasswordConfirmation.WithinMinutes = int(defaultConfirmTTL / time.Minute)
 	if p.cfg.Social.Enabled() {
 		cfg.Social.Providers = p.cfg.Social.config.Social.Providers
 	}
 	cfg.Social.LinkByVerifiedEmail = false
 	return cfg
+}
+
+// authConfigCache holds each tenant's runtime auth configuration until the
+// auth constructor saves a new one for that tenant.
+type authConfigCache struct {
+	mu      sync.Mutex
+	tenants map[string]authconfig.Config
+}
+
+// tenantAuthConfig returns the tenant's saved constructor config, or the
+// AdminitY default when the tenant has not saved one.
+func (p *Panel) tenantAuthConfig(ctx context.Context, tenant string) (authconfig.Config, error) {
+	c := &p.authConfigs
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if cfg, ok := c.tenants[tenant]; ok {
+		return cfg, nil
+	}
+	cfg := p.defaultRuntimeAuthConfig()
+	saved, err := p.meta.AppSettings(ctx, tenant)
+	if err != nil {
+		return authconfig.Config{}, err
+	}
+	if raw, ok := saved[authConstructorKey]; ok {
+		if cfg, err = authconfig.Load([]byte(raw)); err != nil {
+			return authconfig.Config{}, err
+		}
+	}
+	if c.tenants == nil {
+		c.tenants = map[string]authconfig.Config{}
+	}
+	c.tenants[tenant] = cfg
+	return cfg, nil
+}
+
+// forgetTenantAuthConfig drops the cached runtime config of tenant after the
+// constructor saves it.
+func (p *Panel) forgetTenantAuthConfig(tenant string) {
+	p.authConfigs.mu.Lock()
+	delete(p.authConfigs.tenants, tenant)
+	p.authConfigs.mu.Unlock()
+}
+
+// authConfigTenant returns the tenant whose auth configuration applies to r.
+// Authenticated panel routes carry the resolved tenant. Other requests use the
+// signed-in session's tenant, then the tenant stored in the session (for
+// example during a two-factor challenge), and otherwise the default tenant.
+func (p *Panel) authConfigTenant(r *http.Request) string {
+	if tenantOf(r.Context()) != nil {
+		return activeTenantID(r.Context())
+	}
+	if s, ok := p.sessionFromContext(r.Context()); ok {
+		if ctx, status, _, _ := p.resolveTenant(r, s); status == 0 {
+			return activeTenantID(ctx)
+		}
+	}
+	if sess := fgauth.Session(r.Context()); sess != nil {
+		if id, ok := sess.Value[string]("panel.tenant"); ok && id != "" {
+			return id
+		}
+	}
+	return meta.DefaultTenant
+}
+
+// authConfigFor implements handlers.Hooks.ConfigFor.
+func (p *Panel) authConfigFor(r *http.Request) (authconfig.Config, error) {
+	return p.tenantAuthConfig(r.Context(), p.authConfigTenant(r))
 }
 
 func (p *Panel) newAuthHandlers() *handlers.Handlers {
@@ -46,10 +119,13 @@ func (p *Panel) newAuthHandlers() *handlers.Handlers {
 		social = p.cfg.Social.providers
 	}
 	hooks := handlers.Hooks{
-		Dev:         p.cfg.Dev,
-		Redirect:    p.cfg.Redirect != nil,
-		IdleTimeout: p.idleTimeout(),
-		ConfirmTTL:  p.confirmTTL(),
+		Dev:       p.cfg.Dev,
+		Redirect:  p.cfg.Redirect != nil,
+		ConfigFor: p.authConfigFor,
+		// Explicit panel configuration (and the test setters) overrides the
+		// tenant configuration; otherwise the tenant configuration wins.
+		IdleTimeout: p.cfg.IdleTimeout,
+		ConfirmTTL:  p.cfg.ConfirmTTL,
 		AfterLogin:  p.afterLogin,
 		BuildMe:     p.buildMe,
 		ActorUsername: func(ctx context.Context, _ *session.Session, _ *fgauth.User) string {
@@ -89,7 +165,7 @@ func (p *Panel) newAuthHandlers() *handlers.Handlers {
 	if p.accountProvider() != nil || p.cfg.Users == nil {
 		hooks.ChangeEmail = p.changeEmail
 	}
-	return handlers.New(p.cfg.Users, p.runtimeAuthConfig(), social, p.cfg.Path, hooks)
+	return handlers.New(p.cfg.Users, p.defaultRuntimeAuthConfig(), social, p.cfg.Path, hooks)
 }
 
 func (p *Panel) changePassword(ctx context.Context, _ *fgauth.User, current, next string) error {

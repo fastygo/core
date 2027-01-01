@@ -18,6 +18,10 @@ import (
 // does not pre-parse the multipart stream before the panel's own upload handler.
 func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	base := p.Path()
+	// Enforce the idle timeout of each request's tenant configuration before
+	// the panel runs. An idle session is logged out, which also clears its
+	// remember-me cookie.
+	mw = append(slices.Clip(mw), panelIdle{p})
 	rawH := p.Handler()
 	h := fgauth.BufferedHandler(rawH)
 	mcpH := fgauth.BufferedHandler(p.MCPHandler())
@@ -55,3 +59,13 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	r.Get(base+"/two-factor-challenge", h).Name("two-factor.challenge").Middleware(mw...)
 	r.Get(base+"/reset-password/{token}", h).Name("password.reset").Middleware(mw...)
 }
+
+// panelIdle applies the current handler set's idle middleware, so a rebuilt
+// handler set (after SetTestIdleTimeout) is used.
+type panelIdle struct{ p *Panel }
+
+func (m panelIdle) Handle(r *web.Request, next web.Next) *web.Response {
+	return m.p.authHandlers.IdleMiddleware().Handle(r, next)
+}
+
+var _ web.Middleware = panelIdle{}

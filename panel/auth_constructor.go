@@ -2,8 +2,8 @@ package panel
 
 // Temporary auth constructor: edits the per-tenant auth.config.json of
 // github.com/fastygo/auth and previews the export tree of its export package.
-// The constructor only stores and exports configuration; it does not change
-// how the running panel authenticates.
+// Saving a configuration also makes the running panel use it for that tenant
+// (see Hooks.ConfigFor in auth_handlers.go).
 
 import (
 	"bytes"
@@ -134,6 +134,7 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 		coreErr(w, err)
 		return
 	}
+	p.forgetTenantAuthConfig(tenant)
 	_ = p.meta.LogActivity(r.Context(), meta.Activity{TenantID: tenant, Actor: s.Username, Action: "auth.constructor.save", Collection: "auth-constructor"})
 	writeJSON(w, http.StatusOK, map[string]any{"config": configObject(canonical), "canonical": string(canonical), "stored": true})
 }

@@ -11,8 +11,8 @@ github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XL
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
-github.com/fastygo/auth v0.0.0-20270101005957-b501847adfc9 h1:5bWswT+oOwN/JufnNlyR8zze5qpJSay3y/JIdlaAwyc=
-github.com/fastygo/auth v0.0.0-20270101005957-b501847adfc9/go.mod h1:QVblH3ZBv0N07Iipdx+dMSsUD6AlLvxjcnB9ArjMUJ0=
+github.com/fastygo/auth v0.0.0-20270101013058-1e830108b044 h1:MSQM6OXlM3SF3ibzfIYkOtD3fmxPdYByjPqotB7wrKM=
+github.com/fastygo/auth v0.0.0-20270101013058-1e830108b044/go.mod h1:QVblH3ZBv0N07Iipdx+dMSsUD6AlLvxjcnB9ArjMUJ0=
 github.com/fastygo/server v0.0.0-20261231234644-d206056b3d91 h1:F/r0E/8YvwsWpBaTcfGmHr5ZSal10uX5IOttO1vr3Lo=
 github.com/fastygo/server v0.0.0-20261231234644-d206056b3d91/go.mod h1:brOpI0Ibz8RnR5SE4CSMn+LXda7bTCfCSQJb6HGxh/w=
 github.com/gabriel-vasile/mimetype v1.4.16 h1:5izNFuvA37st1dDRAcA7TtmngBmRgiIPDmTtiEvjx1E=
