@@ -117,7 +117,8 @@ type Panel struct {
 	trashMu    sync.Mutex
 	piiUnflag  *PIIUnflag
 	extPlugins map[string]ExternalPlugin
-	aggregator Aggregator
+	aggregator      Aggregator
+	storeAggregator StoreAggregator
 	dashboards []Dashboard
 	pages      []CustomPage
 	actions    []CustomAction

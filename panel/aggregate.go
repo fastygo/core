@@ -17,12 +17,14 @@ import (
 type AggregateQuery struct {
 	Dataset    string `json:"-"`
 	Collection string `json:"-"`
-	// Op is count, sum or avg.
+	// Op is count, sum, avg, min, or max.
 	Op string `json:"op,omitempty"`
-	// Field is the numeric field for sum and avg.
+	// Field is the numeric field for sum, avg, min, and max.
 	Field string `json:"field,omitempty"`
 	// GroupBy groups results by a field value.
 	GroupBy string `json:"groupBy,omitempty"`
+	// GroupLimit caps the number of returned groups (0 = unlimited).
+	GroupLimit int `json:"groupLimit,omitempty"`
 	// TimeField and Interval (day, week or month) build a time series. TimeField "createdAt" uses the record creation time.
 	TimeField string `json:"timeField,omitempty"`
 	Interval  string `json:"interval,omitempty"`
@@ -47,8 +49,10 @@ type AggregateResult struct {
 	Buckets []AggregateBucket `json:"buckets,omitempty"`
 }
 
-// Aggregator computes aggregations. The default implementation scans existing store queries;
-// a fastygo/server aggregation API can replace it later through Panel.SetAggregator.
+// Aggregator computes aggregations. The default implementation routes fully
+// pushable declarative policies to StoreAggregator when registered, and falls
+// back to exact in-Go filtering for non-pushable Go-func policies or when no
+// SQL StoreAggregator is configured.
 type Aggregator interface {
 	Aggregate(ctx context.Context, p *Panel, s meta.Session, q AggregateQuery) (AggregateResult, error)
 }
@@ -66,7 +70,9 @@ func (p *Panel) SetAggregator(a Aggregator) {
 	}
 }
 
-// scanAggregator aggregates records read through CoreService queries, after tenant and PII rules.
+// scanAggregator aggregates records via SQL StoreAggregator when record policies
+// are fully pushable, and falls back to exact in-Go filtering over queryAllPushed
+// whenever an arbitrary Go-func RecordPolicy is active or no StoreAggregator is set.
 type scanAggregator struct{}
 
 func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q AggregateQuery) (AggregateResult, error) {
@@ -80,7 +86,9 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	if q.Op == "" {
 		q.Op = "count"
 	}
-	if q.Op != "count" && q.Op != "sum" && q.Op != "avg" {
+	switch q.Op {
+	case "count", "sum", "avg", "min", "max":
+	default:
 		return AggregateResult{}, fmt.Errorf("%w: unknown aggregation %q", domain.ErrValidation, q.Op)
 	}
 	filter := map[string]string{}
@@ -90,7 +98,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 		}
 	}
 	piiOK := p.Can(ctx, s.Role, res.Key(), "pii")
-	if q.Field != "" && (q.Op == "sum" || q.Op == "avg") {
+	if q.Field != "" && (q.Op == "sum" || q.Op == "avg" || q.Op == "min" || q.Op == "max") {
 		if f, ok := res.Field(q.Field); ok && isMoneyField(f) && f.CurrencyField != "" && q.GroupBy != f.CurrencyField {
 			return AggregateResult{}, fmt.Errorf("%w: %s of money field %s must group by %s so currencies are not mixed", domain.ErrValidation, q.Op, f.Name, f.CurrencyField)
 		}
@@ -99,14 +107,104 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	if f, ok := res.Field(q.Field); ok && isMoneyField(f) && (q.Op == "sum" || q.Op == "avg") {
 		money = true
 	}
+
+	// Resolve declarative record policy first.
+	pf, pushable := p.ResolveRecordPolicy(ctx, s, res, "read")
+	polEqs, polPreds, denied, exact := pf.ToStorageFiltersForResource(res)
+	if denied {
+		return AggregateResult{Op: q.Op}, nil
+	}
+
+	// Fast path: SQL StoreAggregator when every active policy is declarative and exact.
+	// Arbitrary Go-func policies (pushable == false) NEVER bypass in-Go filtering.
+	piiFieldBlocked := false
+	if q.Field != "" && !piiOK {
+		if f, ok := res.Field(q.Field); ok && f.PII {
+			piiFieldBlocked = true
+		}
+	}
+	piiGroupBlocked := false
+	if q.GroupBy != "" && !piiOK {
+		if f, ok := res.Field(q.GroupBy); ok && f.PII {
+			piiGroupBlocked = true
+		}
+	}
+	if sa := p.getStoreAggregator(); sa != nil && pushable && exact && !piiFieldBlocked && !piiGroupBlocked {
+		var eqs []domain.Eq
+		if res.TenantField != "" {
+			eqs = append(eqs, domain.Eq{Field: res.TenantField, Value: activeTenantID(ctx)})
+		}
+		for k, v := range filter {
+			if v != "" {
+				eqs = append(eqs, domain.Eq{Field: k, Value: v})
+			}
+		}
+		eqs = append(eqs, polEqs...)
+		sr, err := sa.Aggregate(ctx, res.Dataset, res.Collection, StoreAggregateSpec{
+			Op:           q.Op,
+			Field:        q.Field,
+			GroupBy:      q.GroupBy,
+			GroupLimit:   q.GroupLimit,
+			TimeField:    q.TimeField,
+			Interval:     q.Interval,
+			Filters:      eqs,
+			Predicates:   polPreds,
+			MinGroupSize: q.MinGroupSize,
+		})
+		if err != nil {
+			return AggregateResult{}, err
+		}
+		out := AggregateResult{
+			Op:    q.Op,
+			Count: sr.Count,
+			Value: sr.Value,
+		}
+		if money && q.Op == "avg" {
+			out.Value = math.RoundToEven(out.Value)
+		}
+		for _, b := range sr.Buckets {
+			if q.MinGroupSize > 1 && b.Count < q.MinGroupSize {
+				continue
+			}
+			val := b.Value
+			if money && q.Op == "avg" {
+				val = math.RoundToEven(val)
+			}
+			out.Buckets = append(out.Buckets, AggregateBucket{Key: b.Key, Count: b.Count, Value: val})
+		}
+		if f, ok := res.Field(q.Field); ok && isMoneyField(f) && f.CurrencyField != "" && q.GroupBy == f.CurrencyField && (q.Op == "sum" || q.Op == "avg") && len(out.Buckets) > 1 {
+			out.Value = 0
+		}
+		return out, nil
+	}
+
 	rows, err := p.queryAllPushed(ctx, s, res, filter)
 	if err != nil {
 		return AggregateResult{}, err
 	}
 	out := AggregateResult{Op: q.Op}
 	type acc struct {
-		count int
-		sum   float64
+		count  int
+		sum    float64
+		min    float64
+		max    float64
+		hasNum bool
+	}
+	addVal := func(a *acc, v float64) {
+		a.count++
+		a.sum += v
+		if !a.hasNum {
+			a.min = v
+			a.max = v
+			a.hasNum = true
+		} else {
+			if v < a.min {
+				a.min = v
+			}
+			if v > a.max {
+				a.max = v
+			}
+		}
 	}
 	groups := map[string]*acc{}
 	var order []string
@@ -129,20 +227,18 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			key = str(row.Data[q.GroupBy])
 			if !piiOK {
 				if f, ok := res.Field(q.GroupBy); ok && f.PII {
-					// Same rule as reading records: PII is removed, so every such row falls in one masked group.
 					key = maskedGroupKey
 				}
 			}
 		}
 		v := 0.0
 		if q.Field != "" {
-			if f, ok := res.Field(q.Field); ok && f.PII && !p.Can(ctx, s.Role, res.Key(), "pii") {
+			if piiFieldBlocked {
 				continue
 			}
 			v, _ = num(row.Data[q.Field])
 		}
-		total.count++
-		total.sum += v
+		addVal(total, v)
 		if q.GroupBy != "" || q.TimeField != "" {
 			g := groups[key]
 			if g == nil {
@@ -150,8 +246,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 				groups[key] = g
 				order = append(order, key)
 			}
-			g.count++
-			g.sum += v
+			addVal(g, v)
 		}
 	}
 	value := func(a *acc) float64 {
@@ -164,10 +259,19 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			}
 			avg := a.sum / float64(a.count)
 			if money {
-				// Money is stored in minor units; round half to even.
 				return math.RoundToEven(avg)
 			}
 			return avg
+		case "min":
+			if !a.hasNum {
+				return 0
+			}
+			return a.min
+		case "max":
+			if !a.hasNum {
+				return 0
+			}
+			return a.max
 		}
 		return float64(a.count)
 	}
@@ -179,7 +283,6 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			currencies[k] = true
 		}
 		if len(currencies) > 1 {
-			// The overall value would mix currencies; clients use the per-currency buckets.
 			out.Value = 0
 		}
 	}
@@ -187,6 +290,9 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	for _, k := range order {
 		if q.MinGroupSize > 1 && groups[k].count < q.MinGroupSize {
 			continue
+		}
+		if q.GroupLimit > 0 && len(out.Buckets) >= q.GroupLimit {
+			break
 		}
 		out.Buckets = append(out.Buckets, AggregateBucket{Key: k, Count: groups[k].count, Value: value(groups[k])})
 	}

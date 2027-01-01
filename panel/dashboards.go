@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fastygo/server/pkg/domain"
+
 	"github.com/fastygo/core/meta"
 )
 
@@ -242,6 +244,12 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 		if limit <= 0 {
 			limit = 5
 		}
+		pf, pushable := p.ResolveRecordPolicy(r.Context(), s, res, "read")
+		polEqs, polPreds, denied, exact := pf.ToStorageFiltersForResource(res)
+		if denied {
+			writeJSON(w, http.StatusOK, map[string]any{"widget": wd, "rows": []Row{}, "fields": res.Fields})
+			return
+		}
 		var rows []Row
 		if ta, ok := p.agg().(TableAggregator); ok {
 			rows, err = ta.QueryTable(r.Context(), p, s, res, limit)
@@ -258,6 +266,32 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 				filtered = append(filtered, row)
 			}
 			rows = filtered
+		} else if stq, ok := p.getStoreAggregator().(StoreTableQuerier); ok && pushable && exact {
+			var eqs []domain.Eq
+			if res.TenantField != "" {
+				eqs = append(eqs, domain.Eq{Field: res.TenantField, Value: activeTenantID(r.Context())})
+			}
+			eqs = append(eqs, polEqs...)
+			recs, err := stq.QueryTable(r.Context(), res.Dataset, res.Collection, StoreTableQuery{
+				Filters:    eqs,
+				Predicates: polPreds,
+				OrderBy:    "updatedAt",
+				Desc:       true,
+				Limit:      limit,
+			})
+			if err != nil {
+				coreErr(w, err)
+				return
+			}
+			rows = make([]Row, 0, len(recs))
+			for _, rec := range recs {
+				if !recordInTenant(r.Context(), res, rec.Data) {
+					continue
+				}
+				row := rowOf(rec)
+				row.Data = p.stripPII(r.Context(), s, res, row.Data)
+				rows = append(rows, row)
+			}
 		} else {
 			rows, err = p.queryAllPushed(r.Context(), s, res, nil)
 			if err != nil {

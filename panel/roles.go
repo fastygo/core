@@ -66,6 +66,7 @@ type recordPolicyEntry struct {
 	dataset    string
 	collection string
 	fn         RecordPolicy
+	pred       RecordPredicate
 }
 
 // AddRecordPolicy registers a per-record permission policy for a resource.
@@ -98,8 +99,15 @@ func (p *Panel) canRecord(ctx context.Context, s meta.Session, res schema.Resour
 	p.mu.Unlock()
 	for _, rp := range entries {
 		if (rp.dataset == "" || rp.dataset == res.Dataset) && (rp.collection == "" || rp.collection == res.Collection) {
-			if !rp.fn(ctx, s, op, rec) {
-				return false
+			if rp.pred != nil {
+				if !rp.pred(ctx, s, op).Matches(rec) {
+					return false
+				}
+			}
+			if rp.fn != nil {
+				if !rp.fn(ctx, s, op, rec) {
+					return false
+				}
 			}
 		}
 	}

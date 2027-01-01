@@ -118,43 +118,44 @@ func pushedFilters(res schema.Resource, lq listQuery, includeTab bool) map[strin
 	return out
 }
 
-// queryAllPushed streams records from the core cursor API with exact filters pushed down.
+// queryAllPushed streams records from the core storage API with exact filters
+// and declarative record-policy predicates pushed down to WHERE.
 func (p *Panel) queryAllPushed(ctx context.Context, s meta.Session, res schema.Resource, filter map[string]string) ([]Row, error) {
-	if res.TenantField != "" {
-		merged := map[string]string{res.TenantField: activeTenantID(ctx)}
-		for k, v := range filter {
-			if k != res.TenantField {
-				merged[k] = v
-			}
-		}
-		filter = merged
+	pf, pushable := p.ResolveRecordPolicy(ctx, s, res, "read")
+	polEqs, polPreds, denied, exact := pf.ToStorageFiltersForResource(res)
+	if denied {
+		return []Row{}, nil
 	}
+	var eqs []domain.Eq
+	if res.TenantField != "" {
+		eqs = append(eqs, domain.Eq{Field: res.TenantField, Value: activeTenantID(ctx)})
+	}
+	for k, v := range filter {
+		if k != res.TenantField && v != "" {
+			eqs = append(eqs, domain.Eq{Field: k, Value: v})
+		}
+	}
+	eqs = append(eqs, polEqs...)
+	sq := domain.ListQuery{
+		Filters:    eqs,
+		Predicates: polPreds,
+	}
+	needCheck := !pushable || !exact
 	out := []Row{}
-	cursor := ""
-	for {
-		page, err := p.svc.QueryRecords(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, domain.Query{
-			Filter: filter,
-			Limit:  domain.MaxPageSize,
-			Cursor: cursor,
-		})
-		if err != nil {
-			return nil, err
+	err := p.svc.StreamRecords(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, sq, func(rec domain.Record) error {
+		if !recordInTenant(ctx, res, rec.Data) {
+			return nil
 		}
-		for _, rec := range page.Records {
-			if !recordInTenant(ctx, res, rec.Data) {
-				continue
-			}
-			row := rowOf(rec)
-			if !p.canRecord(ctx, s, res, "read", row) {
-				continue
-			}
-			row.Data = p.stripPII(ctx, s, res, row.Data)
-			out = append(out, row)
+		row := rowOf(rec)
+		if needCheck && !p.canRecord(ctx, s, res, "read", row) {
+			return nil
 		}
-		if page.NextCursor == "" {
-			break
-		}
-		cursor = page.NextCursor
+		row.Data = p.stripPII(ctx, s, res, row.Data)
+		out = append(out, row)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -318,11 +319,39 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		}
 	}
 
-	// Fast path: direct keyset cursor query against fastygo/server with exact filters AND SQL predicates pushed down.
+	// Resolve declarative record policies so pushable WHERE predicates can run directly in SQL.
 	hasRecPolicies := !hasRole(s.Role, "admin") && p.hasRecordPolicies(res.Dataset, res.Collection)
-	fastPath := !lq.Trash && !hasRecPolicies && activeCustomTab == nil && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
+	polFilter, polPushable := p.ResolveRecordPolicy(r.Context(), s, res, "read")
+	polEqs, polPreds, polDenied, polExact := polFilter.ToStorageFiltersForResource(res)
+	if !lq.Trash && polDenied {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"resource":       res,
+			"records":        []Row{},
+			"nextCursor":     "",
+			"hasMore":        false,
+			"perPage":        lq.PerPage,
+			"tabs":           []map[string]any{},
+			"totals":         map[string]float64{},
+			"currencyTotals": map[string]map[string]float64{},
+			"trashCount":     trashCount,
+			"total":          0,
+		})
+		return
+	}
+	appendPolicy := func(sq domain.ListQuery) domain.ListQuery {
+		if len(polEqs) > 0 {
+			sq.Filters = append(sq.Filters, polEqs...)
+		}
+		if len(polPreds) > 0 {
+			sq.Predicates = append(sq.Predicates, polPreds...)
+		}
+		return sq
+	}
+	// Fast path: direct keyset cursor query against fastygo/server with exact filters AND SQL predicates pushed down.
+	policyFullyPushed := !hasRecPolicies || (polPushable && polExact)
+	fastPath := !lq.Trash && policyFullyPushed && activeCustomTab == nil && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
 	if fastPath {
-		sq := buildServerListQuery(r.Context(), res, lq, true)
+		sq := appendPolicy(buildServerListQuery(r.Context(), res, lq, true))
 		sq.Limit = lq.PerPage
 		sq.Cursor = lq.Cursor
 		page, err := p.svc.ListRecordsQuery(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq)
@@ -344,7 +373,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		// Tabs and totals cover every filtered row, not only the current page.
 		allRows := rows
 		if !cheapSinglePage {
-			if all, err := p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, false)); err == nil {
+			if all, err := p.queryAllServer(r.Context(), s, res, appendPolicy(buildServerListQuery(r.Context(), res, lq, false))); err == nil {
 				allRows = all
 			}
 		}
@@ -391,7 +420,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		all, err = p.rows(r.Context(), s, res, true)
 	} else {
 		// Push non-tab exact filters and SQL predicates down; tab counts are computed on the pushed set.
-		all, err = p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, false))
+		all, err = p.queryAllServer(r.Context(), s, res, appendPolicy(buildServerListQuery(r.Context(), res, lq, false)))
 	}
 	if err != nil {
 		coreErr(w, err)
