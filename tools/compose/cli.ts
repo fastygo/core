@@ -9,7 +9,7 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs
 import { basename, dirname, join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
 import { readdirSync } from "node:fs";
-import { compileCoreScreens, compileManifestScreens, validateContract, validateSpecAgainstContract } from "./svelte-emitter";
+import { compileCoreScreens, compileManifestScreens, compileManifestsScreens, validateContract, validateSpecAgainstContract } from "./svelte-emitter";
 
 const root = resolve(import.meta.dir, "../..");
 const args = process.argv.slice(2);
@@ -19,6 +19,28 @@ const checkOnly = args.includes("--check");
 function arg(flag: string): string | undefined {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
+}
+
+function argAll(flag: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === flag && args[i + 1] && !args[i + 1].startsWith("--")) {
+      out.push(args[i + 1]);
+      i++;
+    }
+  }
+  return out;
+}
+
+function resolveManifests(): string[] {
+  const out = [...argAll("--manifest")];
+  const file = arg("--manifests-file");
+  if (file) {
+    const parsed = JSON.parse(readFileSync(resolve(file), "utf8"));
+    if (!Array.isArray(parsed)) throw new Error("--manifests-file must contain a JSON array of paths");
+    for (const p of parsed) if (typeof p === "string" && p.trim()) out.push(p.trim());
+  }
+  return out;
 }
 
 if (args.includes("--contract")) {
@@ -49,14 +71,14 @@ if (cmd === "design") {
     console.log(`OK: wrote ${target}`);
   }
 } else if (cmd === "screens") {
-  const manifest = arg("--manifest");
+  const manifests = resolveManifests();
   const out = arg("--out");
   const contract = arg("--contract");
-  if (!manifest || !out) {
-    console.error("usage: cli.ts screens --manifest <path> --out <dir> [--contract <path>] [--check]");
+  if (!manifests.length || !out) {
+    console.error("usage: cli.ts screens --manifest <path> [--manifest <path>...] --out <dir> [--contract <path>] [--check]");
     process.exit(1);
   }
-  const res = compileManifestScreens(manifest, resolve(out), checkOnly, contract);
+  const res = compileManifestsScreens(manifests, resolve(out), checkOnly, contract);
   if (checkOnly) {
     if (res.diffs.length) {
       console.error("Generated screens are out of date: " + res.diffs.join(", "));
@@ -81,7 +103,7 @@ if (cmd === "design") {
   }
 } else if (cmd === "build") {
   const mode = arg("--mode") ?? "build";
-  const manifest = arg("--manifest");
+  const manifests = resolveManifests();
   const contract = arg("--contract");
   const outDist = arg("--out");
   if (mode === "build" && !outDist) {
@@ -108,11 +130,11 @@ if (cmd === "design") {
 
   // 2. Optionally generate app module screens from manifest + contract.
   let env: NodeJS.ProcessEnv = { ...process.env };
-  if (manifest) {
-    const absManifest = resolve(manifest);
-    const modName = basename(dirname(absManifest));
-    const genDir = resolve(arg("--generated") ?? join(process.cwd(), "web", "generated", modName));
-    const res = compileManifestScreens(absManifest, genDir, false, contract);
+  if (manifests.length > 0) {
+    const absManifests = manifests.map((m) => resolve(m));
+    const dirName = absManifests.length === 1 ? basename(dirname(absManifests[0])) : "modules";
+    const genDir = resolve(arg("--generated") ?? join(process.cwd(), "web", "generated", dirName));
+    const res = compileManifestsScreens(absManifests, genDir, false, contract);
     console.log(`OK: generated ${res.files.length} module screen files into ${genDir}`);
     env.ADMINITY_SCREENS_ENTRY = join(genDir, "registry.ts");
   }

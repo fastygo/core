@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { generateDesignCss } from "./design-css";
-import { compileCoreScreens, compileManifestScreens, compileScreen } from "./svelte-emitter";
+import { compileCoreScreens, compileManifestScreens, compileManifestsScreens, compileScreen } from "./svelte-emitter";
 
 const specsDir = resolve(import.meta.dir, "../../packages/specs");
 
@@ -406,4 +406,78 @@ test("validateSpecAgainstContract accepts matching resources/operations and reje
   expect(badErrs.length).toBe(2);
   expect(badErrs[0]).toContain("sales/missing");
   expect(badErrs[1]).toContain("get_nonexistent_op");
+});
+
+
+describe("tools/compose multi-manifest composition", () => {
+  test("composes screens from two module manifests into one registry.ts", () => {
+    const root = mkdtempSync(join(tmpdir(), "compose-multi-"));
+    try {
+      const m1Dir = join(root, "design", "modules", "tickets");
+      const m2Dir = join(root, "design", "modules", "tasks");
+      mkdirSync(m1Dir, { recursive: true });
+      mkdirSync(m2Dir, { recursive: true });
+      writeFileSync(join(m1Dir, "tickets-dash.json"), JSON.stringify({
+        id: "tickets-dash",
+        route: "/d/tickets",
+        view: { use: "Text", text: "Tickets" },
+      }));
+      writeFileSync(join(m2Dir, "tasks-dash.json"), JSON.stringify({
+        id: "tasks-dash",
+        route: "/d/tasks",
+        view: { use: "Text", text: "Tasks" },
+      }));
+      const m1 = join(m1Dir, "manifest.json");
+      const m2 = join(m2Dir, "manifest.json");
+      writeFileSync(m1, JSON.stringify({
+        name: "tickets",
+        entities: [{ dataset: "support" }],
+        workflows: [{ name: "close", action: "tickets.close" }],
+        screens: ["design/modules/tickets/tickets-dash.json"],
+      }));
+      writeFileSync(m2, JSON.stringify({
+        name: "tasks",
+        entities: [{ dataset: "projects" }],
+        workflows: [{ name: "done", action: "tasks.done" }],
+        screens: ["design/modules/tasks/tasks-dash.json"],
+      }));
+      const outDir = join(root, "generated");
+      const res = compileManifestsScreens([m1, m2], outDir);
+      expect(res.files).toContain("TicketsDashScreen.svelte");
+      expect(res.files).toContain("TasksDashScreen.svelte");
+      expect(res.files).toContain("registry.ts");
+      const reg = readFileSync(join(outDir, "registry.ts"), "utf8");
+      expect(reg).toContain('route: "/d/tickets"');
+      expect(reg).toContain('route: "/d/tasks"');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects route, action, and module name collisions across manifests", () => {
+    const root = mkdtempSync(join(tmpdir(), "compose-collide-"));
+    try {
+      const m1Dir = join(root, "design", "modules", "a");
+      const m2Dir = join(root, "design", "modules", "b");
+      mkdirSync(m1Dir, { recursive: true });
+      mkdirSync(m2Dir, { recursive: true });
+      writeFileSync(join(m1Dir, "s1.json"), JSON.stringify({ id: "s1", route: "/d/shared", view: { use: "Text", text: "A" } }));
+      writeFileSync(join(m2Dir, "s2.json"), JSON.stringify({ id: "s2", route: "/d/shared", view: { use: "Text", text: "B" } }));
+      const m1 = join(m1Dir, "manifest.json");
+      const m2 = join(m2Dir, "manifest.json");
+      writeFileSync(m1, JSON.stringify({
+        name: "mod-a",
+        workflows: [{ action: "shared.run" }],
+        screens: ["design/modules/a/s1.json"],
+      }));
+      writeFileSync(m2, JSON.stringify({
+        name: "mod-b",
+        workflows: [{ action: "shared.run" }],
+        screens: ["design/modules/b/s2.json"],
+      }));
+      expect(() => compileManifestsScreens([m1, m2], join(root, "out"))).toThrow(/route collision.*action collision|action collision.*route collision/s);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
