@@ -1,0 +1,138 @@
+package appkit
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"strings"
+
+	"go.laravel.com/console"
+)
+
+type makeUserCmd struct {
+	cfg      Config
+	email    string
+	username string
+	name     string
+	password string
+	role     string
+}
+
+func (m *makeUserCmd) Name() string { return m.cfg.appName() + ":make-user" }
+func (*makeUserCmd) Description() string {
+	return "Create or update a user account: --email, --username, --name, --password, --role (admin, editor, viewer or a custom role)"
+}
+
+func (m *makeUserCmd) Flags(fs *flag.FlagSet) {
+	fs.StringVar(&m.email, "email", "", "email address")
+	fs.StringVar(&m.username, "username", "", "username")
+	fs.StringVar(&m.name, "name", "", "display name")
+	fs.StringVar(&m.password, "password", "", "password (minimum 8 characters)")
+	fs.StringVar(&m.role, "role", "admin", "panel role")
+}
+
+func (m *makeUserCmd) Run(ctx context.Context, c *console.Console) error {
+	email := strings.TrimSpace(m.email)
+	username := strings.TrimSpace(m.username)
+	name := strings.TrimSpace(m.name)
+	password := m.password
+	role := strings.TrimSpace(m.role)
+	if role == "" {
+		role = "admin"
+	}
+	if email == "" && username == "" {
+		var err error
+		if email, err = c.Ask(ctx, "Email"); err != nil {
+			return err
+		}
+		email = strings.TrimSpace(email)
+	}
+	if username == "" {
+		if local, _, ok := strings.Cut(email, "@"); ok && local != "" {
+			username = local
+		} else {
+			username = email
+		}
+	}
+	if email == "" {
+		if strings.Contains(username, "@") {
+			email = username
+		} else {
+			email = username + "@localhost"
+		}
+	}
+	if name == "" {
+		name = username
+	}
+	if password == "" {
+		var err error
+		if password, err = c.Secret(ctx, "Password"); err != nil {
+			return err
+		}
+	}
+	if len(password) < 8 {
+		return fmt.Errorf("password must be at least 8 characters")
+	}
+	rt, err := OpenStores(ctx, m.cfg)
+	if err != nil {
+		return err
+	}
+	defer rt.Close()
+	if _, err := rt.Users.UpsertUser(ctx, email, username, role, password); err != nil {
+		return err
+	}
+	if err := rt.Meta.PutUser(ctx, username, name, role); err != nil {
+		return err
+	}
+	c.Successf("User %s (%s) is ready with the %s role.", username, email, role)
+	return nil
+}
+
+type installCmd struct {
+	cfg  Config
+	demo bool
+}
+
+func (i *installCmd) Name() string { return i.cfg.appName() + ":install" }
+func (*installCmd) Description() string {
+	return "Create the data directory, databases and initial module datasets (pass --demo or ADMINITY_DEMO=1 to seed sample records)"
+}
+
+func (i *installCmd) Flags(fs *flag.FlagSet) {
+	fs.BoolVar(&i.demo, "demo", false, "seed sample demo records for registered modules")
+}
+
+func (i *installCmd) Run(ctx context.Context, c *console.Console) error {
+	wantDemo := i.demo || env("ADMINITY_DEMO", "") == "1"
+	if err := Install(ctx, i.cfg, wantDemo); err != nil {
+		return err
+	}
+	appName := i.cfg.appName()
+	c.Successf("%s is installed in %s.", i.cfg.brand(), i.cfg.dataDir())
+	c.Line(fmt.Sprintf("Start it with %s serve and open %s. For development sign-in, set ADMINITY_ENV=dev.", appName, i.cfg.panelPath()))
+	if !i.cfg.devMode() {
+		c.Info(fmt.Sprintf("Create a user with %s:make-user --email <email> --password <password> --role admin to sign in.", appName))
+	}
+	return nil
+}
+
+type backupCmd struct {
+	cfg Config
+}
+
+func (b *backupCmd) Name() string      { return b.cfg.appName() + ":backup" }
+func (*backupCmd) Description() string { return "Write a backup of every dataset" }
+
+func (b *backupCmd) Run(ctx context.Context, c *console.Console) error {
+	rt, err := Open(ctx, b.cfg)
+	if err != nil {
+		return err
+	}
+	defer rt.Close()
+	bk, err := rt.Panel.CreateBackup(ctx, "cli")
+	if err != nil {
+		return err
+	}
+	c.Successf("Backup written: %s (%d bytes).", bk.Name, bk.Size)
+	return nil
+}
