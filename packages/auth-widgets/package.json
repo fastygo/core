@@ -12,9 +12,17 @@
     "./headless": {
       "types": "./src/headless.ts",
       "default": "./src/headless.ts"
+    },
+    "./svelte": {
+      "types": "./src/svelte/index.ts",
+      "default": "./src/svelte/index.ts"
     }
   },
   "scripts": {
-    "test": "bun ../../web/node_modules/typescript/bin/tsc -p tsconfig.json && bun test ./src"
+    "test": "bun ../../web/node_modules/typescript/bin/tsc -p tsconfig.json && bun test ./src/client.test.ts ./src/headless.test.ts && cd ../../web && bunx vitest run --dir .. packages/auth-widgets/src/svelte"
+  },
+  "peerDependencies": {
+    "svelte": "^5.19.0",
+    "@fastygo/core-ui": "workspace:*"
   }
 }
