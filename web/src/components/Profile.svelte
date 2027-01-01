@@ -1,6 +1,12 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import SocialAccounts from "./SocialAccounts.svelte";
+  import AccountSecurity from "../../../packages/auth-widgets/src/svelte/AccountSecurity.svelte";
+  import { AuthError } from "../../../packages/auth-widgets/src/client";
+  import {
+    createSecuritySettingsController,
+    type SecurityAction,
+  } from "../../../packages/auth-widgets/src/security-settings";
   import { api, ApiError, setCsrf } from "../lib/api";
   import { app, t, toast, setLocale, loadMeta } from "../lib/state.svelte";
 
@@ -15,24 +21,10 @@
   let loading = $state(true);
   let busy = $state(false);
   let tzError = $state("");
+  let securityReady = $state(false);
   let canChangePassword = $state(false);
   let canChangeEmail = $state(false);
   let twoFactorEnabled = $state(false);
-
-  let currentPassword = $state("");
-  let newPassword = $state("");
-  let confirmPassword = $state("");
-  let pwBusy = $state(false);
-
-  let emailPassword = $state("");
-  let newEmail = $state("");
-  let emailBusy = $state(false);
-
-  let tfBusy = $state(false);
-  let tfSetup = $state<{ secret: string; qrSvg: string } | null>(null);
-  let tfCode = $state("");
-  let recoveryCodes = $state<string[]>([]);
-  let copiedCodes = $state(false);
 
   type SettingDef = { key: string; label: string; type: string; description?: string; default?: string; options?: string[] };
   let settingDefs = $state<SettingDef[]>([]);
@@ -64,7 +56,8 @@
           canChangePassword = Boolean(out.canChangePassword);
           canChangeEmail = Boolean(out.canChangeEmail);
           twoFactorEnabled = Boolean(out.twoFactorEnabled);
-          newEmail = out.profile?.email ?? "";
+          security.initialize({ email, twoFactorEnabled });
+          securityReady = true;
         }
       } catch (e) {
         toast(e instanceof ApiError ? e.message : String(e), true);
@@ -123,119 +116,52 @@
     }
   }
 
-  async function updatePassword(e: SubmitEvent) {
-    e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      toast(t("passwordsMismatch"), true);
-      return;
-    }
-    pwBusy = true;
+
+  // Keep the panel API client so CSRF, tenant reads and password confirmation stay unchanged.
+  async function call<T>(work: () => Promise<T>): Promise<T> {
     try {
-      const out = await api<{ csrf?: string }>("/profile/password", {
-        method: "POST",
-        json: { currentPassword, newPassword },
-      });
+      return await work();
+    } catch (e) {
+      if (e instanceof ApiError) throw new AuthError(e.status, e.code, e.message, e.fields);
+      throw e;
+    }
+  }
+
+  const securityClient = {
+    changePassword: async (input: { currentPassword: string; newPassword: string }) => {
+      const out = await call(() => api<{ ok: true; csrf?: string }>("/profile/password", { method: "POST", json: input }));
       if (out?.csrf) setCsrf(out.csrf);
-      currentPassword = "";
-      newPassword = "";
-      confirmPassword = "";
-      toast(t("passwordUpdated"));
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
-    } finally {
-      pwBusy = false;
-    }
-  }
+      return { ok: true as const, csrf: out?.csrf ?? "" };
+    },
+    changeEmail: (input: { currentPassword: string; email: string }) =>
+      call(() => api<{ ok: true; email: string }>("/profile/email", { method: "POST", json: input })),
+    enableTwoFactor: () => call(() => api("/profile/two-factor/enable", { method: "POST" })),
+    confirmTwoFactor: (input: { code: string }) =>
+      call(() => api<{ ok: true; recoveryCodes: string[] }>("/profile/two-factor/confirm", { method: "POST", json: input })),
+    disableTwoFactor: () => call(() => api<{ ok: true }>("/profile/two-factor/disable", { method: "POST" })),
+    regenerateRecoveryCodes: () =>
+      call(() => api<{ recoveryCodes: string[] }>("/profile/two-factor/recovery-codes", { method: "POST" })),
+  };
 
-  async function updateEmail(e: SubmitEvent) {
-    e.preventDefault();
-    emailBusy = true;
-    try {
-      await api("/profile/email", {
-        method: "POST",
-        json: { currentPassword: emailPassword, email: newEmail.trim() },
-      });
-      email = newEmail.trim();
-      emailPassword = "";
+  const security = createSecuritySettingsController(securityClient, {
+    onEmailChanged: async (next) => {
+      email = next;
       await loadMeta();
-      toast(t("emailUpdated"));
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
-    } finally {
-      emailBusy = false;
-    }
+    },
+  });
+
+  function securitySucceeded(action: SecurityAction) {
+    if (action === "changePassword") toast(t("passwordUpdated"));
+    else if (action === "changeEmail") toast(t("emailUpdated"));
+    else toast(t("saved"));
   }
 
-  async function startTwoFactor() {
-    tfBusy = true;
-    recoveryCodes = [];
-    try {
-      const out = await api<{ secret: string; qrSvg: string }>("/profile/two-factor/enable", { method: "POST" });
-      tfSetup = { secret: out.secret, qrSvg: out.qrSvg };
-      tfCode = "";
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
-    } finally {
-      tfBusy = false;
-    }
-  }
-
-  async function confirmTwoFactor(e: SubmitEvent) {
-    e.preventDefault();
-    tfBusy = true;
-    try {
-      const out = await api<{ recoveryCodes?: string[] }>("/profile/two-factor/confirm", {
-        method: "POST",
-        json: { code: tfCode.trim() },
-      });
-      twoFactorEnabled = true;
-      tfSetup = null;
-      tfCode = "";
-      recoveryCodes = out.recoveryCodes ?? [];
-      toast(t("saved"));
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
-    } finally {
-      tfBusy = false;
-    }
-  }
-
-  async function regenerateCodes() {
-    tfBusy = true;
-    try {
-      const out = await api<{ recoveryCodes?: string[] }>("/profile/two-factor/recovery-codes", { method: "POST" });
-      recoveryCodes = out.recoveryCodes ?? [];
-      toast(t("saved"));
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
-    } finally {
-      tfBusy = false;
-    }
-  }
-
-  async function disableTwoFactor() {
-    tfBusy = true;
-    try {
-      await api("/profile/two-factor/disable", { method: "POST" });
-      twoFactorEnabled = false;
-      tfSetup = null;
-      recoveryCodes = [];
-      toast(t("saved"));
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : String(err), true);
-    } finally {
-      tfBusy = false;
-    }
-  }
-
-  async function copyRecoveryCodes() {
-    try {
-      await navigator.clipboard.writeText(recoveryCodes.join("\n"));
-      copiedCodes = true;
-      setTimeout(() => { copiedCodes = false; }, 2000);
-    } catch {}
+  function securityFailed(error: { code: string; message: string }) {
+    toast(error.code === "passwords_mismatch" ? t("passwordsMismatch") : error.message, true);
   }
 </script>
+
+{#snippet icon()}<Icon name="check" />{/snippet}
 
 {#if mode === "settings"}
   <div class="page-head"><h1>{t("settings")}</h1></div>
@@ -321,96 +247,22 @@
       </div>
     </form>
   
-    {#if canChangePassword}
-      <form class="card" style="margin-top: 16px" onsubmit={updatePassword} data-profile-password>
-        <div class="card-body form-grid">
-          <div class="field full"><h2 style="margin: 0; font-size: 16px">{t("changePassword")}</h2></div>
-          <div class="field full">
-            <label for="prof-cur-pw">{t("currentPassword")}</label>
-            <input id="prof-cur-pw" type="password" autocomplete="current-password" bind:value={currentPassword} required />
-          </div>
-          <div class="field">
-            <label for="prof-new-pw">{t("newPassword")}</label>
-            <input id="prof-new-pw" type="password" autocomplete="new-password" bind:value={newPassword} required />
-          </div>
-          <div class="field">
-            <label for="prof-conf-pw">{t("confirmPassword")}</label>
-            <input id="prof-conf-pw" type="password" autocomplete="new-password" bind:value={confirmPassword} required />
-          </div>
-        </div>
-        <div class="card-foot">
-          <div class="spacer"></div>
-          <button class="primary" type="submit" disabled={pwBusy}><Icon name="check" />{t("updatePassword")}</button>
-        </div>
-      </form>
+    {#if securityReady}
+      <AccountSecurity
+        controller={security}
+        {t}
+        {icon}
+        {email}
+        {twoFactorEnabled}
+        {canChangePassword}
+        {canChangeEmail}
+        showSocial={false}
+        onsuccess={securitySucceeded}
+        onerror={securityFailed}
+      />
     {/if}
-
-    {#if canChangeEmail}
-      <form class="card" style="margin-top: 16px" onsubmit={updateEmail} data-profile-email>
-        <div class="card-body form-grid">
-          <div class="field full"><h2 style="margin: 0; font-size: 16px">{t("changeEmail")}</h2></div>
-          <div class="field">
-            <label for="prof-new-email">{t("newEmail")}</label>
-            <input id="prof-new-email" type="email" dir="ltr" class="ltr" bind:value={newEmail} required />
-          </div>
-          <div class="field">
-            <label for="prof-email-pw">{t("currentPassword")}</label>
-            <input id="prof-email-pw" type="password" autocomplete="current-password" bind:value={emailPassword} required />
-          </div>
-        </div>
-        <div class="card-foot">
-          <div class="spacer"></div>
-          <button class="primary" type="submit" disabled={emailBusy}><Icon name="check" />{t("updateEmail")}</button>
-        </div>
-      </form>
-    {/if}
-
     {#if canChangePassword}
-      <section class="card" style="margin-top: 16px" data-profile-2fa>
-        <div class="card-body stack">
-          <h2 style="margin: 0; font-size: 16px">{t("twoFactorTitle")}</h2>
-          {#if twoFactorEnabled}
-            <p class="muted" style="margin: 0">{t("twoFactorEnabled")}</p>
-            <div class="row" style="gap: 8px; flex-wrap: wrap">
-              <button type="button" disabled={tfBusy} onclick={regenerateCodes}>{t("regenerateRecoveryCodes")}</button>
-              <button type="button" class="danger" disabled={tfBusy} onclick={disableTwoFactor}>{t("disableTwoFactor")}</button>
-            </div>
-          {:else if tfSetup}
-            <p class="muted" style="margin: 0">{t("twoFactorScanHint")}</p>
-            <div class="row" style="gap: 16px; align-items: center; flex-wrap: wrap">
-              <div style="background: #fff; padding: 8px; border-radius: 6px; width: 176px; height: 176px">{@html tfSetup.qrSvg}</div>
-              <div class="stack" style="gap: 8px">
-                <span class="muted">{t("twoFactorManualSecret")}</span>
-                <code data-two-factor-secret>{tfSetup.secret}</code>
-              </div>
-            </div>
-            <form class="row" style="gap: 8px; align-items: flex-end" onsubmit={confirmTwoFactor}>
-              <div class="field">
-                <label for="prof-tf-code">{t("twoFactorCode")}</label>
-                <input id="prof-tf-code" autocomplete="one-time-code" bind:value={tfCode} required />
-              </div>
-              <button class="primary" type="submit" disabled={tfBusy}>{t("confirmTwoFactor")}</button>
-            </form>
-          {:else}
-            <p class="muted" style="margin: 0">{t("twoFactorDisabled")}</p>
-            <div>
-              <button class="primary" type="button" disabled={tfBusy} onclick={startTwoFactor}>{t("enableTwoFactor")}</button>
-            </div>
-          {/if}
-
-          {#if recoveryCodes.length}
-            <div class="stack" style="margin-top: 8px; gap: 8px" data-recovery-codes>
-              <strong>{t("recoveryCodesTitle")}</strong>
-              <p class="muted" style="margin: 0">{t("recoveryCodesHint")}</p>
-              <pre style="margin: 0; padding: 12px; border-radius: 6px; background: var(--surface-2, #f4f4f5)">{recoveryCodes.join("\n")}</pre>
-              <div>
-                <button type="button" onclick={copyRecoveryCodes}>{copiedCodes ? t("copied") : t("copyCodes")}</button>
-              </div>
-            </div>
-          {/if}
-        </div>
-      </section>
       <SocialAccounts onchange={(value) => (provider = value)} />
     {/if}
-{/if}
+    {/if}
 {/if}
