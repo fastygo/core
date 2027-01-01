@@ -619,8 +619,9 @@ func (rt *Runtime) Handler() (http.Handler, error) {
 			cfg.Session.Table = "sessions"
 			cfg.Session.Cookie = "laravel_session"
 		},
-		Middleware: func(m *laravel.Middleware, _ *config.Config) {
+		Middleware: func(m *laravel.Middleware, sessionCfg *config.Config) {
 			m.Remove(middleware.ValidateCSRFToken{}, middleware.TrustHosts{})
+			m.Web = panel.WithConcurrentSessions(m.Web, sessionCfg.Session.Encrypt)
 			m.Web = append(m.Web, fgauth.RememberHash{}, lgauth.Session[fgauth.User]{}, fgauth.SessionBridge{})
 		},
 		Routes: laravel.Routes{
@@ -683,8 +684,9 @@ func Options(cfg Config) laravel.Options {
 			lcfg.Session.Table = "sessions"
 			lcfg.Session.Cookie = "laravel_session"
 		},
-		Middleware: func(m *laravel.Middleware, _ *config.Config) {
+		Middleware: func(m *laravel.Middleware, sessionCfg *config.Config) {
 			m.Remove(middleware.ValidateCSRFToken{}, middleware.TrustHosts{})
+			m.Web = panel.WithConcurrentSessions(m.Web, sessionCfg.Session.Encrypt)
 			m.Web = append(m.Web, fgauth.RememberHash{}, lgauth.Session[fgauth.User]{}, fgauth.SessionBridge{})
 		},
 		Routes: laravel.Routes{
