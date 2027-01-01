@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "../../../../web/node_modules/@testing-library/svelte";
 import SocialAccounts from "./SocialAccounts.svelte";
+import Login from "./Login.svelte";
 import { AuthError } from "../client";
 
 const labels: Record<string, string> = {
@@ -77,5 +78,65 @@ describe("SocialAccounts widget", () => {
   it("shows the callback error from the query string", async () => {
     render(SocialAccounts, { props: { client: client(), t, search: "?socialError=social_email_taken" } });
     expect((await screen.findByRole("alert")).textContent).toBe(labels.socialErrEmailTaken);
+  });
+});
+
+describe("Login widget", () => {
+  const loginLabels: Record<string, string> = {
+    signIn: "Sign in",
+    username: "Username",
+    password: "Password",
+    keepSignedIn: "Keep me signed in",
+    forgotPassword: "Forgot password?",
+    socialOr: "or",
+    socialSignInWith: "Sign in with {provider}",
+  };
+  const lt = (key: string) => loginLabels[key] ?? key;
+
+  function loginClient() {
+    return {
+      options: vi.fn(async () => ({
+        dev: false,
+        password: ["local"],
+        redirect: false,
+        remember: true,
+        twoFactor: true,
+        passwordReset: true,
+        social: [{ name: "google", label: "Google" }],
+      })),
+      login: vi.fn(async () => ({ user: { id: "1", username: "ann", name: "Ann", role: "user" }, csrf: "c" })),
+      twoFactorChallenge: vi.fn(async () => ({ user: { id: "1", username: "ann", name: "Ann", role: "user" }, csrf: "c" })),
+      forgotPassword: vi.fn(async () => ({ ok: true as const, message: "" })),
+      resetPassword: vi.fn(async () => ({ ok: true as const })),
+      socialLoginUrl: (provider: string) => "/admin/api/auth/social/" + provider + "/redirect",
+    } as any;
+  }
+
+  it("renders required fields, the brand and describes sign-in errors", async () => {
+    const client = loginClient();
+    client.login = vi.fn(async () => {
+      throw new AuthError(401, "invalid_credentials", "These credentials do not match.");
+    });
+    render(Login, { props: { client, t: lt, brand: "Adminity", path: "/login", search: "" } });
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByText("Adminity")).toBeTruthy();
+    const username = screen.getByLabelText("Username") as HTMLInputElement;
+    const password = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(username.required).toBe(true);
+    expect(password.required).toBe(true);
+    await fireEvent.input(username, { target: { value: "ann" } });
+    await fireEvent.input(password, { target: { value: "bad" } });
+    await fireEvent.submit(username.closest("form")!);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("These credentials do not match.");
+    expect(username.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(password.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("starts social sign-in with the client URL", async () => {
+    const onredirect = vi.fn();
+    render(Login, { props: { client: loginClient(), t: lt, path: "/login", search: "", onredirect } });
+    await fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
+    expect(onredirect).toHaveBeenCalledWith("/admin/api/auth/social/google/redirect");
   });
 });

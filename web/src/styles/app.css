@@ -194,8 +194,6 @@ table.data .check { width: 40px; padding-right: 0; }
 .palette li.active a, .palette li a:hover { background: var(--accent); }
 .palette .group { padding: 8px 12px 4px; font-size: 12px; color: var(--muted-foreground); }
 
-.login { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
-.login .card { width: 100%; max-width: 400px; }
 .banner { padding: 8px 16px; background: var(--primary); color: var(--primary-foreground); display: flex; gap: 8px; align-items: center; justify-content: center; }
 .empty { padding: 48px 16px; text-align: center; color: var(--muted-foreground); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .skeleton { background: var(--muted); border-radius: var(--radius); height: 16px; animation: pulse 1.2s ease-in-out infinite; }
