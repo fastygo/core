@@ -42,13 +42,13 @@
   let editLocale = $state<Record<string, string>>({});
   let lightbox = $state<string | null>(null);
   let lightboxField = $state("");
-  const locales = ["en", "ru"];
+  const locales = $derived(app.locales.map((l) => l.code));
 
   function initial(f: Field, v: any) {
     if (f.attributeSets?.length) return v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {};
     if (f.translatable) {
       if (v && typeof v === "object" && !Array.isArray(v)) return { ...v };
-      return v ? { [app.locale]: String(v) } : { en: "", ru: "" };
+      return v ? { [app.locale]: String(v) } : Object.fromEntries(app.locales.map((l) => [l.code, ""]));
     }
     if (f.control === "toggle") return v === true;
     if (f.type === "money" && typeof v === "number") return v / 100;

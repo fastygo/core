@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/fastygo/server/pkg/domain"
+	"github.com/fastygo/server/pkg/httpapi"
 	"github.com/fastygo/server/pkg/ports"
 	"github.com/fastygo/server/pkg/service"
 
@@ -275,7 +276,7 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 		if !p.sensitiveRoute(w, r, s, pattern) {
 			return
 		}
-		lw := &statusWriter{ResponseWriter: w}
+		lw := &statusWriter{ResponseWriter: w, ctx: ctx}
 		h(lw, r, s)
 		if lw.status >= 500 {
 			_ = p.meta.WriteLog(context.WithoutCancel(ctx), activeTenantID(ctx), "error", r.Method+" "+r.URL.Path+" failed", map[string]any{"status": lw.status})
@@ -287,6 +288,24 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 type statusWriter struct {
 	http.ResponseWriter
 	status int
+	ctx    context.Context
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// requestContext returns the context of the request that w answers, when w was wrapped by api().
+func requestContext(w http.ResponseWriter) context.Context {
+	for w != nil {
+		if sw, ok := w.(*statusWriter); ok {
+			return sw.ctx
+		}
+		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return nil
+		}
+		w = u.Unwrap()
+	}
+	return nil
 }
 
 func (w *statusWriter) WriteHeader(code int) {
@@ -461,8 +480,12 @@ func writeErr(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": msg}})
 }
 
-// coreErr maps core errors to HTTP responses.
+// coreErr maps core errors to HTTP responses. A request the client canceled gets 499 with no body,
+// and an expired deadline gets 504, as classified by fastygo/server (ADR-0031); neither is a server error.
 func coreErr(w http.ResponseWriter, err error) {
+	if writeCanceled(w, requestContext(w), err) {
+		return
+	}
 	switch {
 	case errors.Is(err, domain.ErrNotFound) || errors.Is(err, meta.ErrNotFound) || errors.Is(err, os.ErrNotExist):
 		writeErr(w, http.StatusNotFound, "not_found", "Not found.")
@@ -482,6 +505,40 @@ func coreErr(w http.ResponseWriter, err error) {
 func decode(r *http.Request, v any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 2<<20))
 	return dec.Decode(v)
+}
+
+// logFailure logs err at error level, or at debug level when the client canceled the request or its deadline passed.
+func (p *Panel) logFailure(ctx context.Context, msg string, err error) {
+	switch httpapi.ClassifyError(ctx, err) {
+	case httpapi.StatusClientClosedRequest, http.StatusGatewayTimeout:
+		p.log.Debug(msg, "error", err)
+	default:
+		p.log.Error(msg, "error", err)
+	}
+}
+
+// writeCanceled writes 499 or 504 when the request was canceled or ran out of time, and reports whether it did.
+func writeCanceled(w http.ResponseWriter, ctx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+	switch httpapi.ClassifyError(ctx, err) {
+	case httpapi.StatusClientClosedRequest:
+		w.WriteHeader(httpapi.StatusClientClosedRequest)
+		return true
+	case http.StatusGatewayTimeout:
+		writeErr(w, http.StatusGatewayTimeout, "gateway_timeout", "The request took too long.")
+		return true
+	}
+	return false
+}
+
+// internalErr writes a 500 for err, unless the request was canceled or timed out.
+func internalErr(w http.ResponseWriter, r *http.Request, err error) {
+	if writeCanceled(w, r.Context(), err) {
+		return
+	}
+	writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 }
 
 // Principal builds a real dataset-scoped core principal for the signed-in session.
@@ -795,7 +852,7 @@ func (p *Panel) serveUI(w http.ResponseWriter, r *http.Request) {
 	page := strings.ReplaceAll(string(index), "__CSP_NONCE__", nonce)
 	// A <base> makes the relative asset URLs resolve under the panel path for both /admin and /admin/.
 	page = strings.Replace(page, "<head>", `<head><base href="`+p.cfg.Path+`/">`, 1)
-	page = stampPreferences(page, r)
+	page = p.stampPreferences(page, r)
 	if fallback := p.tenantFallback(r); fallback != "" {
 		marker := "<div id=\"app\"></div>"
 		page = strings.Replace(page, marker, marker+"<noscript>"+fallback+"</noscript>", 1)
@@ -814,7 +871,7 @@ func cookieOr(r *http.Request, name, fallback string) string {
 	return fallback
 }
 
-func stampPreferences(page string, r *http.Request) string {
+func (p *Panel) stampPreferences(page string, r *http.Request) string {
 	pick := func(name, fallback string, allowed ...string) string {
 		v := cookieOr(r, name, fallback)
 		for _, a := range allowed {
@@ -827,10 +884,20 @@ func stampPreferences(page string, r *http.Request) string {
 	theme := pick("adminity.theme", "system", "system", "light", "dark")
 	skin := pick("adminity.skin", "sky", "sky", "minimal", "grafite")
 	density := pick("adminity.density", "comfortable", "comfortable", "compact")
-	lang := pick("adminity.locale", "en", "en", "ru")
-	attrs := "<html lang=\"" + lang + "\" data-theme=\"" + theme + "\" data-skin=\"" + skin + "\" data-density=\"" + density + "\""
+	lang := strings.ToLower(cookieOr(r, "adminity.locale", "en"))
+	if !p.isAllowedLocale(lang) {
+		lang = "en"
+	}
+	dir := ""
+	locs, _ := p.localeList()
+	for _, l := range locs {
+		if l.Code == lang && l.Dir == "rtl" {
+			dir = ` dir="rtl"`
+		}
+	}
+	attrs := "<html lang=\"" + lang + "\"" + dir + "\" data-theme=\"" + theme + "\" data-skin=\"" + skin + "\" data-density=\"" + density + "\""
 	if theme == "dark" {
-		attrs = "<html class=\"dark\" lang=\"" + lang + "\" data-theme=\"dark\" data-skin=\"" + skin + "\" data-density=\"" + density + "\""
+		attrs = "<html class=\"dark\" lang=\"" + lang + "\"" + dir + "\" data-theme=\"dark\" data-skin=\"" + skin + "\" data-density=\"" + density + "\""
 	}
 	return strings.Replace(page, "<html lang=\"en\"", attrs, 1)
 }

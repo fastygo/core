@@ -77,6 +77,9 @@
   const rk = $derived(dataset + "/" + collection);
   const cursor = $derived(params.get("cursor") || "");
   const perPage = $derived(Number(params.get("limit") || params.get("perPage") || 24));
+  // Page number shown as "Page N of M"; kept in the URL so a reload or shared link keeps it.
+  const pageNo = $derived(Math.max(1, Number(params.get("page") || 1) || 1));
+  const pageCount = $derived(total !== null ? Math.max(1, Math.ceil(total / Math.max(1, perPage))) : null);
   const sort = $derived(params.get("sort") || "");
     const visibleFields = $derived((resource?.fields ?? []).filter((f) => !hidden.includes(f.name)));
 
@@ -97,7 +100,7 @@
 
   function goFirst() {
     prevCursors = [];
-    setParam({ cursor: null }, false);
+    setParam({ cursor: null, page: null }, false);
   }
   function goPrev() {
     if (prevCursors.length === 0) {
@@ -106,12 +109,13 @@
     }
     const prev = prevCursors[prevCursors.length - 1];
     prevCursors = prevCursors.slice(0, -1);
-    setParam({ cursor: prev || null }, false);
+    const prevPage = pageNo > 2 ? String(pageNo - 1) : null;
+    setParam({ cursor: prev || null, page: prev ? prevPage : null }, false);
   }
   function goNext() {
     if (!nextCursor) return;
     prevCursors = [...prevCursors, cursor];
-    setParam({ cursor: nextCursor }, false);
+    setParam({ cursor: nextCursor, page: String(pageNo + 1) }, false);
   }
 
   let seq = 0;
@@ -432,6 +436,7 @@
     </div>
     <div class="pager">
       <span class="muted" aria-live="polite">{total !== null ? total : rows.length} {t("records")}{#if total === null && hasMore}+{/if}</span>
+      {#if pageCount !== null}<span class="muted pager-page">{t("page")} {pageNo} {t("of")} {pageCount}</span>{/if}
       <div class="spacer"></div>
       <label class="row">{t("perPage")}
         <select style="width: auto" value={String(perPage)} onchange={(e) => setParam({ limit: e.currentTarget.value, perPage: null })}>

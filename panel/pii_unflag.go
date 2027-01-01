@@ -48,8 +48,8 @@ func (p *Panel) handlePIIUnflagGet(w http.ResponseWriter, r *http.Request, s Ses
 		var err error
 		pending, err = h.Pending(r.Context())
 		if err != nil {
-			p.log.Error("list pending PII removals", "error", err)
-			writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+			p.logFailure(r.Context(), "list pending PII removals", err)
+			internalErr(w, r, err)
 			return
 		}
 	}
@@ -71,8 +71,8 @@ func (p *Panel) handlePIIUnflagPost(w http.ResponseWriter, r *http.Request, s Se
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err := h.Apply(r.Context(), s); err != nil {
-		p.log.Error("remove PII flags", "error", err)
-		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+		p.logFailure(r.Context(), "remove PII flags", err)
+		internalErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	fgauth "github.com/fastygo/auth"
 	laravel "go.laravel.com"
@@ -56,6 +57,8 @@ type Config struct {
 	// OnOpenStore is an optional hook for callers that need access to the underlying SQLStore
 	// when a module wraps ports.Store.
 	OnOpenStore func(rt *Runtime, wrapped ports.Store)
+	// IdleTimeout ends a panel session after this period without requests. Zero keeps the default (30m).
+	IdleTimeout time.Duration
 }
 
 func env(key, def string) string {
@@ -480,6 +483,7 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 		Media:   rt.Media,
 		Users:   rt.Users,
 		Tokens:  rt.Tokens,
+		IdleTimeout: cfg.IdleTimeout,
 	}
 
 	tenantScoped := mergedTenantScoped(cfg.Modules)

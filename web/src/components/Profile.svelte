@@ -14,7 +14,7 @@
 
   let displayName = $state("");
   let email = $state("");
-  let locale = $state<"en" | "ru">("en");
+  let locale = $state<string>(app.locale);
   let timezone = $state("UTC");
   let role = $state("");
   let provider = $state("");
@@ -49,7 +49,7 @@
           const out = await api("/profile");
           displayName = out.profile?.displayName ?? "";
           email = out.profile?.email ?? "";
-          locale = out.profile?.locale === "ru" ? "ru" : "en";
+          locale = out.profile?.locale || app.locale;
           timezone = out.profile?.timezone ?? "UTC";
           role = out.role ?? "";
           provider = out.provider ?? "";
@@ -227,8 +227,7 @@
         <div class="field">
           <label for="prof-locale">{t("language")}</label>
           <select id="prof-locale" bind:value={locale}>
-            <option value="en">English</option>
-            <option value="ru">Русский</option>
+            {#each app.locales as l}<option value={l.code}>{l.label}</option>{/each}
           </select>
         </div>
         <div class="field">

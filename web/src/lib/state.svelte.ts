@@ -1,6 +1,6 @@
 import { api, base, beginTenantTransition, endTenantTransition, setCsrf, setTenantReads, type Resource } from "./api";
 import { navigate } from "./router.svelte";
-import { detectLocale, isRTL, translate, type Locale } from "./i18n";
+import { availableLocales, detectLocale, isKnownLocale, isRTL, setAvailableLocales, translate, type Locale, type LocaleInfo } from "./i18n";
 
 export type Plugin = { name: string; label: string; icon: string; superOnly: boolean; external?: boolean };
 export type Tenant = { id: string; name: string };
@@ -19,12 +19,15 @@ export const app = $state({
   tenantSeq: 0,
   tenantSwitching: false,
   locale: detectLocale() as Locale,
+  locales: availableLocales() as LocaleInfo[],
+  localeSeq: 0,
   timezone: "UTC",
   idleTimeoutSeconds: 1800,
   toasts: [] as { id: number; text: string; error: boolean }[],
 });
 
 export function t(k: string): string {
+  void app.localeSeq; // Re-render when server dictionaries arrive.
   return translate(app.locale, k);
 }
 
@@ -40,7 +43,22 @@ applyDir(app.locale);
 export function setLocale(l: Locale) {
   app.locale = l;
   try { localStorage.setItem("adminity.locale", l); } catch {}
+  // Mirror into a cookie so the server stamps lang and dir before the first paint.
+  try { document.cookie = "adminity.locale=" + encodeURIComponent(l) + "; Path=/; SameSite=Lax; Max-Age=31536000"; } catch {}
   applyDir(l);
+}
+
+/** Applies the locale list and dictionaries from /api/meta, then keeps the saved locale only if it is offered. */
+function applyLocales(m: { locales?: unknown; localeMessages?: unknown }) {
+  if (m.locales !== undefined) setAvailableLocales(m.locales, m.localeMessages);
+  app.locales = availableLocales();
+  app.localeSeq += 1;
+  let saved = "";
+  try { saved = localStorage.getItem("adminity.locale")?.toLowerCase() ?? ""; } catch {}
+  const want = saved || app.locale;
+  const next = isKnownLocale(want) ? want : isKnownLocale(app.locale) ? app.locale : "en";
+  if (next !== app.locale || document.documentElement.lang !== next) setLocale(next);
+  else applyDir(next);
 }
 
 let seq = 0;
@@ -66,7 +84,7 @@ export async function loadMe(): Promise<boolean> {
   }
 }
 
-type Meta = { brand: string; dev: boolean; resources: Resource[]; plugins: Plugin[]; trash: Record<string, number>; tenancy?: TenancyInfo | null; me: Me; timezone?: string; idleTimeoutSeconds?: number };
+type Meta = { brand: string; dev: boolean; resources: Resource[]; plugins: Plugin[]; trash: Record<string, number>; tenancy?: TenancyInfo | null; me: Me; timezone?: string; idleTimeoutSeconds?: number; locales?: unknown; localeMessages?: unknown };
 
 function applyMeta(m: Meta) {
   setTenantReads(m.tenancy?.current.id ?? "");
@@ -80,6 +98,7 @@ function applyMeta(m: Meta) {
   app.timezone = m.timezone || "UTC";
   app.idleTimeoutSeconds = m.idleTimeoutSeconds || 1800;
   setCsrf(m.me.csrf);
+  applyLocales(m as Meta & { locales?: unknown; localeMessages?: unknown });
 }
 
 export async function loadMeta() {

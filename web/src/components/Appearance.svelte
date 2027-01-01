@@ -41,8 +41,9 @@
     <div class="field">
       <span id="lang-label">{t("language")}</span>
       <div class="row" role="radiogroup" aria-labelledby="lang-label">
-        <button role="radio" aria-checked={app.locale === "en"} class={{ primary: app.locale === "en" }} onclick={() => setLocale("en")}>English</button>
-        <button role="radio" aria-checked={app.locale === "ru"} class={{ primary: app.locale === "ru" }} onclick={() => setLocale("ru")}>Русский</button>
+        {#each app.locales as l}
+          <button role="radio" aria-checked={app.locale === l.code} class={{ primary: app.locale === l.code }} onclick={() => setLocale(l.code)}>{l.label}</button>
+        {/each}
       </div>
     </div>
   </div>

@@ -262,8 +262,8 @@ func (p *Panel) handleContract(w http.ResponseWriter, r *http.Request, s Session
 		raw, err = json.MarshalIndent(c, "", "  ")
 	}
 	if err != nil {
-		p.log.Error("build panel contract", "error", err)
-		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+		p.logFailure(r.Context(), "build panel contract", err)
+		internalErr(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
