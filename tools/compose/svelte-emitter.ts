@@ -1155,6 +1155,7 @@ export function compileCoreScreens(screensDir: string, outDir: string, checkOnly
       if (id === "topbar") {
         script += `\n  let { onmenu, onsearch, menuOpen = false }: { onmenu: () => void; onsearch: () => void; menuOpen?: boolean } = $props();`;
       } else if (id === "profile") {
+        script = `  import Lazy from "../components/Lazy.svelte";\n  const loadProfile = () => import(${jsStr(rt.importPath)});`;
         script += `\n  let { routeParams = {}, mode: modeProp }: { routeParams?: Record<string, string>; mode?: "profile" | "settings" } = $props();\n  const mode = $derived<"profile" | "settings">(modeProp ?? (routeParams.mode === "settings" ? "settings" : "profile"));`;
       } else if (id === "form") {
         script += `\n  let { routeParams = {}, dataset: dsProp = "", collection: colProp = "", id: idProp = "" }: { routeParams?: Record<string, string>; dataset?: string; collection?: string; id?: string } = $props();\n  const dataset = $derived(dsProp || routeParams.dataset || "");\n  const collection = $derived(colProp || routeParams.collection || "");\n  const id = $derived((idProp || routeParams.id) || undefined);`;
@@ -1166,7 +1167,7 @@ export function compileCoreScreens(screensDir: string, outDir: string, checkOnly
 ${script}
 </script>
 
-<${rt.component}${rt.props ? " " + rt.props : ""} />
+<${id === "profile" ? 'Lazy load={loadProfile} props={{ mode }}' : rt.component + (rt.props ? " " + rt.props : "")} />
 `;
       const routes = rt.routes ?? (spec.route ? [String(spec.route)] : []);
       compiled.push({ id, componentName, fileName, routes, code });
