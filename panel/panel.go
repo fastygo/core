@@ -117,20 +117,20 @@ type Panel struct {
 	started time.Time
 	log     *slog.Logger
 
-	mu         sync.Mutex
-	trashMu    sync.Mutex
-	piiUnflag  *PIIUnflag
-	extPlugins map[string]ExternalPlugin
+	mu              sync.Mutex
+	trashMu         sync.Mutex
+	piiUnflag       *PIIUnflag
+	extPlugins      map[string]ExternalPlugin
 	aggregator      Aggregator
 	storeAggregator StoreAggregator
-	dashboards []Dashboard
-	pages      []CustomPage
-	actions    []CustomAction
-	tabs       []resourceTab
-	logHTTP    bool
-	httpTotal  atomic.Int64
-	http5xx    atomic.Int64
-	settings   []SettingDef
+	dashboards      []Dashboard
+	pages           []CustomPage
+	actions         []CustomAction
+	tabs            []resourceTab
+	logHTTP         bool
+	httpTotal       atomic.Int64
+	http5xx         atomic.Int64
+	settings        []SettingDef
 
 	mediaMu    sync.Mutex
 	mediaReady bool
@@ -276,7 +276,7 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 		if !p.sensitiveRoute(w, r, s, pattern) {
 			return
 		}
-		lw := &statusWriter{ResponseWriter: w, ctx: ctx}
+		lw := &statusWriter{ResponseWriter: w, req: r}
 		h(lw, r, s)
 		if lw.status >= 500 {
 			_ = p.meta.WriteLog(context.WithoutCancel(ctx), activeTenantID(ctx), "error", r.Method+" "+r.URL.Path+" failed", map[string]any{"status": lw.status})
@@ -288,16 +288,16 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 type statusWriter struct {
 	http.ResponseWriter
 	status int
-	ctx    context.Context
+	req    *http.Request
 }
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// requestContext returns the context of the request that w answers, when w was wrapped by api().
-func requestContext(w http.ResponseWriter) context.Context {
+// writerRequest returns the request that w answers, when w was wrapped by api().
+func writerRequest(w http.ResponseWriter) *http.Request {
 	for w != nil {
 		if sw, ok := w.(*statusWriter); ok {
-			return sw.ctx
+			return sw.req
 		}
 		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
 		if !ok {
@@ -483,7 +483,7 @@ func writeErr(w http.ResponseWriter, status int, code, msg string) {
 // coreErr maps core errors to HTTP responses. A request the client canceled gets 499 with no body,
 // and an expired deadline gets 504, as classified by fastygo/server (ADR-0031); neither is a server error.
 func coreErr(w http.ResponseWriter, err error) {
-	if writeCanceled(w, requestContext(w), err) {
+	if writeCanceled(w, writerRequest(w), err) {
 		return
 	}
 	switch {
@@ -517,14 +517,18 @@ func (p *Panel) logFailure(ctx context.Context, msg string, err error) {
 	}
 }
 
-// writeCanceled writes 499 or 504 when the request was canceled or ran out of time, and reports whether it did.
-func writeCanceled(w http.ResponseWriter, ctx context.Context, err error) bool {
+// writeCanceled writes 499 through fastygo/server or 504 when the request was canceled or ran out of time,
+// and reports whether it did. Domain errors keep the panel's own error format.
+func writeCanceled(w http.ResponseWriter, r *http.Request, err error) bool {
 	if err == nil {
 		return false
 	}
-	switch httpapi.ClassifyError(ctx, err) {
+	if r == nil {
+		r = (&http.Request{Method: http.MethodGet}).WithContext(context.Background())
+	}
+	switch httpapi.ClassifyError(r.Context(), err) {
 	case httpapi.StatusClientClosedRequest:
-		w.WriteHeader(httpapi.StatusClientClosedRequest)
+		httpapi.WriteError(w, r, err)
 		return true
 	case http.StatusGatewayTimeout:
 		writeErr(w, http.StatusGatewayTimeout, "gateway_timeout", "The request took too long.")
@@ -535,7 +539,7 @@ func writeCanceled(w http.ResponseWriter, ctx context.Context, err error) bool {
 
 // internalErr writes a 500 for err, unless the request was canceled or timed out.
 func internalErr(w http.ResponseWriter, r *http.Request, err error) {
-	if writeCanceled(w, r.Context(), err) {
+	if writeCanceled(w, r, err) {
 		return
 	}
 	writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
