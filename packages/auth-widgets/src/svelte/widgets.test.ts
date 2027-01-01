@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "../../../../web/node_modules/@testing-library/svelte";
 import SocialAccounts from "./SocialAccounts.svelte";
 import Login from "./Login.svelte";
@@ -138,5 +138,60 @@ describe("Login widget", () => {
     render(Login, { props: { client: loginClient(), t: lt, path: "/login", search: "", onredirect } });
     await fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
     expect(onredirect).toHaveBeenCalledWith("/admin/api/auth/social/google/redirect");
+  });
+});
+
+import PasswordConfirmation from "./PasswordConfirmation.svelte";
+import Dialog from "../../../../web/src/components/Dialog.svelte";
+
+describe("PasswordConfirmation widget", () => {
+  const labels: Record<string, string> = {
+    confirmPassword: "Confirm password",
+    confirmPasswordHint: "Enter your password to continue.",
+    password: "Password",
+    cancel: "Cancel",
+    confirmPasswordInvalid: "The password is incorrect.",
+  };
+  const pt = (key: string) => labels[key] ?? key;
+
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+
+  it("opens from the registered prompt, describes invalid passwords and confirms", async () => {
+    let attempts = 0;
+    const client = {
+      confirmPassword: vi.fn(async ({ password }: { password: string }) => {
+        attempts++;
+        if (password !== "correct") throw new AuthError(401, "invalid_credentials", "Invalid password.");
+        return { confirmed: true as const, expiresAt: "" };
+      }),
+    };
+    let prompt: (() => Promise<boolean>) | undefined;
+    render(PasswordConfirmation, {
+      props: {
+        client,
+        t: pt,
+        dialog: Dialog,
+        registerPrompt: (fn: () => Promise<boolean>) => {
+          prompt = fn;
+        },
+      },
+    });
+    const pending = prompt!();
+    const input = await screen.findByLabelText("Password") as HTMLInputElement;
+    expect(input.required).toBe(true);
+    await fireEvent.input(input, { target: { value: "wrong" } });
+    await fireEvent.submit(input.closest("form")!);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(labels.confirmPasswordInvalid);
+    expect(input.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+
+    await fireEvent.input(screen.getByLabelText("Password"), { target: { value: "correct" } });
+    await fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+    expect(await pending).toBe(true);
+    expect(attempts).toBe(2);
   });
 });
