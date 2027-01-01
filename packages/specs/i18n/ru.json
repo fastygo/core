@@ -70,7 +70,7 @@
   "authConstructor.section.throttle": "Ограничение попыток",
   "authConstructor.section.twoFactor": "Двухфакторная аутентификация",
   "authConstructor.stored": "Сохранённая конфигурация",
-  "authConstructor.temporary": "Временный раздел: хранит и экспортирует auth.config.json для этого рабочего пространства. На вход в эту панель он не влияет.",
+  "authConstructor.temporary": "Временный раздел: хранит и экспортирует auth.config.json для этого рабочего пространства. После сохранения настройки сразу применяются к этому рабочему пространству.",
   "authConstructor.title": "Конструктор авторизации",
   "back": "Назад",
   "boardClear": "Очистить",
