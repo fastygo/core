@@ -244,13 +244,13 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	}
 	if canSQLAgg {
 		metrics := []domain.AggregateMetric{
-			{Alias: "_count", Op: domain.AggCount},
+			{Alias: "cnt", Op: domain.AggCount},
 		}
 		if q.Op != "count" {
-			metrics = append(metrics, domain.AggregateMetric{Alias: "_val", Op: q.Op, Field: q.Field})
+			metrics = append(metrics, domain.AggregateMetric{Alias: "val", Op: q.Op, Field: q.Field})
 		}
 		if q.Op == "avg" && q.GroupBy != "" {
-			metrics = append(metrics, domain.AggregateMetric{Alias: "_sum", Op: domain.AggSum, Field: q.Field})
+			metrics = append(metrics, domain.AggregateMetric{Alias: "sum", Op: domain.AggSum, Field: q.Field})
 		}
 		spec := domain.AggregateSpec{
 			Where:   buildWhereFilter(eqs, polPreds),
@@ -268,10 +268,10 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			if q.GroupBy == "" {
 				if len(sr.Rows) > 0 {
 					r0 := sr.Rows[0]
-					out.Count = asIntCount(r0.Metrics["_count"])
+					out.Count = asIntCount(r0.Metrics["cnt"])
 					if q.Op == "count" {
 						out.Value = float64(out.Count)
-					} else if v, ok := asFloatVal(r0.Metrics["_val"]); ok {
+					} else if v, ok := asFloatVal(r0.Metrics["val"]); ok {
 						if money && q.Op == "avg" {
 							v = math.RoundToEven(v)
 						}
@@ -286,10 +286,10 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 			extVal := 0.0
 			for _, row := range sr.Rows {
 				key := str(row.Group[q.GroupBy])
-				cnt := asIntCount(row.Metrics["_count"])
+				cnt := asIntCount(row.Metrics["cnt"])
 				val := float64(cnt)
 				if q.Op != "count" {
-					if v, ok := asFloatVal(row.Metrics["_val"]); ok {
+					if v, ok := asFloatVal(row.Metrics["val"]); ok {
 						val = v
 					} else {
 						val = 0
@@ -300,7 +300,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 				case "sum":
 					totalSum += val
 				case "avg":
-					if sVal, ok := asFloatVal(row.Metrics["_sum"]); ok {
+					if sVal, ok := asFloatVal(row.Metrics["sum"]); ok {
 						totalSum += sVal
 					}
 				case "min":
