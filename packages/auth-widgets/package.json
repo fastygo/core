@@ -1,0 +1,16 @@
+{
+  "name": "@fastygo/auth-widgets",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts",
+      "default": "./src/client.ts"
+    }
+  },
+  "scripts": {
+    "test": "bun ../../web/node_modules/typescript/bin/tsc -p tsconfig.json && bun test ./src"
+  }
+}

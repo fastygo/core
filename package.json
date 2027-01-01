@@ -20,7 +20,7 @@
     "compose:test": "bun test tools/compose/compose.test.ts tools/compose/contract.test.ts",
     "build:ui": "bun run compose:screens && bun run --cwd web build",
     "check:ui": "bun run compose:screens && bun run --cwd web check",
-    "test:ui": "bun run compose:screens && bun run --cwd web test",
+    "test:ui": "bun run compose:screens && bun run --cwd web test && bun run --cwd packages/auth-widgets test",
     "bundle:check": "bun scripts/check-bundle-size.ts",
     "build:npm": "bun scripts/build-npm.ts",
     "npm:test": "bun test scripts/build-npm.test.ts"
