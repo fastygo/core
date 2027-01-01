@@ -20,6 +20,11 @@ func TestBlobStores(t *testing.T) {
 			if err != nil || string(got) != "data" {
 				t.Fatalf("get: %q %v", got, err)
 			}
+			if l, ok := s.(storage.Lister); !ok {
+				t.Fatal("expected Lister")
+			} else if keys, err := l.List(ctx, "uploads"); err != nil || len(keys) != 1 || keys[0] != "uploads/abc" {
+				t.Fatalf("list: %v %v", keys, err)
+			}
 			if err := s.Delete(ctx, "uploads/abc"); err != nil {
 				t.Fatal(err)
 			}

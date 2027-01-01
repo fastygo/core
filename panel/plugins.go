@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -368,6 +369,10 @@ func (p *Panel) registerPluginRoutes(base string) {
 		if !p.pluginGuard(w, r, s, "backups") {
 			return
 		}
+		if err := p.syncDiskBackups(r.Context()); err != nil {
+			coreErr(w, err)
+			return
+		}
 		items, err := p.meta.Backups(r.Context(), activeTenantID(r.Context()))
 		if err != nil {
 			coreErr(w, err)
@@ -395,8 +400,11 @@ func (p *Panel) registerPluginRoutes(base string) {
 		}
 		name := filepath.Base(r.PathValue("name"))
 		if ok, err := p.meta.HasBackup(r.Context(), activeTenantID(r.Context()), name); err != nil || !ok {
-			writeErr(w, http.StatusNotFound, "not_found", "Backup not found.")
-			return
+			_ = p.syncDiskBackups(r.Context())
+			if ok2, err2 := p.meta.HasBackup(r.Context(), activeTenantID(r.Context()), name); err2 != nil || !ok2 {
+				writeErr(w, http.StatusNotFound, "not_found", "Backup not found.")
+				return
+			}
 		}
 		data, err := p.backupData(name)
 		if err != nil {
@@ -659,14 +667,15 @@ func (p *Panel) registerPluginRoutes(base string) {
 	})
 }
 
-// CreateBackup exports the active tenant's dataset snapshots into one JSON file and keeps the newest seven per tenant.
+// CreateBackup exports the active tenant's dataset snapshots, panel metadata and media uploads
+// into one self-describing JSON file and keeps the newest seven per tenant.
 func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, error) {
 	tid := activeTenantID(ctx)
 	ds, err := p.svc.ListDatasets(ctx, domain.OfflinePrincipal{})
 	if err != nil {
 		return meta.Backup{}, err
 	}
-	out := map[string]any{"tenant": tid, "createdAt": time.Now().UTC().Format(time.RFC3339), "datasets": map[string]any{}}
+	datasets := map[string]json.RawMessage{}
 	sc := tenantOf(ctx)
 	for _, d := range ds {
 		if !p.datasetAllowed(ctx, d.ID) {
@@ -698,54 +707,85 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 				}
 				cols[res.Collection] = filtered
 			}
-			out["datasets"].(map[string]any)[d.ID] = cols
+			raw, err := json.Marshal(cols)
+			if err != nil {
+				return meta.Backup{}, err
+			}
+			datasets[d.ID] = raw
 			continue
 		}
 		snap, err := p.svc.ExportSnapshot(ctx, domain.OfflinePrincipal{}, d.ID, 0)
 		if err != nil {
 			return meta.Backup{}, err
 		}
-		out["datasets"].(map[string]any)[d.ID] = snap
-	}
-	// Panel metadata and upload bytes are part of the backup.
-	panelMeta := map[string]any{}
-	if roles, err := p.meta.Roles(ctx); err == nil {
-		panelMeta["roles"] = roles
-	}
-	if users, err := p.meta.Users(ctx); err == nil {
-		panelMeta["users"] = users
-	}
-	if acts, err := p.meta.RecentActivity(ctx, tid, 10000); err == nil {
-		panelMeta["activity"] = acts
-	}
-	uploads := []map[string]any{}
-	if ups, err := p.meta.ListUploads(ctx, tid); err == nil {
-		for _, u := range ups {
-			item := map[string]any{"digest": u.Digest, "name": u.Name, "mime": u.MIME, "image": u.Image, "size": u.Size, "uploadedBy": u.UploadedBy, "createdAt": u.CreatedAt}
-			if p.cfg.Media != nil {
-				if b, err := p.cfg.Media.GetBlob(ctx, u.Digest); err == nil {
-					item["data"] = base64.StdEncoding.EncodeToString(b)
-				}
-			}
-			uploads = append(uploads, item)
+		raw, err := json.Marshal(snap)
+		if err != nil {
+			return meta.Backup{}, err
 		}
+		datasets[d.ID] = raw
 	}
-	panelMeta["uploads"] = uploads
-	if views, err := p.meta.AllViews(ctx, tid); err == nil {
-		panelMeta["views"] = views
-	}
-	if notes, err := p.meta.AllNotifications(ctx, tid); err == nil {
-		panelMeta["notifications"] = notes
-	}
-	if profiles, err := p.meta.Profiles(ctx); err == nil {
-		panelMeta["profiles"] = profiles
-	}
-	out["panel"] = panelMeta
-	data, err := json.MarshalIndent(out, "", "  ")
+
+	// Panel metadata and upload bytes are part of the backup.
+	roles, err := p.meta.Roles(ctx)
 	if err != nil {
 		return meta.Backup{}, err
 	}
-	name := "backup-" + time.Now().UTC().Format("20060102-150405") + "-" + randomToken(4) + ".json"
+	users, err := p.meta.Users(ctx)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	acts, err := p.meta.RecentActivity(ctx, tid, 10000)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	views, err := p.meta.AllViews(ctx, tid)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	notes, err := p.meta.AllNotifications(ctx, tid)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	profiles, err := p.meta.Profiles(ctx)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	appSettings, err := p.meta.AppSettings(ctx, tid)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+
+	uploads, err := p.exportTenantUploads(ctx, tid)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+
+	now := time.Now().UTC()
+	payload := backupPayload{
+		Version:   backupFormatVersion,
+		Tenant:    tid,
+		CreatedAt: now.Format(time.RFC3339),
+		Datasets:  datasets,
+		Panel: backupPanel{
+			Roles:         roles,
+			Users:         users,
+			Activity:      acts,
+			Uploads:       uploads,
+			Views:         views,
+			Notifications: notes,
+			Profiles:      profiles,
+			AppSettings:   appSettings,
+		},
+	}
+	sum, err := backupChecksum(payload)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	data, err := json.MarshalIndent(backupFile{backupPayload: payload, SHA256: sum}, "", "  ")
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	name := "backup-" + now.Format("20060102-150405") + "-" + randomToken(4) + ".json"
 	if err := p.cfg.Backups.Put(ctx, "backups/"+name, data); err != nil {
 		return meta.Backup{}, err
 	}
@@ -754,13 +794,93 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 			return meta.Backup{}, fmt.Errorf("remote backup upload: %w", err)
 		}
 	}
-	bk := meta.Backup{TenantID: tid, Name: name, CreatedAt: time.Now().UTC(), Size: int64(len(data)), Kind: kind}
+	bk := meta.Backup{TenantID: tid, Name: name, CreatedAt: now, Size: int64(len(data)), Kind: kind}
 	_ = p.ScrubHistoryPII(ctx)
 	if err := p.meta.PutBackup(ctx, bk); err != nil {
 		return bk, err
 	}
 	_ = p.PruneBackups(ctx)
 	return bk, nil
+}
+
+func (p *Panel) exportTenantUploads(ctx context.Context, tid string) ([]backupUpload, error) {
+	uploads := []backupUpload{}
+	seen := map[string]bool{}
+	readBlob := func(digest string) (string, error) {
+		if p.cfg.Media == nil || digest == "" {
+			return "", nil
+		}
+		cleanDigest := strings.TrimPrefix(digest, blobPrefix)
+		b, err := p.cfg.Media.GetBlob(ctx, blobPrefix+cleanDigest)
+		if err != nil {
+			b, err = p.cfg.Media.GetBlob(ctx, cleanDigest)
+		}
+		if err != nil {
+			return "", err
+		}
+		return base64.StdEncoding.EncodeToString(b), nil
+	}
+	if p.svc != nil {
+		recs, err := p.mediaRecords(ctx)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return nil, err
+		}
+		for _, rec := range recs {
+			if str(rec.Data["tenant"]) != tid {
+				continue
+			}
+			digest := strings.TrimPrefix(str(rec.Data["digest"]), blobPrefix)
+			if digest == "" || seen[digest] {
+				continue
+			}
+			seen[digest] = true
+			encoded, err := readBlob(digest)
+			if err != nil {
+				return nil, fmt.Errorf("backup media %s: %w", digest, err)
+			}
+			created := str(rec.Data["createdAt"])
+			if created == "" {
+				created = str(rec.Data["uploadedAt"])
+			}
+			uploads = append(uploads, backupUpload{
+				Digest:     digest,
+				Name:       str(rec.Data["filename"]),
+				MIME:       str(rec.Data["mime"]),
+				Image:      truthy(rec.Data["image"]),
+				Size:       int(mediaNum(rec.Data["size"])),
+				Alt:        str(rec.Data["alt"]),
+				Trashed:    truthy(rec.Data["trashed"]),
+				UploadedBy: str(rec.Data["uploadedBy"]),
+				CreatedAt:  created,
+				UpdatedAt:  str(rec.Data["updatedAt"]),
+				Data:       encoded,
+			})
+		}
+	}
+	if ups, err := p.meta.ListUploads(ctx, tid); err == nil {
+		for _, u := range ups {
+			digest := strings.TrimPrefix(u.Digest, blobPrefix)
+			if digest == "" || seen[digest] {
+				continue
+			}
+			seen[digest] = true
+			encoded, err := readBlob(digest)
+			if err != nil {
+				return nil, fmt.Errorf("backup legacy upload %s: %w", digest, err)
+			}
+			uploads = append(uploads, backupUpload{
+				Digest:     digest,
+				Name:       u.Name,
+				MIME:       u.MIME,
+				Image:      u.Image,
+				Size:       u.Size,
+				UploadedBy: u.UploadedBy,
+				CreatedAt:  u.CreatedAt.UTC().Format(time.RFC3339),
+				Data:       encoded,
+			})
+		}
+	}
+	return uploads, nil
 }
 
 // PruneBackups deletes backups older than BackupRetentionDays (when positive) and keeps at most the newest seven per tenant.
