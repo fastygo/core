@@ -30,8 +30,8 @@
   function setPolicyErrors(e: unknown) {
     if (e instanceof ApiError && (e.code === "social_env_not_allowed" || e.code === "social_url_insecure")) {
       const out: Record<string, string> = {};
-      for (const [field, code] of Object.entries(e.fieldCodes)) {
-        out[field] = t(code === "social_env_not_allowed" ? "authConstructor.socialEnvNotAllowed" : "authConstructor.socialUrlInsecure");
+      for (const field of Object.keys(e.fields)) {
+        out[field] = t(field.endsWith("Env") ? "authConstructor.socialEnvNotAllowed" : "authConstructor.socialUrlInsecure");
       }
       policyErrors = out;
       return true;
@@ -217,7 +217,6 @@
     <p class="muted" data-auth-temporary>{t("authConstructor.temporary")}</p>
     <p class="muted">{t("authConstructor.secretsNote")}</p>
     <p class="muted">{t("authConstructor.socialCallbackNote")}</p>
-    <p class="muted">{t("authConstructor.socialPolicyNote")}</p>
     {#if validationError}<div class="card empty" role="alert" data-auth-error>{validationError}</div>{/if}
     {#if Object.keys(policyErrors).length > 0}
       <div class="card empty" role="alert" data-auth-social-policy>

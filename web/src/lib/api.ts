@@ -13,7 +13,6 @@ export class ApiError extends Error {
   status: number;
   code: string;
   fields: Record<string, string>;
-  fieldCodes: Record<string, string> = {};
   constructor(status: number, code: string, message: string, fields: Record<string, string> = {}) {
     super(message);
     this.status = status;
@@ -114,9 +113,7 @@ async function sendApi<T = any>(path: string, init: RequestInit & { json?: unkno
   if (!res.ok) {
     const e = (data && data.error) || {};
     if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event("adminity:unauthenticated"));
-    const err = new ApiError(res.status, e.code || "error", e.message || res.statusText, e.fields || {});
-      err.fieldCodes = e.fieldCodes || {};
-      throw err;
+    throw new ApiError(res.status, e.code || "error", e.message || res.statusText, e.fields || {});
   }
   return data as T;
 }
