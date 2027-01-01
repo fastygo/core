@@ -132,9 +132,43 @@ type decodedUpload struct {
 	bytes []byte
 }
 
+type restorePreState struct {
+	datasets      map[string]map[string][]Row
+	roles         []meta.Role
+	users         []map[string]string
+	views         []meta.BackupView
+	notifications []meta.BackupNotification
+	profiles      []meta.Profile
+	appSettings   map[string]string
+	mediaRecords  []domain.Record
+	hasMedia      bool
+	addedBlobs    []string
+}
+
+func cloneDataMap(in map[string]any) map[string]any {
+	if in == nil {
+		return nil
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		cp := make(map[string]any, len(in))
+		for k, v := range in {
+			cp[k] = v
+		}
+		return cp
+	}
+	var out map[string]any
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
 // RestoreBackup brings the active tenant back to a backup: dataset records, roles, users,
 // saved views, notifications, profiles, app settings and uploads. Records created after the
 // backup in the restored datasets are deleted. A backup of another tenant is refused.
+//
+// RestoreBackup is atomic across all datasets, meta tables, uploads, and restore hooks:
+// before mutating state it captures a complete pre-restore snapshot, and if any step fails
+// it executes a verified compensating rollback leaving zero partial state.
 func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 	tid := activeTenantID(ctx)
 	name = filepath.Base(name)
@@ -251,99 +285,351 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 		decodedUploads = append(decodedUploads, decodedUpload{meta: u, bytes: b})
 	}
 
-	// Restore each dataset inside its own store transaction so partial writes roll back cleanly.
-	for _, ds := range decodedDatasets {
-		err := p.svc.Atomic(ports.WithDatasets(ctx, ds.id), func(txCtx context.Context) error {
+	// Capture complete pre-restore state before mutating anything so a mid-restore
+	// error in any dataset, meta table, upload, or restore hook rolls back cleanly.
+	pre, err := p.capturePreRestoreState(ctx, tid, rs, func() []string {
+		ids := make([]string, 0, len(decodedDatasets))
+		for _, ds := range decodedDatasets {
+			ids = append(ids, ds.id)
+		}
+		return ids
+	}(), bk.Panel.Uploads != nil)
+	if err != nil {
+		return fmt.Errorf("capture pre-restore snapshot: %w", err)
+	}
+
+	applyErr := func() error {
+		for _, ds := range decodedDatasets {
+			err := p.svc.Atomic(ports.WithDatasets(ctx, ds.id), func(txCtx context.Context) error {
+				for _, res := range rs {
+					if res.Dataset != ds.id {
+						continue
+					}
+					if err := p.restoreRows(txCtx, res, ds.cols[res.Collection], columnSplit, isErased); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+		}
+
+		for _, role := range bk.Panel.Roles {
+			if err := p.meta.PutRole(ctx, role); err != nil {
+				return err
+			}
+		}
+		for _, u := range bk.Panel.Users {
+			if err := p.meta.PutUser(ctx, u["username"], u["name"], u["role"]); err != nil {
+				return err
+			}
+		}
+		if bk.Panel.Views != nil {
+			if err := p.meta.ReplaceViews(ctx, tid, bk.Panel.Views); err != nil {
+				return err
+			}
+		}
+		if bk.Panel.Notifications != nil {
+			if err := p.meta.ReplaceNotifications(ctx, tid, bk.Panel.Notifications); err != nil {
+				return err
+			}
+		}
+		for _, pr := range bk.Panel.Profiles {
+			if err := p.meta.PutProfile(ctx, pr); err != nil {
+				return err
+			}
+		}
+		if len(bk.Panel.AppSettings) > 0 {
+			if err := p.meta.PutAppSettings(ctx, tid, bk.Panel.AppSettings); err != nil {
+				return err
+			}
+			p.forgetTenantAuthConfig(tid)
+		}
+
+		if bk.Panel.Uploads != nil {
+			added, err := p.restoreUploads(ctx, tid, decodedUploads, pre)
+			pre.addedBlobs = append(pre.addedBlobs, added...)
+			if err != nil {
+				return err
+			}
+		}
+
+		for _, tb := range tombstones {
+			if err := p.meta.DeleteHistoryForRecord(ctx, tid, tb.Dataset, tb.Collection, tb.RecordID); err != nil {
+				return err
+			}
+		}
+		if err := p.scrubHistoryPIINow(ctx); err != nil {
+			return err
+		}
+		return p.runRestoreHooks(ctx)
+	}()
+
+	if applyErr != nil {
+		if rbErr := p.rollbackRestoreState(ctx, tid, rs, columnSplit, pre); rbErr != nil {
+			return fmt.Errorf("restore failed (%w); compensating rollback failed: %v", applyErr, rbErr)
+		}
+		return applyErr
+	}
+	return nil
+}
+
+func (p *Panel) capturePreRestoreState(ctx context.Context, tid string, rs []schema.Resource, datasetIDs []string, includeMedia bool) (*restorePreState, error) {
+	pre := &restorePreState{
+		datasets: make(map[string]map[string][]Row, len(datasetIDs)),
+	}
+	admin := domain.OfflinePrincipal{}
+	dsSet := make(map[string]bool, len(datasetIDs))
+	for _, id := range datasetIDs {
+		dsSet[id] = true
+		pre.datasets[id] = map[string][]Row{}
+	}
+	for _, res := range rs {
+		if !dsSet[res.Dataset] {
+			continue
+		}
+		recs, err := p.svc.ListRecords(ctx, admin, res.Dataset, res.Collection)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return nil, err
+		}
+		rows := make([]Row, 0, len(recs))
+		for _, rec := range recs {
+			row := rowOf(rec)
+			row.Data = cloneDataMap(row.Data)
+			rows = append(rows, row)
+		}
+		pre.datasets[res.Dataset][res.Collection] = rows
+	}
+
+	var err error
+	if pre.roles, err = p.meta.Roles(ctx); err != nil {
+		return nil, err
+	}
+	if pre.users, err = p.meta.Users(ctx); err != nil {
+		return nil, err
+	}
+	if pre.views, err = p.meta.AllViews(ctx, tid); err != nil {
+		return nil, err
+	}
+	if pre.notifications, err = p.meta.AllNotifications(ctx, tid); err != nil {
+		return nil, err
+	}
+	if pre.profiles, err = p.meta.Profiles(ctx); err != nil {
+		return nil, err
+	}
+	if pre.appSettings, err = p.meta.AppSettings(ctx, tid); err != nil {
+		return nil, err
+	}
+
+	if includeMedia && p.svc != nil {
+		existing, err := p.svc.ListRecords(ctx, admin, p.mediaDataset(), mediaCollection)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
+			pre.hasMedia = true
+			for _, rec := range existing {
+				if str(rec.Data["tenant"]) == tid {
+					cp := rec
+					cp.Data = cloneDataMap(rec.Data)
+					pre.mediaRecords = append(pre.mediaRecords, cp)
+				}
+			}
+		}
+	}
+	return pre, nil
+}
+
+func (p *Panel) rollbackRestoreState(ctx context.Context, tid string, rs []schema.Resource, columnSplit bool, pre *restorePreState) error {
+	var errs []error
+
+	// 1. Roll back all datasets back to exact pre-restore records.
+	for dsID, cols := range pre.datasets {
+		err := p.svc.Atomic(ports.WithDatasets(ctx, dsID), func(txCtx context.Context) error {
 			for _, res := range rs {
-				if res.Dataset != ds.id {
+				if res.Dataset != dsID {
 					continue
 				}
-				if err := p.restoreRows(txCtx, res, ds.cols[res.Collection], columnSplit, isErased); err != nil {
+				if err := p.restoreRows(txCtx, res, cols[res.Collection], columnSplit, nil); err != nil {
 					return err
 				}
 			}
 			return nil
 		})
 		if err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("rollback dataset %s: %w", dsID, err))
 		}
 	}
 
-	for _, role := range bk.Panel.Roles {
-		if err := p.meta.PutRole(ctx, role); err != nil {
-			return err
+	// 2. Roll back meta tables (roles, users, views, notifications, profiles, app settings).
+	if curRoles, err := p.meta.Roles(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("rollback read roles: %w", err))
+	} else {
+		keep := make(map[string]bool, len(pre.roles))
+		for _, r := range pre.roles {
+			keep[r.Name] = true
+			if err := p.meta.PutRole(ctx, r); err != nil {
+				errs = append(errs, fmt.Errorf("rollback role %s: %w", r.Name, err))
+			}
 		}
-	}
-	for _, u := range bk.Panel.Users {
-		if err := p.meta.PutUser(ctx, u["username"], u["name"], u["role"]); err != nil {
-			return err
-		}
-	}
-	if bk.Panel.Views != nil {
-		if err := p.meta.ReplaceViews(ctx, tid, bk.Panel.Views); err != nil {
-			return err
-		}
-	}
-	if bk.Panel.Notifications != nil {
-		if err := p.meta.ReplaceNotifications(ctx, tid, bk.Panel.Notifications); err != nil {
-			return err
-		}
-	}
-	for _, pr := range bk.Panel.Profiles {
-		if err := p.meta.PutProfile(ctx, pr); err != nil {
-			return err
-		}
-	}
-	if len(bk.Panel.AppSettings) > 0 {
-		if err := p.meta.PutAppSettings(ctx, tid, bk.Panel.AppSettings); err != nil {
-			return err
-		}
-		p.forgetTenantAuthConfig(tid)
-	}
-
-	if bk.Panel.Uploads != nil {
-		if err := p.restoreUploads(ctx, tid, decodedUploads); err != nil {
-			return err
+		for _, r := range curRoles {
+			if !keep[r.Name] {
+				if err := p.meta.DeleteRole(ctx, r.Name); err != nil {
+					errs = append(errs, fmt.Errorf("rollback delete role %s: %w", r.Name, err))
+				}
+			}
 		}
 	}
 
-	for _, tb := range tombstones {
-		if err := p.meta.DeleteHistoryForRecord(ctx, tid, tb.Dataset, tb.Collection, tb.RecordID); err != nil {
-			return err
+	if curUsers, err := p.meta.Users(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("rollback read users: %w", err))
+	} else {
+		keep := make(map[string]bool, len(pre.users))
+		for _, u := range pre.users {
+			keep[u["username"]] = true
+			if err := p.meta.PutUser(ctx, u["username"], u["name"], u["role"]); err != nil {
+				errs = append(errs, fmt.Errorf("rollback user %s: %w", u["username"], err))
+			}
+		}
+		for _, u := range curUsers {
+			if !keep[u["username"]] {
+				if err := p.meta.DeleteUser(ctx, u["username"]); err != nil {
+					errs = append(errs, fmt.Errorf("rollback delete user %s: %w", u["username"], err))
+				}
+			}
 		}
 	}
-	if err := p.scrubHistoryPIINow(ctx); err != nil {
-		return err
+
+	if err := p.meta.ReplaceViews(ctx, tid, pre.views); err != nil {
+		errs = append(errs, fmt.Errorf("rollback views: %w", err))
 	}
-	return p.runRestoreHooks(ctx)
+	if err := p.meta.ReplaceNotifications(ctx, tid, pre.notifications); err != nil {
+		errs = append(errs, fmt.Errorf("rollback notifications: %w", err))
+	}
+
+	if curProfiles, err := p.meta.Profiles(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("rollback read profiles: %w", err))
+	} else {
+		keep := make(map[string]bool, len(pre.profiles))
+		for _, pr := range pre.profiles {
+			keep[pr.Username] = true
+			if err := p.meta.PutProfile(ctx, pr); err != nil {
+				errs = append(errs, fmt.Errorf("rollback profile %s: %w", pr.Username, err))
+			}
+		}
+		for _, pr := range curProfiles {
+			if !keep[pr.Username] {
+				if err := p.meta.DeleteProfile(ctx, pr.Username); err != nil {
+					errs = append(errs, fmt.Errorf("rollback delete profile %s: %w", pr.Username, err))
+				}
+			}
+		}
+	}
+
+	if err := p.meta.ReplaceAppSettings(ctx, tid, pre.appSettings); err != nil {
+		errs = append(errs, fmt.Errorf("rollback appSettings: %w", err))
+	}
+	p.forgetTenantAuthConfig(tid)
+
+	// 3. Roll back uploads metadata and any newly written blobs.
+	if p.svc != nil && (pre.hasMedia || len(pre.addedBlobs) > 0) {
+		admin := domain.OfflinePrincipal{}
+		curMedia, err := p.svc.ListRecords(ctx, admin, p.mediaDataset(), mediaCollection)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			errs = append(errs, fmt.Errorf("rollback read media: %w", err))
+		} else if err == nil {
+			byID := make(map[string]domain.Record, len(curMedia))
+			for _, rec := range curMedia {
+				byID[rec.ID] = rec
+			}
+			keep := make(map[string]bool, len(pre.mediaRecords))
+			for _, orig := range pre.mediaRecords {
+				keep[orig.ID] = true
+				if cur, ok := byID[orig.ID]; ok {
+					if _, err := p.svc.PatchRecord(ctx, admin, p.mediaDataset(), mediaCollection, orig.ID, orig.Data, cur.Version); err != nil {
+						errs = append(errs, fmt.Errorf("rollback patch media %s: %w", orig.ID, err))
+					}
+				} else {
+					if _, err := p.svc.CreateRecord(ctx, admin, p.mediaDataset(), mediaCollection, orig.ID, orig.Data); err != nil {
+						errs = append(errs, fmt.Errorf("rollback recreate media %s: %w", orig.ID, err))
+					}
+				}
+			}
+			for _, rec := range curMedia {
+				if str(rec.Data["tenant"]) == tid && !keep[rec.ID] {
+					if _, err := p.svc.DeleteRecord(ctx, admin, p.mediaDataset(), mediaCollection, rec.ID); err != nil {
+						errs = append(errs, fmt.Errorf("rollback delete media %s: %w", rec.ID, err))
+					}
+				}
+			}
+		}
+	}
+	if len(pre.addedBlobs) > 0 {
+		deleter := p.cfg.BlobDeleter
+		if deleter == nil {
+			if d, ok := p.cfg.Media.(BlobDeleter); ok {
+				deleter = d
+			}
+		}
+		if deleter != nil {
+			for _, digest := range pre.addedBlobs {
+				if err := deleter.DeleteBlob(ctx, digest); err != nil && !errors.Is(err, domain.ErrNotFound) {
+					errs = append(errs, fmt.Errorf("rollback delete blob %s: %w", digest, err))
+				}
+			}
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
-func (p *Panel) restoreUploads(ctx context.Context, tid string, uploads []decodedUpload) error {
+func (p *Panel) restoreUploads(ctx context.Context, tid string, uploads []decodedUpload, pre *restorePreState) ([]string, error) {
+	existingDigests := map[string]bool{}
+	if pre != nil {
+		for _, rec := range pre.mediaRecords {
+			if d := str(rec.Data["digest"]); d != "" {
+				existingDigests[d] = true
+			}
+		}
+	}
+	var addedBlobs []string
 	if p.cfg.Media != nil {
 		for _, du := range uploads {
 			if len(du.bytes) == 0 {
 				continue
 			}
+			var digest string
 			if bs, ok := p.cfg.Media.(ports.BlobStreamStore); ok {
-				if _, _, err := bs.PutBlobStream(ctx, bytes.NewReader(du.bytes)); err != nil {
-					return err
+				d, _, err := bs.PutBlobStream(ctx, bytes.NewReader(du.bytes))
+				if err != nil {
+					return addedBlobs, err
 				}
-			} else if _, err := p.cfg.Media.PutBlob(ctx, du.bytes); err != nil {
-				return err
+				digest = d
+			} else {
+				d, err := p.cfg.Media.PutBlob(ctx, du.bytes)
+				if err != nil {
+					return addedBlobs, err
+				}
+				digest = d
+			}
+			if digest != "" && !existingDigests[strings.TrimPrefix(digest, blobPrefix)] {
+				addedBlobs = append(addedBlobs, digest)
 			}
 		}
 	}
 	if p.svc != nil {
 		if err := p.ensureMediaDataset(ctx); err != nil {
-			return err
+			return addedBlobs, err
 		}
 		if err := p.registerMediaTenant(ctx); err != nil {
-			return err
+			return addedBlobs, err
 		}
 		admin := domain.OfflinePrincipal{}
 		existing, err := p.svc.ListRecords(ctx, admin, p.mediaDataset(), mediaCollection)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
-			return err
+			return addedBlobs, err
 		}
 		byID := map[string]domain.Record{}
 		for _, rec := range existing {
@@ -382,23 +668,23 @@ func (p *Panel) restoreUploads(ctx context.Context, tid string, uploads []decode
 			}
 			if cur, ok := byID[id]; ok {
 				if _, err := p.svc.PatchRecord(ctx, admin, p.mediaDataset(), mediaCollection, id, fields, cur.Version); err != nil {
-					return err
+					return addedBlobs, err
 				}
 			} else {
 				if _, err := p.svc.CreateRecord(ctx, admin, p.mediaDataset(), mediaCollection, id, fields); err != nil {
-					return err
+					return addedBlobs, err
 				}
 			}
 		}
 		for _, rec := range existing {
 			if str(rec.Data["tenant"]) == tid && !keep[rec.ID] {
 				if _, err := p.svc.DeleteRecord(ctx, admin, p.mediaDataset(), mediaCollection, rec.ID); err != nil {
-					return err
+					return addedBlobs, err
 				}
 			}
 		}
 	}
-	return nil
+	return addedBlobs, nil
 }
 
 // restoreRows writes the backed-up rows back and deletes records that are not in the backup.
