@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -323,7 +324,11 @@ func (p *Panel) restoreUploads(ctx context.Context, tid string, uploads []decode
 			if len(du.bytes) == 0 {
 				continue
 			}
-			if _, err := p.cfg.Media.PutBlob(ctx, du.bytes); err != nil {
+			if bs, ok := p.cfg.Media.(ports.BlobStreamStore); ok {
+				if _, _, err := bs.PutBlobStream(ctx, bytes.NewReader(du.bytes)); err != nil {
+					return err
+				}
+			} else if _, err := p.cfg.Media.PutBlob(ctx, du.bytes); err != nil {
 				return err
 			}
 		}

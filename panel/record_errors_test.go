@@ -3,15 +3,12 @@ package panel
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/fastygo/server/pkg/domain"
-
-	"github.com/fastygo/core/meta"
 )
 
 func addProductDataset(t *testing.T, f *scopedFixture, id string, model string) {
@@ -209,18 +206,25 @@ func TestUniqueViolationWithoutTenantKeyIsGeneric(t *testing.T) {
 
 }
 
-func TestCreateWithForeignTenantRecordIDReturnsNotFound(t *testing.T) {
+func TestCreateWithForeignTenantRecordIDSucceedsAndStaysIsolated(t *testing.T) {
 	f := newScopedFixture(t)
 	ctx := context.Background()
 	if _, err := f.svc.CreateRecord(ctx, domain.OfflinePrincipal{}, "sales", "deals", "shared-id", map[string]any{"team_id": "beta", "title": "Beta"}); err != nil {
 		t.Fatal(err)
 	}
-	pr := f.p.Principal(scopedCtx("alpha"), meta.Session{UserID: "admin", Username: "admin", Role: "admin"})
-	if _, err := f.svc.CreateRecord(ctx, pr, "sales", "deals", "shared-id", map[string]any{"title": "Alpha"}); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("create with foreign tenant id: %v, want not found", err)
-	}
+	// Per fastygo/server ADR-0028, record IDs are unique per tenant: creating the same ID in alpha succeeds.
 	w := f.do("POST", "/admin/api/resources/sales/deals/records", []byte(`{"id":"shared-id","data":{"title":"Alpha"}}`), "application/json")
-	if w.Code != http.StatusNotFound {
+	if w.Code != http.StatusCreated {
 		t.Fatalf("REST create with foreign tenant id: %d %s", w.Code, w.Body)
+	}
+	// A second create of the same ID in the same tenant still conflicts.
+	dup := f.do("POST", "/admin/api/resources/sales/deals/records", []byte(`{"id":"shared-id","data":{"title":"Alpha2"}}`), "application/json")
+	if dup.Code != http.StatusConflict {
+		t.Fatalf("REST duplicate in same tenant: %d %s", dup.Code, dup.Body)
+	}
+	// Alpha reads its own record, not Beta's.
+	got := f.do("GET", "/admin/api/resources/sales/deals/records/shared-id", nil, "")
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "Alpha") || strings.Contains(got.Body.String(), "Beta") {
+		t.Fatalf("alpha read shared-id: %d %s", got.Code, got.Body)
 	}
 }

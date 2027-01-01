@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/fastygo/server/pkg/domain"
+	"github.com/fastygo/server/pkg/ports"
 
 	fgauth "github.com/fastygo/auth"
 	"github.com/fastygo/core/meta"
@@ -811,6 +813,26 @@ func (p *Panel) exportTenantUploads(ctx context.Context, tid string) ([]backupUp
 			return "", nil
 		}
 		cleanDigest := strings.TrimPrefix(digest, blobPrefix)
+		if bs, ok := p.cfg.Media.(ports.BlobStreamStore); ok {
+			rc, err := bs.OpenBlob(ctx, blobPrefix+cleanDigest)
+			if err != nil {
+				rc, err = bs.OpenBlob(ctx, cleanDigest)
+			}
+			if err != nil {
+				return "", err
+			}
+			defer rc.Close()
+			var sb strings.Builder
+			enc := base64.NewEncoder(base64.StdEncoding, &sb)
+			if _, err := io.Copy(enc, rc); err != nil {
+				_ = enc.Close()
+				return "", err
+			}
+			if err := enc.Close(); err != nil {
+				return "", err
+			}
+			return sb.String(), nil
+		}
 		b, err := p.cfg.Media.GetBlob(ctx, blobPrefix+cleanDigest)
 		if err != nil {
 			b, err = p.cfg.Media.GetBlob(ctx, cleanDigest)
