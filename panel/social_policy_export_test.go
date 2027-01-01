@@ -7,3 +7,7 @@ func TenantSocialProviderAllowedForTest(p *Panel, sp authconfig.SocialProvider) 
 	cfg.Social.Providers = []authconfig.SocialProvider{sp}
 	return authconfig.ValidateWithOptions(cfg, authConfigOptions(p.cfg.Dev)) == nil
 }
+
+func LoadStoredAuthConfigForTest(data []byte) (authconfig.Config, error) {
+	return loadStoredAuthConfig(data, authConfigOptions(true))
+}

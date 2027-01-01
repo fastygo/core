@@ -148,12 +148,12 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"config": configObject(canonical), "canonical": string(canonical), "stored": true, "restartRequired": p.socialRestartRequired(cfg)})
 }
 
-// exportAuthConstructor builds the tree exactly as export.Build does.
+// exportAuthConstructor builds the tree exactly as export.BuildWithOptions does.
 // For a saved config, the export is byte-identical to fastygo-auth export of
 // that config. When the tenant has not saved a config, the panel exports its
 // own AdminitY defaults, which differ from the fastygo/auth library defaults.
 func exportAuthConstructor(cfg config.Config, dev bool) (export.Tree, []byte, error) {
-	tree, err := export.Build(cfg)
+	tree, err := export.BuildWithOptions(cfg, authConfigOptions(dev))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -184,14 +184,9 @@ func (p *Panel) handleAuthConstructorExport(w http.ResponseWriter, r *http.Reque
 		writeAuthConfigError(w, err)
 		return
 	}
-	tree, canonical, err := exportAuthConstructor(cfg, p.cfg.Dev)
+	bodyJSON, err := export.ConstructorJSONForWithOptions(cfg, authConfigOptions(p.cfg.Dev))
 	if err != nil {
 		writeAuthConfigError(w, err)
-		return
-	}
-	bodyJSON, err := export.ConstructorJSON(tree, canonical)
-	if err != nil {
-		coreErr(w, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

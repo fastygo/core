@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -139,21 +140,64 @@ func TestAuthConstructorDefaultsValidationAndConfirmation(t *testing.T) {
 // TestAuthConstructorExportParity is the UI/CLI parity contract: for a given
 // config, the constructor export equals export.Build and config.Marshal run
 // directly, and the zip carries the same files and manifest.
-func TestAuthConstructorExportParity(t *testing.T) {
-	c, _ := setup(t, true)
-	c.login("admin", "admin@123")
+func buildAuthCLI(t *testing.T) string {
+	t.Helper()
+	dir, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/fastygo/auth").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(t.TempDir(), "fastygo-auth")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	cmd := exec.Command("go", "build", "-o", bin, "./cmd/fastygo-auth")
+	cmd.Dir = strings.TrimSpace(string(dir))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build fastygo-auth: %v: %s", err, out)
+	}
+	return bin
+}
 
-	for _, name := range []string{"adminity.auth.config.json", "authfly.auth.config.json"} {
-		raw := exampleConfig(t, name)
-		cfg, err := config.Load(raw)
+func TestAuthConstructorExportParity(t *testing.T) {
+	cli := buildAuthCLI(t)
+	dev := true
+	c, _ := setup(t, dev)
+	c.login("admin", "admin@123")
+	options := config.Options{AllowLoopbackHTTP: dev}
+
+	names := []string{"adminity.auth.config.json", "authfly.auth.config.json"}
+	if dev {
+		names = append(names, "loopback")
+	}
+	for _, name := range names {
+		var raw []byte
+		if name == "loopback" {
+			local, err := config.Load(exampleConfig(t, "authfly.auth.config.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range local.Social.Providers {
+				p := &local.Social.Providers[i]
+				p.AuthorizeURL = "http://127.0.0.1:8080/authorize"
+				p.TokenURL = "http://127.0.0.1:8080/token"
+				p.UserinfoURL = "http://127.0.0.1:8080/userinfo"
+			}
+			raw, err = config.MarshalWithOptions(local, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			raw = exampleConfig(t, name)
+		}
+		cfg, err := config.LoadWithOptions(raw, options)
 		if err != nil {
 			t.Fatal(err)
 		}
-		directCanonical, err := config.Marshal(cfg)
+		directCanonical, err := config.MarshalWithOptions(cfg, options)
 		if err != nil {
 			t.Fatal(err)
 		}
-		directTree, err := export.Build(cfg)
+		directTree, err := export.BuildWithOptions(cfg, options)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,13 +299,41 @@ func TestAuthConstructorExportParity(t *testing.T) {
 		if !bytes.Equal(rec.Body.Bytes(), wantZip) {
 			t.Fatalf("%s zip differs from Tree.Zip", name)
 		}
-		wantJSON, err := export.ConstructorJSON(directTree, directCanonical)
+		wantJSON, err := export.ConstructorJSONForWithOptions(cfg, options)
 		if err != nil {
 			t.Fatal(err)
 		}
 		preview, _ := c.send("POST", "/admin/api/auth-constructor/export", nil)
 		if !bytes.Equal(preview.Body.Bytes(), wantJSON) {
 			t.Fatalf("%s export JSON differs from export.ConstructorJSON", name)
+		}
+
+		tmp := t.TempDir()
+		file := filepath.Join(tmp, "auth.config.json")
+		if err := os.WriteFile(file, directCanonical, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cliArgs := []string{"export", file}
+		if dev {
+			cliArgs = append(cliArgs, "--allow-loopback-http")
+		}
+		cliJSON, err := exec.Command(cli, append(append([]string{}, cliArgs...), "--json")...).Output()
+		if err != nil {
+			t.Fatalf("%s CLI export JSON: %v", name, err)
+		}
+		if !bytes.Equal(preview.Body.Bytes(), cliJSON) {
+			t.Fatalf("%s export JSON differs from fastygo-auth export", name)
+		}
+		cliZipPath := filepath.Join(tmp, "export.zip")
+		if out, err := exec.Command(cli, append(append([]string{}, cliArgs...), "--zip", cliZipPath)...).CombinedOutput(); err != nil {
+			t.Fatalf("%s CLI export zip: %v: %s", name, err, out)
+		}
+		cliZip, err := os.ReadFile(cliZipPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(again.Body.Bytes(), cliZip) {
+			t.Fatalf("%s export zip differs from fastygo-auth export", name)
 		}
 	}
 }
@@ -293,11 +365,11 @@ func TestAuthConstructorUnchangedSaveKeepsDefaults(t *testing.T) {
 	c, _ := setup(t, true)
 	c.login("admin", "admin@123")
 	want := adminityRuntimeConfig()
-	canonical, err := config.Marshal(want)
+	canonical, err := config.MarshalWithOptions(want, config.Options{AllowLoopbackHTTP: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree, err := export.Build(want)
+	tree, err := export.BuildWithOptions(want, config.Options{AllowLoopbackHTTP: true})
 	if err != nil {
 		t.Fatal(err)
 	}

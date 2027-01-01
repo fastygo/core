@@ -1,12 +1,10 @@
 package panel
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -69,32 +67,12 @@ func writeSocialPolicyError(w http.ResponseWriter, err error) bool {
 // before the current social provider rules is invalid, only the offending
 // providers are removed, so the other settings remain in effect.
 func loadStoredAuthConfig(data []byte, options authconfig.Options) (authconfig.Config, error) {
-	cfg, err := authconfig.LoadWithOptions(data, options)
-	if err == nil {
-		return cfg, nil
+	cfg, dropped, err := authconfig.LoadLenient(data, options)
+	if err != nil {
+		return authconfig.Config{}, err
 	}
-	original := err
-	var root map[string]json.RawMessage
-	var social map[string]json.RawMessage
-	var providers []json.RawMessage
-	if json.Unmarshal(data, &root) != nil || json.Unmarshal(root["social"], &social) != nil ||
-		json.Unmarshal(social["providers"], &providers) != nil {
-		return authconfig.Config{}, original
-	}
-	for err != nil {
-		i, _, ve := socialPolicyField(err)
-		if ve == nil || i < 0 || i >= len(providers) {
-			return authconfig.Config{}, original
-		}
+	for _, ve := range dropped {
 		slog.Warn("ignore saved social provider that violates the security policy", "field", ve.Field)
-		providers = slices.Delete(providers, i, i+1)
-		social["providers"], _ = json.Marshal(providers)
-		root["social"], _ = json.Marshal(social)
-		updated, marshalErr := json.Marshal(root)
-		if marshalErr != nil {
-			return authconfig.Config{}, original
-		}
-		cfg, err = authconfig.LoadWithOptions(updated, options)
 	}
 	return cfg, nil
 }
