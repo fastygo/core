@@ -1,0 +1,119 @@
+package panel
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"unicode"
+
+	fgauth "github.com/fastygo/auth"
+	authconfig "github.com/fastygo/auth/config"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+)
+
+// SocialProviderInfo is the public description of a configured sign-in provider.
+type SocialProviderInfo struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+// SocialAuth holds the providers built from auth.config.json. Credentials are
+// read only from the environment variable names in that file.
+type SocialAuth struct {
+	providers *fgauth.SocialProviders
+	config    authconfig.Config
+}
+
+// NewSocialAuth builds configured providers. Credentials are read later, when
+// the Laravel Go application starts.
+func NewSocialAuth(cfg authconfig.Config, env func(string) string) (*SocialAuth, error) {
+	cfg.Social.Providers = slices.Clone(cfg.Social.Providers)
+	p, err := fgauth.BuildSocialProviders(cfg.Social.Providers, env)
+	if err != nil {
+		return nil, err
+	}
+	return &SocialAuth{providers: p, config: cfg}, nil
+}
+
+// LoadSocialAuth loads an auth.config.json file.
+func LoadSocialAuth(path string, env func(string) string) (*SocialAuth, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read auth config: %w", err)
+	}
+	s, err := parseSocialAuth(data, env)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return s, nil
+}
+
+func parseSocialAuth(data []byte, env func(string) string) (*SocialAuth, error) {
+	cfg, err := authconfig.Load(data)
+	if err != nil {
+		return nil, err
+	}
+	return NewSocialAuth(cfg, env)
+}
+
+// Enabled reports whether any social provider is configured.
+func (s *SocialAuth) Enabled() bool {
+	return s != nil && s.providers != nil && len(s.config.Social.Providers) > 0
+}
+
+func providerLabel(name string) string {
+	switch name {
+	case "google":
+		return "Google"
+	case "github":
+		return "GitHub"
+	case "microsoft":
+		return "Microsoft"
+	case "authfly":
+		return "Authfly"
+	}
+	r := []rune(strings.ReplaceAll(strings.ReplaceAll(name, "-", " "), "_", " "))
+	if len(r) > 0 {
+		r[0] = unicode.ToUpper(r[0])
+	}
+	return string(r)
+}
+
+func (s *SocialAuth) list() []SocialProviderInfo {
+	out := []SocialProviderInfo{}
+	if s.Enabled() {
+		for _, p := range s.config.Social.Providers {
+			out = append(out, SocialProviderInfo{Name: p.Name, Label: providerLabel(p.Name)})
+		}
+	}
+	return out
+}
+
+func (s *SocialAuth) has(name string) bool {
+	if s.Enabled() {
+		for _, p := range s.config.Social.Providers {
+			if p.Name == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Register adds the custom OAuth2 providers to the Laravel Go application.
+func (s *SocialAuth) Register(r *laravel.Registrar) error {
+	if !s.Enabled() {
+		return nil
+	}
+	return s.providers.Register(r)
+}
+
+// ApplyBuiltin sets Google, GitHub and Microsoft clients on the framework configuration.
+func (s *SocialAuth) ApplyBuiltin(target *config.Social) error {
+	if !s.Enabled() {
+		return nil
+	}
+	return s.providers.ApplyBuiltin(target)
+}

@@ -31,6 +31,8 @@ import (
 	fgauth "github.com/fastygo/auth"
 	lgauth "go.laravel.com/auth"
 
+	"github.com/fastygo/auth/handlers"
+
 	"github.com/fastygo/core/auth"
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
@@ -154,6 +156,8 @@ type Panel struct {
 	uploadDaily map[string][]uploadByteEntry
 
 	apiRoutes []apiRoute
+
+	authHandlers *handlers.Handlers
 }
 
 const defaultSessionCookie = "laravel_session"
@@ -199,7 +203,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 			}
 		}
 	}
-	p.syncSocialConfirmation()
+	p.authHandlers = p.newAuthHandlers()
 	p.routes()
 	return p
 }
@@ -296,18 +300,18 @@ func (p *Panel) routes() {
 		p.recordRoute(rt, false, "")
 	}
 	p.registerSocialRoutes(base)
-	m.HandleFunc("POST "+base+"/api/auth/login", p.handleLogin)
-	m.HandleFunc("POST "+base+"/api/auth/logout", p.handleLogout)
-	m.HandleFunc("GET "+base+"/api/auth/me", p.handleMe)
-	m.HandleFunc("GET "+base+"/api/auth/options", p.handleAuthOptions)
-	m.HandleFunc("POST "+base+"/api/auth/two-factor-challenge", p.handleTwoFactorChallenge)
-	m.HandleFunc("POST "+base+"/api/auth/forgot-password", p.handleForgotPassword)
-	m.HandleFunc("POST "+base+"/api/auth/reset-password", p.handleResetPassword)
+	m.HandleFunc("POST "+base+"/api/auth/login", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.Login() }))
+	m.HandleFunc("POST "+base+"/api/auth/logout", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.Logout() }))
+	m.HandleFunc("GET "+base+"/api/auth/me", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.Me() }))
+	m.HandleFunc("GET "+base+"/api/auth/options", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.AuthOptions() }))
+	m.HandleFunc("POST "+base+"/api/auth/two-factor-challenge", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.TwoFactorChallenge() }))
+	m.HandleFunc("POST "+base+"/api/auth/forgot-password", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.ForgotPassword() }))
+	m.HandleFunc("POST "+base+"/api/auth/reset-password", p.authRoute(func(h *handlers.Handlers) http.Handler { return h.ResetPassword() }))
 
 	p.api("GET "+base+"/api/openapi.json", p.handleOpenAPI)
 	p.api("GET "+base+"/api/contract", p.handleContract)
-	p.api("GET "+base+"/api/auth/confirm", p.handleConfirmStatus)
-	p.api("POST "+base+"/api/auth/confirm", p.handleConfirmPassword)
+	p.api("GET "+base+"/api/auth/confirm", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.ConfirmStatus() }))
+	p.api("POST "+base+"/api/auth/confirm", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.ConfirmPassword() }))
 	p.api("GET "+base+"/api/meta", p.handleMeta)
 	p.api("POST "+base+"/api/tenant", p.handleSwitchTenant)
 	p.api("GET "+base+"/api/resources/{dataset}/{collection}/records", p.handleList)
@@ -355,12 +359,12 @@ func (p *Panel) routes() {
 	p.api("PATCH "+base+"/api/settings", p.handleSettingsPatch)
 	p.api("GET "+base+"/api/profile", p.handleProfileGet)
 	p.api("PATCH "+base+"/api/profile", p.handleProfilePatch)
-	p.api("POST "+base+"/api/profile/password", p.handleProfilePassword)
-	p.api("POST "+base+"/api/profile/email", p.handleProfileEmail)
-	p.api("POST "+base+"/api/profile/two-factor/enable", p.handleTwoFactorEnable)
-	p.api("POST "+base+"/api/profile/two-factor/confirm", p.handleTwoFactorConfirm)
-	p.api("POST "+base+"/api/profile/two-factor/disable", p.handleTwoFactorDisable)
-	p.api("POST "+base+"/api/profile/two-factor/recovery-codes", p.handleTwoFactorRecoveryCodes)
+	p.api("POST "+base+"/api/profile/password", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.ProfilePassword() }))
+	p.api("POST "+base+"/api/profile/email", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.ProfileEmail() }))
+	p.api("POST "+base+"/api/profile/two-factor/enable", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.TwoFactorEnable() }))
+	p.api("POST "+base+"/api/profile/two-factor/confirm", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.TwoFactorConfirm() }))
+	p.api("POST "+base+"/api/profile/two-factor/disable", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.TwoFactorDisable() }))
+	p.api("POST "+base+"/api/profile/two-factor/recovery-codes", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.TwoFactorRecoveryCodes() }))
 	p.api("POST "+base+"/api/plugins/mcp/call", p.handleMCPCall)
 	p.api("GET "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
 	p.api("POST "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
@@ -615,95 +619,13 @@ func (p *Panel) session(r *http.Request) (meta.Session, bool) {
 	if u == nil {
 		return meta.Session{}, false
 	}
-	if !meta.CheckIdle(sess, time.Now(), p.idleTimeout()) {
+	if !fgauth.CheckIdle(sess, time.Now(), p.idleTimeout()) {
 		if wr := fgauth.WebRequest(ctx); wr != nil {
 			_ = lgauth.Logout(wr)
 		}
 		return meta.Session{}, false
 	}
 	return p.sessionFromContext(ctx)
-}
-
-func (p *Panel) handleAuthOptions(w http.ResponseWriter, _ *http.Request) {
-	names := []string{}
-	if p.cfg.Users != nil {
-		names = append(names, "local")
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"password":      names,
-		"redirect":      p.cfg.Redirect != nil,
-		"dev":           p.cfg.Dev,
-		"remember":      p.cfg.Users != nil,
-		"twoFactor":     p.cfg.Users != nil,
-		"passwordReset": p.cfg.Users != nil,
-		"social":        p.cfg.Social.list(),
-	})
-}
-
-func (p *Panel) handleLogin(w http.ResponseWriter, r *http.Request) {
-	wr := fgauth.WebRequest(r.Context())
-	if wr == nil || p.cfg.Users == nil {
-		writeErr(w, http.StatusForbidden, "disabled", "Sign-in is not configured.")
-		return
-	}
-	var body struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
-		Remember bool   `json:"remember"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
-		return
-	}
-	err := lgauth.Attempt(wr, strings.TrimSpace(body.Username), body.Password, body.Remember)
-	if err != nil {
-		if errors.Is(err, lgauth.ErrTwoFactorRequired) {
-			writeJSON(w, http.StatusAccepted, map[string]any{"twoFactorRequired": true})
-			return
-		}
-		if isRateLimitErr(err) {
-			writeErr(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Wait a minute.")
-			return
-		}
-		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "These credentials do not match.")
-		return
-	}
-	for _, k := range []string{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role", "panel.name"} {
-		wr.Session().Forget(k)
-	}
-	meta.TouchIdle(wr.Session(), time.Now())
-	s, ok := p.sessionFromContext(wr.Context())
-	if !ok {
-		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "These credentials do not match.")
-		return
-	}
-	ctx, status, code, msg := p.resolveTenant(r.WithContext(wr.Context()), s)
-	if status != 0 {
-		writeErr(w, status, code, msg)
-		return
-	}
-	writeJSON(w, http.StatusOK, p.me(ctx, s))
-}
-
-func (p *Panel) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if wr := fgauth.WebRequest(r.Context()); wr != nil {
-		_ = lgauth.Logout(wr)
-	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
-func (p *Panel) handleMe(w http.ResponseWriter, r *http.Request) {
-	s, ok := p.session(r)
-	if !ok {
-		writeErr(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.")
-		return
-	}
-	ctx, status, code, msg := p.resolveTenant(r, s)
-	if status != 0 {
-		writeErr(w, status, code, msg)
-		return
-	}
-	writeJSON(w, http.StatusOK, p.me(ctx, s))
 }
 
 func (p *Panel) me(ctx context.Context, s meta.Session) map[string]any {

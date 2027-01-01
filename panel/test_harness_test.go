@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"sync"
+
 	fgauth "github.com/fastygo/auth"
 	"github.com/fastygo/server/pkg/service"
 	laravel "go.laravel.com"
@@ -18,7 +20,6 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	_ "modernc.org/sqlite"
-	"sync"
 
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"

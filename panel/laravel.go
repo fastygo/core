@@ -1,7 +1,6 @@
 package panel
 
 import (
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -55,10 +54,4 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	// Named routes required by Laravel Go TwoFactorAuthenticatable and SendResetLink.
 	r.Get(base+"/two-factor-challenge", h).Name("two-factor.challenge").Middleware(mw...)
 	r.Get(base+"/reset-password/{token}", h).Name("password.reset").Middleware(mw...)
-}
-
-func (p *Panel) socialCallbackHandler(name string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p.finishSocialCallback(w, r, name)
-	})
 }

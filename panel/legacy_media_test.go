@@ -3,13 +3,14 @@ package panel_test
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
+	"reflect"
+	"testing"
+
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
-	"path/filepath"
-	"reflect"
-	"testing"
 )
 
 func TestLegacyMediaOrderAndRepair(t *testing.T) {

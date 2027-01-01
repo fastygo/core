@@ -14,8 +14,8 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
-	"go.laravel.com/routing"
 	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
 	_ "modernc.org/sqlite"
 
 	"github.com/fastygo/core/meta"

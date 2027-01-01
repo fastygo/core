@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
-	"github.com/fastygo/server/pkg/store/factory"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/fastygo/server/pkg/store/factory"
 
 	"github.com/fastygo/server/pkg/domain"
 	"github.com/fastygo/server/pkg/service"
@@ -97,7 +98,7 @@ func TestSoftDeleteFailureBetweenSteps(t *testing.T) {
 			}
 			m := openMeta(t, metaPath)
 			p, h := newInternalTestPanel(t, svc, m, Config{Dev: true, Media: st})
-	_ = h
+			_ = h
 			s := meta.Session{Username: "admin", Role: "admin"}
 			res, err := p.Resource(ctx, "sales", "contacts")
 			if err != nil {

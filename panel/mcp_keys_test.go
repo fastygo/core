@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/fastygo/core/panel"
-
 )
 
 func mcpBearerPost(t *testing.T, h http.Handler, token, body string) *httptest.ResponseRecorder {
@@ -117,7 +116,6 @@ func TestMCPAPIKeysLifecycleScopesPIIAndRevocation(t *testing.T) {
 		t.Fatalf("editor minted pii.read key: %d %s", rec.Code, rec.Body)
 	}
 }
-
 
 func TestMCPAPIKeyGenerationAndTokenGuardLookup(t *testing.T) {
 	c, p, _ := setupMeta(t)

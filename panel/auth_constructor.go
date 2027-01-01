@@ -6,25 +6,20 @@ package panel
 // how the running panel authenticates.
 
 import (
-	"archive/zip"
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"io"
 	"net/http"
-	"time"
 
 	"github.com/fastygo/auth/config"
 	"github.com/fastygo/auth/export"
+	authschema "github.com/fastygo/auth/schema"
 
 	"github.com/fastygo/core/meta"
 )
 
-// authConfigSchema is a verbatim copy of schema/auth.config.schema.json from
-// github.com/fastygo/auth. TestAuthConstructorSchemaMatchesModule checks it.
-//
-//go:embed authschema/auth.config.schema.json
-var authConfigSchema []byte
+// authConfigSchema is schema.JSON from github.com/fastygo/auth.
+var authConfigSchema = authschema.JSON
 
 // authConstructorKey is the app_settings key holding the canonical config bytes.
 const authConstructorKey = "auth.constructor.config"
@@ -181,38 +176,14 @@ func (p *Panel) handleAuthConstructorExport(w http.ResponseWriter, r *http.Reque
 		writeAuthConfigError(w, err)
 		return
 	}
-	treeJSON, err := json.Marshal(tree)
+	bodyJSON, err := export.ConstructorJSON(tree, canonical)
 	if err != nil {
 		coreErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"tree":      json.RawMessage(treeJSON),
-		"paths":     tree.Paths(),
-		"manifest":  json.RawMessage(tree[export.ManifestName]),
-		"canonical": string(canonical),
-	})
-}
-
-// authConstructorZip writes the tree as a zip with sorted entries and a fixed
-// timestamp, so the same config always yields the same archive bytes.
-func authConstructorZip(tree export.Tree) ([]byte, error) {
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for _, p := range tree.Paths() {
-		h := &zip.FileHeader{Name: p, Method: zip.Deflate, Modified: time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)}
-		fw, err := zw.CreateHeader(h)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := fw.Write(tree[p]); err != nil {
-			return nil, err
-		}
-	}
-	if err := zw.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(bodyJSON)
 }
 
 func (p *Panel) handleAuthConstructorZip(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -229,7 +200,7 @@ func (p *Panel) handleAuthConstructorZip(w http.ResponseWriter, r *http.Request,
 		writeAuthConfigError(w, err)
 		return
 	}
-	archive, err := authConstructorZip(tree)
+	archive, err := tree.Zip()
 	if err != nil {
 		coreErr(w, err)
 		return

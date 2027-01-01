@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	authschema "github.com/fastygo/auth/schema"
+
 	"github.com/fastygo/auth/config"
 	"github.com/fastygo/auth/export"
 )
@@ -245,6 +247,21 @@ func TestAuthConstructorExportParity(t *testing.T) {
 		if !bytes.Equal(again.Body.Bytes(), rec.Body.Bytes()) {
 			t.Fatalf("%s zip is not deterministic", name)
 		}
+		wantZip, err := directTree.Zip()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(rec.Body.Bytes(), wantZip) {
+			t.Fatalf("%s zip differs from Tree.Zip", name)
+		}
+		wantJSON, err := export.ConstructorJSON(directTree, directCanonical)
+		if err != nil {
+			t.Fatal(err)
+		}
+		preview, _ := c.send("POST", "/admin/api/auth-constructor/export", nil)
+		if !bytes.Equal(preview.Body.Bytes(), wantJSON) {
+			t.Fatalf("%s export JSON differs from export.ConstructorJSON", name)
+		}
 	}
 }
 
@@ -257,11 +274,14 @@ func TestAuthConstructorSchemaMatchesModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !bytes.Equal(authschema.JSON, want) {
+		t.Fatal("schema.JSON differs from schema/auth.config.schema.json")
+	}
 	got, err := os.ReadFile(filepath.Join("authschema", "auth.config.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("panel/authschema/auth.config.schema.json differs from github.com/fastygo/auth")
+	if !bytes.Equal(got, authschema.JSON) {
+		t.Fatal("panel/authschema/auth.config.schema.json differs from schema.JSON")
 	}
 }

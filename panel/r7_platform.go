@@ -10,11 +10,7 @@ import (
 	"strings"
 	"time"
 
-	fgauth "github.com/fastygo/auth"
-	lgauth "go.laravel.com/auth"
-
 	"github.com/fastygo/core/auth"
-	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/storage"
 )
 
@@ -325,95 +321,4 @@ func (p *Panel) accountProvider() auth.AccountProvider {
 		}
 	}
 	return nil
-}
-
-func (p *Panel) handleProfilePassword(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	ap := p.accountProvider()
-	if ap == nil {
-		writeErr(w, http.StatusNotImplemented, "auth_provider_unsupported", "Password changes are managed by your identity provider.")
-		return
-	}
-	var body struct {
-		CurrentPassword string `json:"currentPassword"`
-		NewPassword     string `json:"newPassword"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
-		return
-	}
-	errs := map[string]string{}
-	if strings.TrimSpace(body.CurrentPassword) == "" {
-		errs["currentPassword"] = "required"
-	}
-	if len(body.NewPassword) < 8 {
-		errs["newPassword"] = "min 8 characters"
-	}
-	if len(errs) > 0 {
-		writeFieldErrs(w, errs)
-		return
-	}
-	if p.cfg.Account == nil && p.cfg.Users != nil {
-		wr := fgauth.WebRequest(r.Context())
-		if wr == nil || !lgauth.CheckPassword(wr, body.CurrentPassword) {
-			writeErr(w, http.StatusForbidden, "invalid_password", "Current password is incorrect.")
-			return
-		}
-		if err := lgauth.UpdatePassword(wr, body.NewPassword); err != nil {
-			coreErr(w, err)
-			return
-		}
-	} else if err := ap.ChangePassword(r.Context(), s.Username, body.CurrentPassword, body.NewPassword); err != nil {
-		if errors.Is(err, auth.ErrInvalidCredentials) {
-			writeErr(w, http.StatusForbidden, "invalid_password", "Current password is incorrect.")
-			return
-		}
-		coreErr(w, err)
-		return
-	}
-	csrf := ""
-	if sess := fgauth.Session(r.Context()); sess != nil {
-		csrf = sess.Token()
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": csrf})
-}
-
-func (p *Panel) handleProfileEmail(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	ap := p.accountProvider()
-	if ap == nil {
-		writeErr(w, http.StatusNotImplemented, "auth_provider_unsupported", "Email changes are managed by your identity provider.")
-		return
-	}
-	var body struct {
-		CurrentPassword string `json:"currentPassword"`
-		Email           string `json:"email"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
-		return
-	}
-	errs := map[string]string{}
-	if strings.TrimSpace(body.CurrentPassword) == "" {
-		errs["currentPassword"] = "required"
-	}
-	email := strings.TrimSpace(body.Email)
-	if email == "" || !strings.Contains(email, "@") {
-		errs["email"] = "invalid"
-	}
-	if len(errs) > 0 {
-		writeFieldErrs(w, errs)
-		return
-	}
-	if err := ap.ChangeEmail(r.Context(), s.Username, body.CurrentPassword, email); err != nil {
-		if errors.Is(err, auth.ErrInvalidCredentials) {
-			writeErr(w, http.StatusForbidden, "invalid_password", "Current password is incorrect.")
-			return
-		}
-		coreErr(w, err)
-		return
-	}
-	if prof, err := p.meta.GetProfile(r.Context(), s.Username); err == nil {
-		prof.Email = email
-		_ = p.meta.PutProfile(r.Context(), prof)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "email": email})
 }

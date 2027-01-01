@@ -1,0 +1,204 @@
+package panel
+
+// The panel's JSON authentication endpoints are served by
+// github.com/fastygo/auth/handlers. This file wires the panel-specific
+// behavior (me payload, tenant and impersonation cleanup, confirmation
+// actor, audit log, account providers) into those handlers through hooks.
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+
+	fgauth "github.com/fastygo/auth"
+	authconfig "github.com/fastygo/auth/config"
+	"github.com/fastygo/auth/handlers"
+	"go.laravel.com/session"
+
+	"github.com/fastygo/core/auth"
+	"github.com/fastygo/core/meta"
+)
+
+// errSocialNoTenant marks a social sign-in whose user belongs to no workspace.
+var errSocialNoTenant = errors.New("social sign-in user has no workspace")
+
+// runtimeAuthConfig returns the auth.config.json the running panel uses.
+// AdminitY enables remember-me, two-factor authentication and password reset,
+// and leaves email verification off. Social providers come from the loaded
+// auth.config.json, but linking by verified email stays off, as before.
+func (p *Panel) runtimeAuthConfig() authconfig.Config {
+	cfg := authconfig.Defaults()
+	cfg.Remember.Enabled = true
+	cfg.TwoFactor.Enabled = true
+	cfg.PasswordReset.Enabled = true
+	cfg.EmailVerification.Enabled = false
+	if p.cfg.Social.Enabled() {
+		cfg.Social.Providers = p.cfg.Social.config.Social.Providers
+	}
+	cfg.Social.LinkByVerifiedEmail = false
+	return cfg
+}
+
+func (p *Panel) newAuthHandlers() *handlers.Handlers {
+	var social *fgauth.SocialProviders
+	if p.cfg.Social != nil {
+		social = p.cfg.Social.providers
+	}
+	hooks := handlers.Hooks{
+		Dev:         p.cfg.Dev,
+		Redirect:    p.cfg.Redirect != nil,
+		IdleTimeout: p.idleTimeout(),
+		ConfirmTTL:  p.confirmTTL(),
+		AfterLogin:  p.afterLogin,
+		BuildMe:     p.buildMe,
+		ActorUsername: func(ctx context.Context, _ *session.Session, _ *fgauth.User) string {
+			if s, ok := p.sessionFromContext(ctx); ok {
+				return meta.SecurityOwner(s)
+			}
+			return ""
+		},
+		IsImpersonating: func(ctx context.Context, _ *session.Session, _ *fgauth.User) bool {
+			s, ok := p.sessionFromContext(ctx)
+			return ok && s.Impersonator != ""
+		},
+		Audit: func(ctx context.Context, ev handlers.AuditEvent) {
+			_ = p.meta.WriteLog(ctx, activeTenantID(ctx), ev.Level, ev.Message, ev.Fields)
+		},
+		LogError: func(msg string, err error) {
+			p.log.Error(msg, "error", err)
+		},
+		AfterEmailChange: func(ctx context.Context, u *fgauth.User, email string) {
+			username := u.Name
+			if username == "" {
+				username = u.Email
+			}
+			if s, ok := p.sessionFromContext(ctx); ok {
+				username = s.Username
+			}
+			if prof, err := p.meta.GetProfile(ctx, username); err == nil {
+				prof.Email = email
+				_ = p.meta.PutProfile(ctx, prof)
+			}
+		},
+	}
+	// Password changes use Laravel Go directly unless a custom account provider applies.
+	if !(p.cfg.Account == nil && p.cfg.Users != nil) {
+		hooks.ChangePassword = p.changePassword
+	}
+	if p.accountProvider() != nil || p.cfg.Users == nil {
+		hooks.ChangeEmail = p.changeEmail
+	}
+	return handlers.New(p.cfg.Users, p.runtimeAuthConfig(), social, p.cfg.Path, hooks)
+}
+
+func (p *Panel) changePassword(ctx context.Context, _ *fgauth.User, current, next string) error {
+	ap := p.accountProvider()
+	if ap == nil {
+		return &handlers.HTTPError{Status: http.StatusNotImplemented, Code: "auth_provider_unsupported", Message: "Password changes are managed by your identity provider."}
+	}
+	s, _ := p.sessionFromContext(ctx)
+	if err := ap.ChangePassword(ctx, s.Username, current, next); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			return handlers.ErrInvalidCredentials
+		}
+		return err
+	}
+	return nil
+}
+
+func (p *Panel) changeEmail(ctx context.Context, _ *fgauth.User, current, email string) error {
+	ap := p.accountProvider()
+	if ap == nil {
+		return &handlers.HTTPError{Status: http.StatusNotImplemented, Code: "auth_provider_unsupported", Message: "Email changes are managed by your identity provider."}
+	}
+	s, _ := p.sessionFromContext(ctx)
+	if err := ap.ChangeEmail(ctx, s.Username, current, email); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			return handlers.ErrInvalidCredentials
+		}
+		return err
+	}
+	return nil
+}
+
+// afterLogin clears impersonation state and resolves the tenant, as the panel
+// login, two-factor challenge and social callback did.
+func (p *Panel) afterLogin(r *http.Request, sess *session.Session, _ *fgauth.User) (context.Context, error) {
+	social := strings.Contains(r.URL.Path, "/callback")
+	keys := []string{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role", "panel.name"}
+	if social {
+		keys = append(keys, "panel.tenant")
+	}
+	sess.Forget(keys...)
+	s, ok := p.sessionFromContext(r.Context())
+	if !ok {
+		return r.Context(), nil
+	}
+	ctx, status, code, msg := p.resolveTenant(r, s)
+	if status != 0 {
+		if social {
+			return ctx, &handlers.HTTPError{Status: http.StatusForbidden, Code: "social_no_tenant", Message: "You do not belong to any workspace."}
+		}
+		return ctx, &handlers.HTTPError{Status: status, Code: code, Message: msg}
+	}
+	return ctx, nil
+}
+
+func (p *Panel) buildMe(r *http.Request, _ *session.Session, _ *fgauth.User) (map[string]any, error) {
+	s, ok := p.sessionFromContext(r.Context())
+	if !ok {
+		return nil, &handlers.HTTPError{Status: http.StatusUnauthorized, Code: "unauthenticated", Message: "Sign in to continue."}
+	}
+	ctx := r.Context()
+	if tenantOf(ctx) == nil {
+		var status int
+		var code, msg string
+		ctx, status, code, msg = p.resolveTenant(r, s)
+		if status != 0 {
+			return nil, &handlers.HTTPError{Status: status, Code: code, Message: msg}
+		}
+	}
+	return p.me(ctx, s), nil
+}
+
+// authPick selects one fastygo/auth handler. It is resolved per request so a
+// rebuilt handler set (after the idle timeout or confirmation TTL changes) is used.
+type authPick func(*handlers.Handlers) http.Handler
+
+// authRoute serves one fastygo/auth handler.
+func (p *Panel) authRoute(pick authPick) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) { pick(p.authHandlers).ServeHTTP(w, r) }
+}
+
+// authAPI serves one authenticated fastygo/auth handler behind the panel's
+// session, CSRF and tenant checks.
+func (p *Panel) authAPI(pick authPick) func(http.ResponseWriter, *http.Request, meta.Session) {
+	return func(w http.ResponseWriter, r *http.Request, _ meta.Session) { pick(p.authHandlers).ServeHTTP(w, r) }
+}
+
+func (p *Panel) socialCallbackHandler(name string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.authHandlers.SocialCallbackFor(name).ServeHTTP(w, r)
+	})
+}
+
+// Social returns the panel's social sign-in configuration, or nil.
+func (p *Panel) Social() *SocialAuth { return p.cfg.Social }
+
+func (p *Panel) registerSocialRoutes(base string) {
+	m := p.mux
+	for _, rt := range []struct {
+		pattern string
+		h       authPick
+	}{
+		{"GET " + base + "/api/auth/social/{provider}/redirect", func(h *handlers.Handlers) http.Handler { return h.SocialRedirect() }},
+		{"GET " + base + "/api/auth/social/{provider}/callback", func(h *handlers.Handlers) http.Handler { return h.SocialCallback() }},
+	} {
+		p.recordRoute(rt.pattern, false, "")
+		m.Handle(rt.pattern, p.authRoute(rt.h))
+	}
+	p.api("GET "+base+"/api/profile/social", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.SocialStatus() }))
+	p.api("POST "+base+"/api/profile/social/{provider}/connect", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.SocialConnect() }))
+	p.api("POST "+base+"/api/profile/social/disconnect", p.authAPI(func(h *handlers.Handlers) http.Handler { return h.SocialDisconnect() }))
+}

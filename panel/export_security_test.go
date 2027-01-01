@@ -11,9 +11,15 @@ import (
 	"github.com/fastygo/core/meta"
 )
 
-func SetTestLogger(p *Panel, l *slog.Logger)       { p.log = l }
-func SetTestIdleTimeout(p *Panel, d time.Duration) { p.cfg.IdleTimeout = d }
-func SetTestConfirmTTL(p *Panel, d time.Duration)  { p.cfg.ConfirmTTL = d }
+func SetTestLogger(p *Panel, l *slog.Logger) { p.log = l }
+func SetTestIdleTimeout(p *Panel, d time.Duration) {
+	p.cfg.IdleTimeout = d
+	p.authHandlers = p.newAuthHandlers()
+}
+func SetTestConfirmTTL(p *Panel, d time.Duration) {
+	p.cfg.ConfirmTTL = d
+	p.authHandlers = p.newAuthHandlers()
+}
 func ForTestService(p *Panel) *service.CoreService { return p.svc }
 func ForTestMeta(p *Panel) *meta.Store             { return p.meta }
 func ForTestConfig(p *Panel) Config                { return p.cfg }
