@@ -13,8 +13,8 @@ github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/fastygo/auth v0.0.0-20270101033604-1a932a2e0513 h1:Ck9pNTxCEdHHM2KfG+JGSAOWWcQUGl4VrOpnLRlYO5I=
 github.com/fastygo/auth v0.0.0-20270101033604-1a932a2e0513/go.mod h1:QVblH3ZBv0N07Iipdx+dMSsUD6AlLvxjcnB9ArjMUJ0=
-github.com/fastygo/server v0.0.0-20270101091117-4abcd0d0f876 h1:JNCR6lqD955vlWISWS6dcJOXcHij8sJfDvTxZH5ZU9w=
-github.com/fastygo/server v0.0.0-20270101091117-4abcd0d0f876/go.mod h1:brOpI0Ibz8RnR5SE4CSMn+LXda7bTCfCSQJb6HGxh/w=
+github.com/fastygo/server v0.0.0-20270101154501-7b9864a97a0d h1:dBAIVPt4nF7zcGoiD8euYW2szj0alAZTc2+z0lA0jwk=
+github.com/fastygo/server v0.0.0-20270101154501-7b9864a97a0d/go.mod h1:brOpI0Ibz8RnR5SE4CSMn+LXda7bTCfCSQJb6HGxh/w=
 github.com/gabriel-vasile/mimetype v1.4.16 h1:5izNFuvA37st1dDRAcA7TtmngBmRgiIPDmTtiEvjx1E=
 github.com/gabriel-vasile/mimetype v1.4.16/go.mod h1:3oFFwxX8kTklZwzIl2aQEDZT0lKY8xH92ST88bAwba4=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=

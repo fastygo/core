@@ -118,6 +118,42 @@ func pushedFilters(res schema.Resource, lq listQuery, includeTab bool) map[strin
 	return out
 }
 
+// streamPushed streams records matching filter and active record policies without
+// buffering the full result set in memory.
+func (p *Panel) streamPushed(ctx context.Context, s meta.Session, res schema.Resource, filter map[string]string, fn func(Row) error) error {
+	pf, pushable := p.ResolveRecordPolicy(ctx, s, res, "read")
+	polEqs, polPreds, denied, exact := pf.ToStorageFiltersForResource(res)
+	if denied {
+		return nil
+	}
+	var eqs []domain.Eq
+	if res.TenantField != "" {
+		eqs = append(eqs, domain.Eq{Field: res.TenantField, Value: activeTenantID(ctx)})
+	}
+	for k, v := range filter {
+		if k != res.TenantField && v != "" {
+			eqs = append(eqs, domain.Eq{Field: k, Value: v})
+		}
+	}
+	eqs = append(eqs, polEqs...)
+	sq := domain.ListQuery{
+		Filters:    eqs,
+		Predicates: polPreds,
+	}
+	needCheck := !pushable || !exact
+	return p.svc.StreamRecords(ctx, p.Principal(ctx, s), res.Dataset, res.Collection, sq, func(rec domain.Record) error {
+		if !recordInTenant(ctx, res, rec.Data) {
+			return nil
+		}
+		row := rowOf(rec)
+		if needCheck && !p.canRecord(ctx, s, res, "read", row) {
+			return nil
+		}
+		row.Data = p.stripPII(ctx, s, res, row.Data)
+		return fn(row)
+	})
+}
+
 // queryAllPushed streams records from the core storage API with exact filters
 // and declarative record-policy predicates pushed down to WHERE.
 func (p *Panel) queryAllPushed(ctx context.Context, s meta.Session, res schema.Resource, filter map[string]string) ([]Row, error) {

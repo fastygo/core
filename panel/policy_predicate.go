@@ -305,10 +305,93 @@ func PolicyOwnerOrAssignee(ownerField, assigneeField string) RecordPredicate {
 	}
 }
 
-// ToStorageFiltersForResource translates f into storage WHERE filters like
-// ToStorageFilters, but only pushes fields declared on res (preventing 422
-// unknown-filter-field errors on ad-hoc JSON fields). Any undeclared field
-// marks exact=false so callers still enforce Matches(row) in Go.
+// toDomainFilter translates a PolicyFilter into a single domain.Filter boolean tree
+// when every referenced field is declared on res.
+func (f PolicyFilter) toDomainFilter(res schema.Resource) (df domain.Filter, ok bool, denied bool) {
+	switch f.Op {
+	case "", PolicyAllowAll:
+		return domain.Filter{}, false, false
+	case PolicyDenyAll:
+		return domain.Filter{}, false, true
+	case PolicyEq:
+		if f.Field == "" {
+			return domain.Filter{}, false, true
+		}
+		if _, exists := res.Field(f.Field); !exists {
+			return domain.Filter{}, false, false
+		}
+		return domain.FilterEq(f.Field, f.Value), true, false
+	case PolicyNeq:
+		if f.Field == "" {
+			return domain.Filter{}, false, true
+		}
+		if _, exists := res.Field(f.Field); !exists {
+			return domain.Filter{}, false, false
+		}
+		// Match both missing/NULL fields and values unequal to f.Value (mirrors Matches in Go).
+		return domain.FilterOr(domain.FilterIsNull(f.Field), domain.FilterNe(f.Field, f.Value)), true, false
+	case PolicyIn:
+		if f.Field == "" || len(f.Values) == 0 {
+			return domain.Filter{}, false, true
+		}
+		if _, exists := res.Field(f.Field); !exists {
+			return domain.Filter{}, false, false
+		}
+		if len(f.Values) == 1 {
+			return domain.FilterEq(f.Field, f.Values[0]), true, false
+		}
+		vals := append([]string(nil), f.Values...)
+		return domain.FilterIn(f.Field, vals...), true, false
+	case PolicyAnd:
+		var children []domain.Filter
+		for _, c := range f.Children {
+			cf, cok, cden := c.toDomainFilter(res)
+			if cden {
+				return domain.Filter{}, false, true
+			}
+			if !cok {
+				return domain.Filter{}, false, false
+			}
+			children = append(children, cf)
+		}
+		if len(children) == 0 {
+			return domain.Filter{}, false, false
+		}
+		if len(children) == 1 {
+			return children[0], true, false
+		}
+		return domain.FilterAnd(children...), true, false
+	case PolicyOr:
+		var children []domain.Filter
+		for _, c := range f.Children {
+			if c.Op == PolicyAllowAll {
+				return domain.Filter{}, false, false
+			}
+			cf, cok, cden := c.toDomainFilter(res)
+			if cden {
+				continue
+			}
+			if !cok {
+				return domain.Filter{}, false, false
+			}
+			children = append(children, cf)
+		}
+		if len(children) == 0 {
+			return domain.Filter{}, false, true
+		}
+		if len(children) == 1 {
+			return children[0], true, false
+		}
+		return domain.FilterOr(children...), true, false
+	default:
+		return domain.Filter{}, false, true
+	}
+}
+
+// ToStorageFiltersForResource translates f into storage WHERE filters (Eq and
+// arbitrary boolean domain.Filter trees including AND, OR, NE, IS NULL, IN),
+// only pushing fields declared on res so ad-hoc JSON fields never cause 422 errors.
+// Any undeclared field marks exact=false so callers still enforce Matches(row) in Go.
 func (f PolicyFilter) ToStorageFiltersForResource(res schema.Resource) (eqs []domain.Eq, preds []domain.Filter, denied bool, exact bool) {
 	switch f.Op {
 	case "", PolicyAllowAll:
@@ -323,6 +406,14 @@ func (f PolicyFilter) ToStorageFiltersForResource(res schema.Resource) (eqs []do
 			return nil, nil, false, false
 		}
 		return []domain.Eq{{Field: f.Field, Value: f.Value}}, nil, false, true
+	case PolicyNeq:
+		if f.Field == "" {
+			return nil, nil, true, true
+		}
+		if _, ok := res.Field(f.Field); !ok {
+			return nil, nil, false, false
+		}
+		return nil, []domain.Filter{domain.FilterOr(domain.FilterIsNull(f.Field), domain.FilterNe(f.Field, f.Value))}, false, true
 	case PolicyIn:
 		if f.Field == "" || len(f.Values) == 0 {
 			return nil, nil, true, true
@@ -334,7 +425,7 @@ func (f PolicyFilter) ToStorageFiltersForResource(res schema.Resource) (eqs []do
 			return []domain.Eq{{Field: f.Field, Value: f.Values[0]}}, nil, false, true
 		}
 		vals := append([]string(nil), f.Values...)
-		return nil, []domain.Filter{{Op: "in", Field: f.Field, Values: vals}}, false, true
+		return nil, []domain.Filter{domain.FilterIn(f.Field, vals...)}, false, true
 	case PolicyAnd:
 		allExact := true
 		for _, c := range f.Children {
@@ -349,8 +440,15 @@ func (f PolicyFilter) ToStorageFiltersForResource(res schema.Resource) (eqs []do
 			}
 		}
 		return eqs, preds, false, allExact
-	case PolicyNeq, PolicyOr:
-		return nil, nil, false, false
+	case PolicyOr:
+		df, ok, den := f.toDomainFilter(res)
+		if den {
+			return nil, nil, true, true
+		}
+		if !ok {
+			return nil, nil, false, false
+		}
+		return nil, []domain.Filter{df}, false, true
 	default:
 		return nil, nil, true, true
 	}

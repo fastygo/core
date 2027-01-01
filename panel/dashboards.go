@@ -292,6 +292,39 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 				row.Data = p.stripPII(r.Context(), s, res, row.Data)
 				rows = append(rows, row)
 			}
+		} else if pushable && exact {
+			var eqs []domain.Eq
+			if res.TenantField != "" {
+				eqs = append(eqs, domain.Eq{Field: res.TenantField, Value: activeTenantID(r.Context())})
+			}
+			eqs = append(eqs, polEqs...)
+			sq := domain.ListQuery{
+				Filters:    eqs,
+				Predicates: polPreds,
+				Limit:      limit,
+			}
+			// Push ORDER BY ... LIMIT to SQL when a declared non-PII timestamp field exists.
+			piiOK := p.Can(r.Context(), s.Role, res.Key(), "pii")
+			for _, cand := range []string{"updatedAt", "lastActivityAt", "createdAt"} {
+				if f, ok := res.Field(cand); ok && (!f.PII || piiOK) {
+					sq.OrderBy = []domain.SortField{{Field: cand, Desc: true}}
+					break
+				}
+			}
+			page, err := p.svc.ListRecordsQuery(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq)
+			if err != nil {
+				coreErr(w, err)
+				return
+			}
+			rows = make([]Row, 0, len(page.Records))
+			for _, rec := range page.Records {
+				if !recordInTenant(r.Context(), res, rec.Data) {
+					continue
+				}
+				row := rowOf(rec)
+				row.Data = p.stripPII(r.Context(), s, res, row.Data)
+				rows = append(rows, row)
+			}
 		} else {
 			rows, err = p.queryAllPushed(r.Context(), s, res, nil)
 			if err != nil {
