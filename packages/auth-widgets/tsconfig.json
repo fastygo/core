@@ -13,6 +13,7 @@
     "types": []
   },
   "include": [
-    "src/client.ts"
+    "src/client.ts",
+    "src/headless.ts"
   ]
 }

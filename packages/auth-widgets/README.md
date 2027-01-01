@@ -1,8 +1,8 @@
 # @fastygo/auth-widgets
 
-Private, unpublished package. It currently provides only the framework-independent TypeScript client
-`@fastygo/auth-widgets/client` for the session-based JSON API of `github.com/fastygo/auth` handlers. The panel does not
-import this package yet.
+Private, unpublished package. It provides the framework-independent TypeScript client
+`@fastygo/auth-widgets/client` for the session-based JSON API of `github.com/fastygo/auth` handlers, and
+`@fastygo/auth-widgets/headless` controllers built on that client. The panel does not import this package yet.
 
 ```ts
 import { AuthError, createAuthClient } from "@fastygo/auth-widgets/client";
@@ -72,3 +72,46 @@ provider redirects are not fetched by the client.
 ```sh
 bun run --cwd packages/auth-widgets test
 ```
+
+## Headless controllers
+
+Every controller provides `getState()`, which returns an immutable snapshot, and `subscribe(listener)`, which returns
+an unsubscribe function. Subscribers are called after each change. Each state has `status`
+(`idle`, `submitting`, `success`, or `error`), `error` (`code`, `message`, HTTP `status`), and `fields` copied from
+`AuthError.fields`. Form data is passed to actions; user passwords are not stored in controller state.
+
+| Controller | Actions |
+| --- | --- |
+| `createLoginController(client, options?)` | `loadOptions()`, `login(input)`, `verifyTwoFactor(input)`, `setUseRecovery(boolean)`, `forgotPassword(input)`, `resetPassword(input)`, `setView(view)`, `syncRoute(route)`, `socialLoginUrl(provider)` |
+| `createTwoFactorChallengeController(client, callbacks?)` | `verify({ code })`, `verify({ recoveryCode })`, `verify(code)`, `setUseRecovery(boolean)`, `reset()` |
+| `createForgotPasswordController(client)` | `submit({ email })`, `reset()` |
+| `createResetPasswordController(client, options?)` | `submit({ token?, email?, password, confirmPassword })`, `setRoute(route)` |
+| `createPasswordConfirmationController(client or getter)` | `prompt()`, `submit({ password })`, `cancel()`, `wait()`, `dispose()`, `withConfirmation(work)` |
+| `createSocialAccountsController(client, options?)` | `load()`, `connect(provider)`, `disconnect()` |
+| `createSecuritySettingsController(client, options?)` | `initialize(profile)`, `changePassword(input)`, `changeEmail(input)`, `enableTwoFactor()`, `confirmTwoFactor({ code })`, `disableTwoFactor()`, `regenerateRecoveryCodes()`, `clearRecoveryCodes()` |
+
+Actions store failures in controller state and return `false`, except social `connect(provider)`, which returns the URL
+for browser navigation or `null`. Login returns `true` only when sign-in is complete; if a second factor is required,
+`view` becomes `two-factor`. Pass `onAuthenticated` to reload host data before sign-in reports success.
+Controllers do not navigate or access the DOM.
+
+Connect password confirmation to the client's retry hook with `createConfirmableAuthClient`:
+
+```ts
+import { createConfirmableAuthClient, createSecuritySettingsController } from "@fastygo/auth-widgets/headless";
+
+const { client, confirmation } = createConfirmableAuthClient({
+  base: "/admin",
+  getCsrf: () => csrf,
+  setCsrf: (token) => { csrf = token; },
+});
+
+// Render the dialog when confirmation.getState().open is true, then call
+// confirmation.submit({ password }) or confirmation.cancel().
+const security = createSecuritySettingsController(client);
+await security.disableTwoFactor();
+```
+
+Alternatively, construct `createPasswordConfirmationController(() => client)` and pass its `prompt` function as
+`createAuthClient`'s `onPasswordConfirmationRequired`. Do not also wrap such a client in `withConfirmation`; that helper
+is for requests whose client does not already handle confirmation.

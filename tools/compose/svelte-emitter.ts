@@ -1159,6 +1159,8 @@ export function compileCoreScreens(screensDir: string, outDir: string, checkOnly
         script += `\n  let { routeParams = {}, mode: modeProp }: { routeParams?: Record<string, string>; mode?: "profile" | "settings" } = $props();\n  const mode = $derived<"profile" | "settings">(modeProp ?? (routeParams.mode === "settings" ? "settings" : "profile"));`;
       } else if (id === "form") {
         script += `\n  let { routeParams = {}, dataset: dsProp = "", collection: colProp = "", id: idProp = "" }: { routeParams?: Record<string, string>; dataset?: string; collection?: string; id?: string } = $props();\n  const dataset = $derived(dsProp || routeParams.dataset || "");\n  const collection = $derived(colProp || routeParams.collection || "");\n  const id = $derived((idProp || routeParams.id) || undefined);`;
+      } else if (id === "login") {
+        script += `\n  let {}: { routeParams?: Record<string, string> } = $props();`;
       } else {
         script += `\n  let { routeParams = {} }: { routeParams?: Record<string, string> } = $props();\n  void routeParams;`;
       }
