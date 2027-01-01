@@ -3,16 +3,92 @@ package panel
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/csv"
+	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 
+	"github.com/fastygo/server/pkg/domain"
+	"github.com/fastygo/server/pkg/ports"
+
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
 )
+
+var errCSVImportRollback = errors.New("csv import rollback")
+
+func (p *Panel) collectionUniqueSpecs(ctx context.Context, ds, collection string) []domain.IndexSpec {
+	if p.svc == nil {
+		return nil
+	}
+	col, ok := p.datasetCollection(ctx, ds, collection)
+	if !ok {
+		return nil
+	}
+	var out []domain.IndexSpec
+	seen := map[string]bool{}
+	add := func(spec domain.IndexSpec) {
+		if !spec.Unique || spec.Collection != collection || len(spec.Fields) == 0 {
+			return
+		}
+		key := strings.Join(spec.Fields, "\x00")
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, spec)
+	}
+	for _, spec := range col.UniqueWithIndexes() {
+		add(spec)
+	}
+	for _, f := range col.Fields {
+		if f.Unique {
+			add(domain.IndexSpec{Collection: collection, Fields: []string{f.Name}, Unique: true})
+		}
+	}
+	for _, idx := range col.Indexes {
+		if idx.Unique {
+			add(domain.IndexSpec{Collection: collection, Fields: idx.Fields, Unique: true})
+		}
+	}
+	if p.cfg.IndexLister != nil {
+		if specs, err := p.cfg.IndexLister(ctx, ds); err == nil {
+			for _, spec := range specs {
+				add(spec)
+			}
+		}
+	}
+	return out
+}
+
+func uniqueTupleKey(spec domain.IndexSpec, data map[string]any) (string, bool) {
+	parts := make([]string, len(spec.Fields))
+	for i, f := range spec.Fields {
+		v, ok := data[f]
+		if !ok || v == nil {
+			return "", false
+		}
+		if s, ok := v.(string); ok {
+			if mode := spec.Normalize[f]; mode != "" {
+				s = domain.NormalizeValue(mode, s)
+			}
+			parts[i] = "s:" + s
+			continue
+		}
+		b, err := json.Marshal(v)
+		if err != nil {
+			parts[i] = fmt.Sprintf("v:%v", v)
+		} else {
+			parts[i] = "j:" + string(b)
+		}
+	}
+	return strings.Join(parts, "\x1f"), true
+}
 
 func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.Session) {
 	res, ok := p.guard(w, r, s, "create")
@@ -21,6 +97,10 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 	}
 	if res.Readonly {
 		writeErr(w, http.StatusForbidden, "readonly", "This resource is read-only.")
+		return
+	}
+	if err := p.CheckTenantCollection(r.Context(), res.Dataset, res.Collection); err != nil {
+		coreErr(w, err)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 5<<20)
@@ -78,6 +158,25 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 	dryRun := flag("dryRun", "dry_run")
 	atomic := flag("atomic", "allOrNothing")
 
+	principal := p.Principal(r.Context(), s)
+	uniqueSpecs := p.collectionUniqueSpecs(r.Context(), res.Dataset, res.Collection)
+	seenUnique := make([]map[string]bool, len(uniqueSpecs))
+	for i := range uniqueSpecs {
+		seenUnique[i] = map[string]bool{}
+	}
+	if len(uniqueSpecs) > 0 {
+		if existing, err := p.svc.ListRecords(r.Context(), domain.OfflinePrincipal{}, res.Dataset, res.Collection); err == nil {
+			for _, rec := range existing {
+				for i, spec := range uniqueSpecs {
+					if key, ok := uniqueTupleKey(spec, rec.Data); ok {
+						seenUnique[i][key] = true
+					}
+				}
+			}
+		}
+	}
+	seenIDs := map[string]bool{}
+
 	type preparedRow struct {
 		rowNum int
 		rawID  string
@@ -126,6 +225,63 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		}
 		data = p.uniqueData(r.Context(), res.Dataset, res.Collection, data, false)
 		stampTenant(r.Context(), res, data)
+
+		if rawID != "" {
+			if seenIDs[rawID] {
+				failed++
+				rowErrors = append(rowErrors, map[string]any{
+					"row":    rowNum,
+					"error":  "Duplicate record ID in CSV.",
+					"fields": map[string]string{"id": "Duplicate record ID in CSV."},
+				})
+				continue
+			}
+			if _, err := p.svc.GetRecord(r.Context(), domain.OfflinePrincipal{}, res.Dataset, res.Collection, rawID); err == nil {
+				failed++
+				rowErrors = append(rowErrors, map[string]any{
+					"row":    rowNum,
+					"error":  p.recordErrorText(r.Context(), res.Dataset, res.Collection, domain.ErrDuplicate),
+					"fields": map[string]string{"id": "A record with this ID already exists."},
+				})
+				continue
+			}
+		}
+
+		uniqueConflict := false
+		for i, spec := range uniqueSpecs {
+			key, ok := uniqueTupleKey(spec, data)
+			if !ok {
+				continue
+			}
+			if seenUnique[i][key] {
+				fieldErrs := map[string]string{}
+				for _, f := range spec.Fields {
+					if f != res.TenantField {
+						fieldErrs[f] = "This value is already in use."
+					}
+				}
+				failed++
+				rowErrors = append(rowErrors, map[string]any{
+					"row":    rowNum,
+					"error":  "This value is already in use.",
+					"fields": fieldErrs,
+				})
+				uniqueConflict = true
+				break
+			}
+		}
+		if uniqueConflict {
+			continue
+		}
+
+		if rawID != "" {
+			seenIDs[rawID] = true
+		}
+		for i, spec := range uniqueSpecs {
+			if key, ok := uniqueTupleKey(spec, data); ok {
+				seenUnique[i][key] = true
+			}
+		}
 		prepared = append(prepared, preparedRow{rowNum: rowNum, rawID: rawID, data: data})
 	}
 
@@ -151,38 +307,56 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 
 	imported := 0
 	var createdIDs []string
-	for _, pr := range prepared {
-		created, err := p.svc.CreateRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, pr.rawID, pr.data)
-		if err != nil {
-			failed++
-			rowError := map[string]any{"row": pr.rowNum, "error": p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)}
-			if e := p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err); e != nil && len(e.fields) > 0 {
-				rowError["fields"] = e.fields
-			}
-			rowErrors = append(rowErrors, rowError)
-			if atomic {
-				for _, id := range createdIDs {
-					_, _ = p.svc.DeleteRecord(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, id)
-				}
-				writeJSON(w, http.StatusOK, map[string]any{
-					"atomic":   true,
-					"imported": 0,
-					"failed":   failed,
-					"errors":   rowErrors,
-				})
-				return
-			}
-			continue
-		}
-		createdIDs = append(createdIDs, created.ID)
-		if !atomic {
-			p.activity(r.Context(), s, res, created.ID, "created")
-		}
-		imported++
-	}
 	if atomic {
+		txErr := p.svc.Atomic(ports.WithDatasets(r.Context(), res.Dataset), func(txCtx context.Context) error {
+			createdIDs = createdIDs[:0]
+			for _, pr := range prepared {
+				created, err := p.svc.CreateRecord(txCtx, principal, res.Dataset, res.Collection, pr.rawID, pr.data)
+				if err != nil {
+					failed++
+					rowError := map[string]any{"row": pr.rowNum, "error": p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)}
+					if e := p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err); e != nil && len(e.fields) > 0 {
+						rowError["fields"] = e.fields
+					}
+					rowErrors = append(rowErrors, rowError)
+					return errCSVImportRollback
+				}
+				createdIDs = append(createdIDs, created.ID)
+			}
+			return nil
+		})
+		if errors.Is(txErr, errCSVImportRollback) {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"atomic":   true,
+				"imported": 0,
+				"failed":   failed,
+				"errors":   rowErrors,
+			})
+			return
+		}
+		if txErr != nil {
+			coreErr(w, txErr)
+			return
+		}
+		imported = len(createdIDs)
 		for _, id := range createdIDs {
 			p.activity(r.Context(), s, res, id, "created")
+		}
+	} else {
+		for _, pr := range prepared {
+			created, err := p.svc.CreateRecord(r.Context(), principal, res.Dataset, res.Collection, pr.rawID, pr.data)
+			if err != nil {
+				failed++
+				rowError := map[string]any{"row": pr.rowNum, "error": p.recordErrorText(r.Context(), res.Dataset, res.Collection, err)}
+				if e := p.classifyRecordError(r.Context(), res.Dataset, res.Collection, err); e != nil && len(e.fields) > 0 {
+					rowError["fields"] = e.fields
+				}
+				rowErrors = append(rowErrors, rowError)
+				continue
+			}
+			createdIDs = append(createdIDs, created.ID)
+			p.activity(r.Context(), s, res, created.ID, "created")
+			imported++
 		}
 	}
 	if imported > 0 {
