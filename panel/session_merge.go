@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"hash/fnv"
 	"strings"
 	"sync"
@@ -19,6 +20,11 @@ type sessionSnapshotKey struct{}
 type sessionSnapshot struct {
 	id       string
 	original []byte
+	// ended means another request destroyed or regenerated the session first.
+	ended bool
+	// beforeEnd is the latest stored state just before this request ended the original session.
+	beforeEnd    []byte
+	pendingStore *mergingSessionStore
 }
 
 // WithConcurrentSessions preserves changes made by overlapping requests that
@@ -52,22 +58,44 @@ func WithConcurrentSessions(stack web.Stack, encrypted bool) web.Stack {
 type sessionSnapshotMiddleware struct{}
 
 func (sessionSnapshotMiddleware) Handle(r *web.Request, next web.Next) *web.Response {
-	ctx := context.WithValue(r.Context(), sessionSnapshotKey{}, &sessionSnapshot{})
+	snap := &sessionSnapshot{}
+	ctx := context.WithValue(r.Context(), sessionSnapshotKey{}, snap)
+	defer snap.clearPending()
 	return next(r.WithContext(ctx))
+}
+
+// clearPending is called outside the store locks when a request finishes.
+func (snap *sessionSnapshot) clearPending() {
+	if snap.pendingStore == nil {
+		return
+	}
+	s := snap.pendingStore
+	s.pendingMu.Lock()
+	defer s.pendingMu.Unlock()
+	delete(s.pending, snap)
 }
 
 type mergingSessionStore struct {
 	session.Store
 	encrypted bool
 	locks     [64]sync.Mutex
+	// revocation serializes user-wide revocation with session writes and
+	// tracks sessions between deleting their old ID and saving the new one.
+	revocation sync.RWMutex
+	pending    map[*sessionSnapshot]string
+	pendingMu  sync.Mutex
 }
 
 func (s *mergingSessionStore) lock(id string) func() {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(id))
 	m := &s.locks[h.Sum32()%uint32(len(s.locks))]
+	s.revocation.RLock()
 	m.Lock()
-	return m.Unlock
+	return func() {
+		m.Unlock()
+		s.revocation.RUnlock()
+	}
 }
 
 func (s *mergingSessionStore) decode(ctx context.Context, b []byte) ([]byte, error) {
@@ -107,19 +135,63 @@ func (s *mergingSessionStore) Read(ctx context.Context, id string) ([]byte, erro
 	return b, nil
 }
 
+var errUnmergeableSession = errors.New("cannot merge session changes")
+
 func (s *mergingSessionStore) Write(ctx context.Context, id string, payload []byte, write session.Write) error {
 	defer s.lock(id)()
+	if snap, ok := ctx.Value(sessionSnapshotKey{}).(*sessionSnapshot); ok && snap.pendingStore != nil {
+		defer snap.clearPending()
+	}
 	snap, ok := ctx.Value(sessionSnapshotKey{}).(*sessionSnapshot)
-	if !ok || !write.Existing || snap.id != id || snap.original == nil {
+	if !ok || snap.id == "" || snap.original == nil {
 		return s.Store.Write(ctx, id, payload, write)
+	}
+	if snap.ended {
+		// The request started from a session that another request already ended.
+		// It must not create a replacement session from that stale state either.
+		return nil
+	}
+	if !write.Existing {
+		// Regeneration carries concurrent changes into the replacement session
+		// while the same user remains signed in.
+		if id != snap.id && snap.beforeEnd != nil {
+			current, err := s.decode(ctx, payload)
+			if err != nil {
+				return err
+			}
+			originalUser, currentUser := payloadUser(snap.original), payloadUser(current)
+			if originalUser != "" && originalUser == currentUser && payloadUser(snap.beforeEnd) == originalUser {
+				merged, ok := mergeSessionPayloads(snap.original, current, snap.beforeEnd)
+				if !ok {
+					return errUnmergeableSession
+				}
+				// A replacement session must not gain authentication state
+				// that its own request removed, as a new login does.
+				merged, ok = restrictRegeneratedAuth(merged, current)
+				if !ok {
+					return errUnmergeableSession
+				}
+				if !bytes.Equal(merged, current) {
+					payload, err = s.encode(ctx, merged)
+					if err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return s.Store.Write(ctx, id, payload, write)
+	}
+	if snap.id != id {
+		return nil
 	}
 	latest, err := s.Store.Read(ctx, id)
 	if err != nil {
 		return err
 	}
 	if latest == nil {
-		// Preserve the underlying store's behavior for destroyed or expired sessions.
-		return s.Store.Write(ctx, id, payload, write)
+		// Destroyed, regenerated, or expired. Never write the old copy back:
+		// an expired database row still exists and an update would revive it.
+		return nil
 	}
 	current, err := s.decode(ctx, payload)
 	if err != nil {
@@ -127,12 +199,11 @@ func (s *mergingSessionStore) Write(ctx context.Context, id string, payload []by
 	}
 	stored, err := s.decode(ctx, latest)
 	if err != nil {
-		// Let the original value replace an unreadable stored session.
-		return s.Store.Write(ctx, id, payload, write)
+		return err
 	}
 	merged, ok := mergeSessionPayloads(snap.original, current, stored)
 	if !ok {
-		return s.Store.Write(ctx, id, payload, write)
+		return errUnmergeableSession
 	}
 	if !bytes.Equal(merged, current) {
 		payload, err = s.encode(ctx, merged)
@@ -143,9 +214,70 @@ func (s *mergingSessionStore) Write(ctx context.Context, id string, payload []by
 	return s.Store.Write(ctx, id, payload, write)
 }
 
+func payloadUser(b []byte) string {
+	var p struct {
+		Data map[string]json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal(b, &p) != nil {
+		return ""
+	}
+	var user string
+	_ = json.Unmarshal(sessionValue(p.Data, session.UserIDKey), &user)
+	return user
+}
+
 func (s *mergingSessionStore) Destroy(ctx context.Context, id string) error {
 	defer s.lock(id)()
+	if snap, ok := ctx.Value(sessionSnapshotKey{}).(*sessionSnapshot); ok && snap.id == id {
+		latest, err := s.Store.Read(ctx, id)
+		var plain []byte
+		if err == nil && latest != nil {
+			plain, err = s.decode(ctx, latest)
+		}
+		if err != nil || latest == nil {
+			// Still destroy the session, but do not create a replacement from
+			// a session that ended or could not be read.
+			snap.ended = true
+		} else {
+			snap.beforeEnd = plain
+			if user := payloadUser(plain); user != "" {
+				s.pendingMu.Lock()
+				if s.pending == nil {
+					s.pending = make(map[*sessionSnapshot]string)
+				}
+				s.pending[snap] = user
+				s.pendingMu.Unlock()
+				snap.pendingStore = s
+			}
+		}
+	}
 	return s.Store.Destroy(ctx, id)
+}
+
+func restrictRegeneratedAuth(merged, current []byte) ([]byte, bool) {
+	var m, c map[string]json.RawMessage
+	if json.Unmarshal(merged, &m) != nil || json.Unmarshal(current, &c) != nil {
+		return nil, false
+	}
+	md, _ := objectJSON(m["data"])
+	cd, _ := objectJSON(c["data"])
+	changed := false
+	for _, k := range []string{"auth.password_confirmed_at", "auth.two_factor_setup", "auth.two_factor_challenge"} {
+		if sessionValue(cd, k) == nil && sessionValue(md, k) != nil {
+			setSessionValue(md, k, nil)
+			changed = true
+		}
+	}
+	if !changed {
+		return merged, true
+	}
+	data, err := json.Marshal(md)
+	if err != nil {
+		return nil, false
+	}
+	m["data"] = data
+	out, err := json.Marshal(m)
+	return out, err == nil
 }
 
 func sameJSON(a, b json.RawMessage) bool {
@@ -197,22 +329,34 @@ func mergeSessionMap(original, current, stored map[string]json.RawMessage) map[s
 	}
 	for k := range keys {
 		if sameJSON(original[k], current[k]) {
+			// This request did not touch the key. Keep the stored value,
+			// including its absence when another request deleted it.
 			continue
 		}
-		// Laravel Go stores dotted session keys as nested objects.
-		o, okO := objectJSON(original[k])
-		c, okC := objectJSON(current[k])
-		st, okS := objectJSON(stored[k])
-		if okC && okS && (okO || original[k] == nil) && !sameJSON(original[k], stored[k]) {
-			if o == nil {
-				o = map[string]json.RawMessage{}
-			}
-			if merged, err := json.Marshal(mergeSessionMap(o, c, st)); err == nil {
-				out[k] = merged
-				continue
-			}
-		}
+		// A concurrent deletion of a parent deletes everything below it.
 		if v, ok := current[k]; ok {
+			o, okO := objectJSON(original[k])
+			c, okC := objectJSON(v)
+			st, okS := objectJSON(stored[k])
+			if okO && okC {
+				if _, exists := stored[k]; !exists {
+					continue
+				}
+				if !okS {
+					// Another request replaced the whole object; keep that replacement.
+					continue
+				}
+			}
+			// Laravel Go stores dotted session keys as nested objects.
+			if okC && okS && (okO || original[k] == nil) && !sameJSON(original[k], stored[k]) {
+				if o == nil {
+					o = map[string]json.RawMessage{}
+				}
+				if merged, err := json.Marshal(mergeSessionMap(o, c, st)); err == nil {
+					out[k] = merged
+					continue
+				}
+			}
 			out[k] = v
 		} else {
 			delete(out, k)
@@ -290,10 +434,35 @@ func mergeSessionPayloads(original, current, stored []byte) ([]byte, bool) {
 	}
 	data := mergeSessionMap(od, cd, sd)
 
+	// Identity fields describe one signed-in user or impersonation and must
+	// come from a single version of the session.
+	for _, group := range [][]string{
+		{"_auth.web.id", "_auth.web.fingerprint"},
+		{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role"},
+	} {
+		changed := false
+		for _, k := range group {
+			if !sameJSON(sessionValue(od, k), sessionValue(cd, k)) {
+				changed = true
+			}
+		}
+		source := sd
+		if changed {
+			source = cd
+		}
+		for _, k := range group {
+			setSessionValue(data, k, sessionValue(source, k))
+		}
+	}
+
 	// Idle activity must not move backwards when an older request finishes last.
 	const seen = "panel.last_seen"
 	cv, sv := sessionValue(cd, seen), sessionValue(sd, seen)
 	var a, b float64
+	// Update the timestamp only if the merged session still contains it.
+	if sessionValue(data, seen) == nil {
+		cv, sv = nil, nil
+	}
 	if cv != nil && sv != nil && json.Unmarshal(cv, &a) == nil && json.Unmarshal(sv, &b) == nil {
 		if b > a {
 			setSessionValue(data, seen, sv)
@@ -332,6 +501,18 @@ type mergingUsers struct {
 }
 
 func (s mergingUsers) DestroyOthers(ctx context.Context, userID, except string) error {
+	s.revocation.Lock()
+	defer s.revocation.Unlock()
+	current, _ := ctx.Value(sessionSnapshotKey{}).(*sessionSnapshot)
+	s.pendingMu.Lock()
+	for snap, user := range s.pending {
+		// A regeneration has removed the old ID but has not saved the new one.
+		// It must not escape this revocation by saving the replacement later.
+		if user == userID && snap != current {
+			snap.ended = true
+		}
+	}
+	s.pendingMu.Unlock()
 	return s.users.DestroyOthers(ctx, userID, except)
 }
 
