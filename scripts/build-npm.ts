@@ -26,15 +26,57 @@ function write(pkg: string, file: string, data: string | Buffer): void {
   writeFileSync(target, data);
 }
 
+// Find actual module specifiers, leaving comments and ordinary strings unchanged.
+function moduleSpecifiers(file: string, text: string): Array<{ spec: string; start: number; end: number }> {
+  const found: Array<{ spec: string; start: number; end: number }> = [];
+  const scan = (source: string, offset: number) => {
+    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const add = (node: any) => {
+      if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+        found.push({ spec: node.text, start: offset + node.getStart(sf), end: offset + node.getEnd() });
+      }
+    };
+    const visit = (node: any) => {
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier);
+      else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) add(node.moduleReference.expression);
+      else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) add(node.argument.literal);
+      else if (
+        ts.isCallExpression(node) &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(node.expression) && node.expression.text === "require"))
+      ) add(node.arguments[0]);
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  };
+  if (file.endsWith(".svelte")) {
+    for (const match of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+      const offset = match.index! + match[0].indexOf(">") + 1;
+      scan(match[1], offset);
+    }
+  } else if (/\.(ts|js|mjs)$/.test(file)) {
+    scan(text, 0);
+  }
+  return found;
+}
+
+function internalUiTarget(spec: string): string | undefined {
+  if (spec === "@fastygo/core-ui") return "packages/ui/ui/index.svelte.ts";
+  if (spec === "@fastygo/core-ui/utils") return "packages/ui/utils/index.ts";
+  if (spec.startsWith("@fastygo/core-ui/utils/")) return "packages/ui/utils/" + spec.slice("@fastygo/core-ui/utils/".length);
+  if (spec === "@fastygo/auth-widgets/client") return "packages/auth-widgets/src/client.ts";
+  if (spec === "@fastygo/auth-widgets/headless") return "packages/auth-widgets/src/headless.ts";
+  if (spec === "@fastygo/auth-widgets/svelte") return "packages/auth-widgets/src/svelte/index.ts";
+  return undefined;
+}
+
 function rewriteUi(file: string, text: string): string {
-  if (!file.startsWith("web/")) return text;
+  if (!file.startsWith("web/") && !file.startsWith("packages/auth-widgets/src/")) return text;
   const rel = (target: string) => {
     const p = posix.relative(posix.dirname(file), target);
     return p.startsWith(".") ? p : "./" + p;
   };
-  if (file === "web/src/components/Login.svelte") {
-    text = replace(text, "@fastygo/core-ui", rel("packages/ui/ui/index.svelte"));
-  } else if (file === "web/src/lib/Icon.svelte") {
+  if (file === "web/src/lib/Icon.svelte") {
     text = replace(text, '"@fastygo/core-icons/mapping.json"', JSON.stringify(rel("packages/icons/mapping.json")));
     for (const kind of ["solid", "regular"]) {
       text = replace(text, '"../../node_modules/@fastygo/core-icons/' + kind + '/*.svg"', JSON.stringify(rel("packages/icons/" + kind + "/*.svg")));
@@ -48,6 +90,18 @@ function rewriteUi(file: string, text: string): string {
     text = replace(text, 'import { resolve } from "node:path";', 'import { dirname, resolve } from "node:path";');
     text = replace(text, 'server: { proxy:', 'server: { fs: { allow: [resolve(__dirname, ".."), process.cwd(), resolve(__dirname, "../../.."), ...(screensEntry ? [dirname(screensEntry), resolve(dirname(screensEntry), "../../..")] : [])] }, proxy:');
     text = replace(text, 'test: { environment:', 'test: { server: { deps: { inline: [/@fastygo/, /@testing-library/, /svelte/] } }, environment:');
+  }
+  const imports = moduleSpecifiers(file, text);
+  for (const item of imports.sort((a, b) => b.start - a.start)) {
+    const target = internalUiTarget(item.spec);
+    if (!target) continue;
+    if (!existsSync(join(root, target))) throw new Error("Packaging import target does not exist: " + item.spec);
+    text = text.slice(0, item.start) + JSON.stringify(rel(target).replace(/\.ts$/, "")) + text.slice(item.end);
+  }
+  for (const item of moduleSpecifiers(file, text)) {
+    if (/^@fastygo\/(?:core-ui|auth-widgets)(?:\/|$)/.test(item.spec)) {
+      throw new Error("Unpackaged internal import in " + file + ": " + item.spec);
+    }
   }
   return text;
 }
@@ -133,6 +187,7 @@ for (const file of tracked) {
 
   const isUi =
     /^packages\/(ui|tokens|icons|fonts)\//.test(file) ||
+    (/^packages\/auth-widgets\/src\/.*\.(ts|svelte|css)$/.test(file) && !/\.test\.ts$/.test(file)) ||
     file.startsWith("web/") ||
     /^packages\/specs\/i18n\/(en|ru)\.json$/.test(file);
   const isCompose =
@@ -192,6 +247,10 @@ for (const file of tracked) {
   rmSync(src, { recursive: true, force: true });
 }
 
+// The panel's packaged auth constructor test reads this backend schema as a fixture.
+const authSchema = "panel/authschema/auth.config.schema.json";
+write("ui", authSchema, readFileSync(join(root, authSchema)));
+
 const index = [
   'export * from "./tools/compose/design-css.js";',
   'export * from "./tools/compose/svelte-emitter.js";',
@@ -243,7 +302,7 @@ const ui = {
     "./web/*": "./web/src/*",
     "./package.json": "./package.json",
   },
-  files: ["packages", "web", "styles.css", "LICENSE"],
+  files: ["packages", "web", "panel/authschema/auth.config.schema.json", "styles.css", "LICENSE"],
   dependencies: { ...external(web.dependencies), ...external(web.devDependencies) },
   peerDependencies: { svelte: "^5" },
 };
@@ -285,5 +344,31 @@ for (const [name, manifest] of Object.entries({ ui, compose })) {
   const readme = join(root, "npm", name, "README.md");
   if (existsSync(readme)) copyFileSync(readme, join(out, name, "README.md"));
 }
+// Verify the rewritten workspace imports in the generated package.
+for (const file of tracked) {
+  const packaged = join(out, "ui", file);
+  if (!existsSync(packaged) || !/\.(ts|js|svelte)$/.test(file)) continue;
+  const source = readFileSync(join(root, file), "utf8");
+  if (!source.includes("@fastygo/core-ui") && !source.includes("@fastygo/auth-widgets")) continue;
+  const expected = moduleSpecifiers(file, source).flatMap((item) => {
+    const target = internalUiTarget(item.spec);
+    return target ? [resolve(out, "ui", target)] : [];
+  });
+  if (!expected.length) continue;
+  const actual = new Set(
+    moduleSpecifiers(file, readFileSync(packaged, "utf8"))
+      .filter((item) => item.spec.startsWith("."))
+      .flatMap((item) => {
+              const path = resolve(dirname(packaged), item.spec);
+              return [path, path + ".ts"];
+            }),
+  );
+  for (const target of expected) {
+    if (!actual.has(target) || !existsSync(target)) {
+      throw new Error("Packaging rewrite did not resolve the UI import in " + file + ": " + target);
+    }
+  }
+}
+
 chmodSync(join(out, "compose", "tools", "compose", "cli.js"), 0o755);
 console.log("Built npm packages in " + out);

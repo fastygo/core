@@ -1,5 +1,4 @@
 <script lang="ts">
-  // The npm packaging rewrite expects the previous @fastygo/core-ui import in this file.
   import Login from "../../../packages/auth-widgets/src/svelte/Login.svelte";
   import "../../../packages/auth-widgets/src/svelte/auth-widgets.css";
   import { AuthError } from "../../../packages/auth-widgets/src/client";

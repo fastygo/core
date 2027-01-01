@@ -1,9 +1,6 @@
 <script lang="ts">
   import { onMount, untrack, type Snippet } from "svelte";
-  import Button from "../../../ui/ui/button/Button.svelte";
-  import Input from "../../../ui/ui/input/Input.svelte";
-  import Label from "../../../ui/ui/label/Label.svelte";
-  import Form from "../../../ui/ui/form/Form.svelte";
+  import { Button, Input, Label, Form } from "@fastygo/core-ui";
   import {
     createLoginController,
     socialErrorTranslationKey,
