@@ -181,9 +181,6 @@ func (f PolicyFilter) Matches(row Row) bool {
 // filters still narrow storage reads (e.g. sibling AND clauses), and callers
 // must still apply Matches(row) in Go.
 func (f PolicyFilter) ToStorageFilters() (eqs []domain.Eq, preds []domain.Filter, denied bool, exact bool) {
-	if domain.IsSystemTimeField(f.Field) && f.Op == PolicyIn && len(f.Values) > 1 {
-		return nil, nil, false, false
-	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return nil, nil, false, true
@@ -311,13 +308,6 @@ func PolicyOwnerOrAssignee(ownerField, assigneeField string) RecordPredicate {
 // toDomainFilter translates a PolicyFilter into a single domain.Filter boolean tree
 // when every referenced field is declared on res.
 func (f PolicyFilter) toDomainFilter(res schema.Resource) (df domain.Filter, ok bool, denied bool) {
-	// Policies evaluate record data; server predicates with these names evaluate system columns.
-	switch f.Op {
-	case PolicyEq, PolicyNeq, PolicyIn:
-		if domain.IsSystemTimeField(f.Field) && !(f.Op == PolicyIn && len(f.Values) == 0) {
-			return domain.Filter{}, false, false
-		}
-	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return domain.Filter{}, false, false
@@ -403,11 +393,6 @@ func (f PolicyFilter) toDomainFilter(res schema.Resource) (df domain.Filter, ok 
 // only pushing fields declared on res so ad-hoc JSON fields never cause 422 errors.
 // Any undeclared field marks exact=false so callers still enforce Matches(row) in Go.
 func (f PolicyFilter) ToStorageFiltersForResource(res schema.Resource) (eqs []domain.Eq, preds []domain.Filter, denied bool, exact bool) {
-	// Plain equality filters still address record data and remain exact.
-	if domain.IsSystemTimeField(f.Field) &&
-		(f.Op == PolicyNeq || (f.Op == PolicyIn && len(f.Values) > 1)) {
-		return nil, nil, false, false
-	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return nil, nil, false, true

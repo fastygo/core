@@ -395,7 +395,7 @@ func (p *Panel) handleExportXLSX(w http.ResponseWriter, r *http.Request, s meta.
 	if lq.Trash {
 		all, err = p.rows(r.Context(), s, res, true)
 	} else {
-		all, err = p.queryAllServer(r.Context(), s, res, pushedListQuery(r.Context(), res, lq, true))
+		all, err = p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, true))
 	}
 	if err != nil {
 		coreErr(w, err)

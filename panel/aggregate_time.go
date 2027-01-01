@@ -3,7 +3,6 @@ package panel
 import (
 	"context"
 	"math"
-	"slices"
 	"sort"
 	"time"
 
@@ -12,56 +11,6 @@ import (
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
 )
-
-// refersToSystemTime reports whether a server predicate tree names a system
-// timestamp column. Core filters and policies on these names refer to record
-// data, which the server can no longer address through domain.Filter.
-func refersToSystemTime(f domain.Filter) bool {
-	if domain.IsSystemTimeField(f.Field) {
-		return true
-	}
-	if slices.ContainsFunc(f.Children, refersToSystemTime) {
-		return true
-	}
-	return f.Child != nil && refersToSystemTime(*f.Child)
-}
-
-func hasDataTimestampPredicates(q domain.ListQuery) bool {
-	return slices.ContainsFunc(q.Predicates, refersToSystemTime)
-}
-
-// pushedListQuery builds a server query, leaving predicates on data fields
-// named createdAt or updatedAt for the caller to evaluate with matches.
-func pushedListQuery(ctx context.Context, res schema.Resource, lq listQuery, includeTab bool) domain.ListQuery {
-	sq := buildServerListQuery(ctx, res, lq, includeTab)
-	if hasDataTimestampPredicates(sq) {
-		sq.Predicates = slices.DeleteFunc(slices.Clone(sq.Predicates), refersToSystemTime)
-	}
-	return sq
-}
-
-func listHasDataTimestampPredicates(lq listQuery, res schema.Resource) bool {
-	for k, rg := range lq.Ranges {
-		if domain.IsSystemTimeField(k) && k != res.TenantField && (rg[0] != "" || rg[1] != "") {
-			if _, ok := res.Field(k); ok {
-				return true
-			}
-		}
-	}
-	for _, pr := range lq.Predicates {
-		if pr.Field == "" || pr.Field == res.TenantField || pr.Op == "" || pr.Op == "eq" {
-			continue
-		}
-		if _, ok := res.Field(pr.Field); ok && refersToSystemTime(pr) {
-			return true
-		}
-	}
-	return false
-}
-
-func hasSystemTimeEq(eqs []domain.Eq) bool {
-	return slices.ContainsFunc(eqs, func(eq domain.Eq) bool { return domain.IsSystemTimeField(eq.Field) })
-}
 
 // timeAggregate computes createdAt trends in SQL. Buckets are UTC and use the
 // same keys as the streaming aggregator. It returns false when the caller must
@@ -209,13 +158,3 @@ func (p *Panel) timeAggregate(ctx context.Context, s meta.Session, res schema.Re
 }
 
 func roundMoney(v float64) float64 { return math.RoundToEven(v) }
-
-func sortDataTimestampRows(rows []Row, field string) {
-	sort.SliceStable(rows, func(i, j int) bool {
-		a, b := rows[i].Data[field], rows[j].Data[field]
-		if a == nil || b == nil {
-			return a != nil && b == nil
-		}
-		return compare(a, b) > 0
-	})
-}

@@ -385,7 +385,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	}
 	// Fast path: direct keyset cursor query against fastygo/server with exact filters AND SQL predicates pushed down.
 	policyFullyPushed := !hasRecPolicies || (polPushable && polExact)
-	fastPath := !lq.Trash && !listHasDataTimestampPredicates(lq, res) && policyFullyPushed && activeCustomTab == nil && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
+	fastPath := !lq.Trash && policyFullyPushed && activeCustomTab == nil && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc))
 	if fastPath {
 		sq := appendPolicy(buildServerListQuery(r.Context(), res, lq, true))
 		sq.Limit = lq.PerPage
@@ -409,7 +409,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		// Tabs and totals cover every filtered row, not only the current page.
 		allRows := rows
 		if !cheapSinglePage {
-			if all, err := p.queryAllServer(r.Context(), s, res, appendPolicy(pushedListQuery(r.Context(), res, lq, false))); err == nil {
+			if all, err := p.queryAllServer(r.Context(), s, res, appendPolicy(buildServerListQuery(r.Context(), res, lq, false))); err == nil {
 				allRows = all
 			}
 		}
@@ -456,7 +456,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 		all, err = p.rows(r.Context(), s, res, true)
 	} else {
 		// Push non-tab exact filters and SQL predicates down; tab counts are computed on the pushed set.
-		all, err = p.queryAllServer(r.Context(), s, res, appendPolicy(pushedListQuery(r.Context(), res, lq, false)))
+		all, err = p.queryAllServer(r.Context(), s, res, appendPolicy(buildServerListQuery(r.Context(), res, lq, false)))
 	}
 	if err != nil {
 		coreErr(w, err)

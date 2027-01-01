@@ -589,16 +589,6 @@ func (p *Panel) registerPluginRoutes(base string) {
 			} else {
 				sq.Predicates = append(sq.Predicates, domain.Filter{Op: "range", Field: field, From: &rangeFrom, To: &rangeTo})
 			}
-			// Calendar values come from record data; filter timestamp data fields below.
-			if hasDataTimestampPredicates(sq) {
-				kept := sq.Predicates[:0]
-				for _, pr := range sq.Predicates {
-					if !refersToSystemTime(pr) {
-						kept = append(kept, pr)
-					}
-				}
-				sq.Predicates = kept
-			}
 			_ = p.svc.StreamRecords(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq, func(rec domain.Record) error {
 				if !recordInTenant(r.Context(), res, rec.Data) || !p.canRecord(r.Context(), s, res, "read", rowOf(rec)) {
 					return nil

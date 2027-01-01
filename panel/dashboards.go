@@ -311,31 +311,19 @@ func (p *Panel) serveWidget(w http.ResponseWriter, r *http.Request, s Session, w
 					break
 				}
 			}
-			if len(sq.OrderBy) > 0 && domain.IsSystemTimeField(sq.OrderBy[0].Field) {
-				// The declared field stores its own value in record data; preserve
-				// ordering by that value instead of the system timestamp.
-				field := sq.OrderBy[0].Field
-				rows, err = p.queryAllServer(r.Context(), s, res, domain.ListQuery{Filters: sq.Filters, Predicates: sq.Predicates})
-				if err != nil {
-					coreErr(w, err)
-					return
+			page, err := p.svc.ListRecordsQuery(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq)
+			if err != nil {
+				coreErr(w, err)
+				return
+			}
+			rows = make([]Row, 0, len(page.Records))
+			for _, rec := range page.Records {
+				if !recordInTenant(r.Context(), res, rec.Data) {
+					continue
 				}
-				sortDataTimestampRows(rows, field)
-			} else {
-				page, err := p.svc.ListRecordsQuery(r.Context(), p.Principal(r.Context(), s), res.Dataset, res.Collection, sq)
-				if err != nil {
-					coreErr(w, err)
-					return
-				}
-				rows = make([]Row, 0, len(page.Records))
-				for _, rec := range page.Records {
-					if !recordInTenant(r.Context(), res, rec.Data) {
-						continue
-					}
-					row := rowOf(rec)
-					row.Data = p.stripPII(r.Context(), s, res, row.Data)
-					rows = append(rows, row)
-				}
+				row := rowOf(rec)
+				row.Data = p.stripPII(r.Context(), s, res, row.Data)
+				rows = append(rows, row)
 			}
 		} else {
 			rows, err = p.queryAllPushed(r.Context(), s, res, nil)

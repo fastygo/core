@@ -190,7 +190,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	eqs = append(eqs, polEqs...)
 
 	// Fast path 1: explicit custom StoreAggregator when policy is pushable and exact.
-	if sa := p.getStoreAggregator(); sa != nil && pushable && exact && !piiFieldBlocked && !piiGroupBlocked && !hasSystemTimeEq(eqs) && !(q.TimeField == "" && domain.IsSystemTimeField(q.GroupBy)) {
+	if sa := p.getStoreAggregator(); sa != nil && pushable && exact && !piiFieldBlocked && !piiGroupBlocked {
 		sr, err := sa.Aggregate(ctx, res.Dataset, res.Collection, StoreAggregateSpec{
 			Op:           q.Op,
 			Field:        q.Field,
@@ -229,11 +229,8 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 		return out, nil
 	}
 
-	// Panel filters and policies always refer to record data. Server predicates
-	// on createdAt/updatedAt refer to system columns, so stream these queries.
-	dataTimestampEq := hasSystemTimeEq(eqs)
-
-	if q.TimeField == domain.SystemFieldCreatedAt && pushable && exact && !piiFieldBlocked && !dataTimestampEq {
+	// AggregateQuery.TimeField "createdAt" is the panel API name for the system creation time.
+	if q.TimeField == "createdAt" && pushable && exact && !piiFieldBlocked {
 		metricOK := true
 		if q.Op != "count" {
 			_, metricOK = res.Field(q.Field)
@@ -248,7 +245,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	// Fast path 2: fastygo/server SQL-pushed CoreService.Aggregate (no rows in memory).
 	// Used whenever policy is declarative+exact, no PII masking override is needed, and
 	// the query is not a time-bucketed trend.
-	canSQLAgg := pushable && exact && !piiFieldBlocked && !piiGroupBlocked && q.TimeField == "" && !dataTimestampEq && !domain.IsSystemTimeField(q.GroupBy)
+	canSQLAgg := pushable && exact && !piiFieldBlocked && !piiGroupBlocked && q.TimeField == ""
 	if canSQLAgg && q.GroupBy != "" {
 		if _, ok := res.Field(q.GroupBy); !ok {
 			canSQLAgg = false
