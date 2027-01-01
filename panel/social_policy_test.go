@@ -118,7 +118,7 @@ func TestTenantSocialPolicyIgnoresUnsafeSavedConfiguration(t *testing.T) {
 	if _, err := panel.NewSocialAuth(invalidStatic, func(string) string {
 		t.Fatal("invalid static provider read a credential")
 		return ""
-	}); err == nil {
+	}, true); err == nil {
 		t.Fatal("static provider accepted credential names outside the allowed namespace")
 	}
 	staticProvider := f.tenantProvider(f.b, "operator")
@@ -130,7 +130,7 @@ func TestTenantSocialPolicyIgnoresUnsafeSavedConfiguration(t *testing.T) {
 		defer mu.Unlock()
 		lookups = append(lookups, k)
 		return values[k]
-	})
+	}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,4 +237,34 @@ func TestTenantSocialPolicyHTTPSOutsideDevelopment(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestStaticSocialLoopbackRequiresDevelopment(t *testing.T) {
+	f := newTenantSocialFixture(t)
+	cfg := adminityRuntimeConfig()
+	cfg.Social.Providers = []authconfig.SocialProvider{f.tenantProvider(f.a, "custom")}
+	env := func(k string) string {
+		return map[string]string{"FASTYGO_AUTH_SOCIAL_TEST_IDP_ID": "test-client", "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET": "test-secret"}[k]
+	}
+	if _, err := panel.NewSocialAuth(cfg, env); err == nil {
+		t.Fatal("static loopback HTTP provider accepted by default")
+	}
+	dev, err := panel.NewSocialAuth(cfg, env, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	union, err := panel.TenantSocialAuth(context.Background(), dev, f.m, true)
+	if err != nil || !union.Enabled() {
+		t.Fatalf("development startup: %v", err)
+	}
+	if _, err := panel.TenantSocialAuth(context.Background(), dev, f.m); err == nil {
+		t.Fatal("development provider accepted by production startup")
+	}
+	f.cfg.Dev = false
+	f.cfg.Social = dev
+	f.start()
+	if f.p.Social() != nil && f.p.Social().Enabled() {
+		t.Fatal("production panel kept a development provider")
+	}
+
 }

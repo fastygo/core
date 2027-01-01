@@ -51,7 +51,7 @@ func (p *Panel) storedAuthConfig(r *http.Request) (config.Config, bool, error) {
 	if !ok {
 		return p.defaultRuntimeAuthConfig(), false, nil
 	}
-	cfg, err := loadStoredAuthConfig([]byte(raw))
+	cfg, err := loadStoredAuthConfig([]byte(raw), authConfigOptions(p.cfg.Dev))
 	if err != nil {
 		return config.Config{}, false, err
 	}
@@ -59,12 +59,12 @@ func (p *Panel) storedAuthConfig(r *http.Request) (config.Config, bool, error) {
 }
 
 // readAuthConfigBody loads the request body as auth.config.json.
-func readAuthConfigBody(w http.ResponseWriter, r *http.Request) (config.Config, []byte, error) {
+func (p *Panel) readAuthConfigBody(w http.ResponseWriter, r *http.Request) (config.Config, []byte, error) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err != nil {
 		return config.Config{}, nil, err
 	}
-	cfg, err := config.Load(body)
+	cfg, err := config.LoadWithOptions(body, authConfigOptions(p.cfg.Dev))
 	return cfg, body, err
 }
 
@@ -88,7 +88,7 @@ func (p *Panel) handleAuthConstructorGet(w http.ResponseWriter, r *http.Request,
 		coreErr(w, err)
 		return
 	}
-	canonical, err := config.Marshal(cfg)
+	canonical, err := config.MarshalWithOptions(cfg, authConfigOptions(p.cfg.Dev))
 	if err != nil {
 		coreErr(w, err)
 		return
@@ -107,15 +107,12 @@ func (p *Panel) handleAuthConstructorValidate(w http.ResponseWriter, r *http.Req
 	if !p.requireAuthConstructorAdmin(w, s) {
 		return
 	}
-	cfg, _, err := readAuthConfigBody(w, r)
+	cfg, _, err := p.readAuthConfigBody(w, r)
 	if err != nil {
 		writeAuthConfigError(w, err)
 		return
 	}
-	if p.writeTenantSocialPolicyError(w, cfg) {
-		return
-	}
-	canonical, err := config.Marshal(cfg)
+	canonical, err := config.MarshalWithOptions(cfg, authConfigOptions(p.cfg.Dev))
 	if err != nil {
 		writeAuthConfigError(w, err)
 		return
@@ -127,19 +124,16 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 	if !p.requireAuthConstructorAdmin(w, s) {
 		return
 	}
-	cfg, _, err := readAuthConfigBody(w, r)
+	cfg, _, err := p.readAuthConfigBody(w, r)
 	if err != nil {
 		writeAuthConfigError(w, err)
-		return
-	}
-	if p.writeTenantSocialPolicyError(w, cfg) {
 		return
 	}
 	if err := p.validateTenantSocialCallbacks(cfg); err != nil {
 		writeAuthConfigError(w, err)
 		return
 	}
-	canonical, err := config.Marshal(cfg)
+	canonical, err := config.MarshalWithOptions(cfg, authConfigOptions(p.cfg.Dev))
 	if err != nil {
 		writeAuthConfigError(w, err)
 		return
@@ -158,12 +152,12 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 // For a saved config, the export is byte-identical to fastygo-auth export of
 // that config. When the tenant has not saved a config, the panel exports its
 // own AdminitY defaults, which differ from the fastygo/auth library defaults.
-func exportAuthConstructor(cfg config.Config) (export.Tree, []byte, error) {
+func exportAuthConstructor(cfg config.Config, dev bool) (export.Tree, []byte, error) {
 	tree, err := export.Build(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
-	canonical, err := config.Marshal(cfg)
+	canonical, err := config.MarshalWithOptions(cfg, authConfigOptions(dev))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -186,11 +180,11 @@ func (p *Panel) handleAuthConstructorExport(w http.ResponseWriter, r *http.Reque
 			coreErr(w, err)
 			return
 		}
-	} else if cfg, err = config.Load(body); err != nil {
+	} else if cfg, err = config.LoadWithOptions(body, authConfigOptions(p.cfg.Dev)); err != nil {
 		writeAuthConfigError(w, err)
 		return
 	}
-	tree, canonical, err := exportAuthConstructor(cfg)
+	tree, canonical, err := exportAuthConstructor(cfg, p.cfg.Dev)
 	if err != nil {
 		writeAuthConfigError(w, err)
 		return
@@ -214,7 +208,7 @@ func (p *Panel) handleAuthConstructorZip(w http.ResponseWriter, r *http.Request,
 		coreErr(w, err)
 		return
 	}
-	tree, _, err := exportAuthConstructor(cfg)
+	tree, _, err := exportAuthConstructor(cfg, p.cfg.Dev)
 	if err != nil {
 		writeAuthConfigError(w, err)
 		return

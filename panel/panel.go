@@ -210,6 +210,11 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 	if err != nil {
 		p.log.Error("load tenant social providers", "error", err)
 		merged = p.cfg.Social
+		if merged != nil && merged.dev && !p.cfg.Dev {
+			// Do not fall back to providers built for development.
+			merged = nil
+			p.cfg.Social = nil
+		}
 	}
 	p.startupSocial = merged
 	p.authHandlers = p.newAuthHandlers()

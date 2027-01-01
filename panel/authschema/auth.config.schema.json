@@ -298,19 +298,19 @@
                 "type": "string",
                 "pattern": "^(?:|https://[^/?#@\\s]+(?:[/?#]\\S*)?|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:[/?#]\\S*)?)$",
                 "default": "",
-                "description": "social.OAuth2.AuthorizeURL Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1."
+                "description": "social.OAuth2.AuthorizeURL Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1 when the host enables AllowLoopbackHTTP for development."
               },
               "tokenUrl": {
                 "type": "string",
                 "pattern": "^(?:|https://[^/?#@\\s]+(?:[/?#]\\S*)?|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:[/?#]\\S*)?)$",
                 "default": "",
-                "description": "social.OAuth2.TokenURL Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1."
+                "description": "social.OAuth2.TokenURL Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1 when the host enables AllowLoopbackHTTP for development."
               },
               "userinfoUrl": {
                 "type": "string",
                 "pattern": "^(?:|https://[^/?#@\\s]+(?:[/?#]\\S*)?|http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:[/?#]\\S*)?)$",
                 "default": "",
-                "description": "User info endpoint read with social.UserInfo. Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1."
+                "description": "User info endpoint read with social.UserInfo. Required for kind oidc, absolute https URL; http is allowed only for localhost, 127.0.0.1 and ::1 when the host enables AllowLoopbackHTTP for development."
               }
             }
           }

@@ -214,7 +214,7 @@ func TestTenantSocialLinkByVerifiedEmail(t *testing.T) {
 	var err error
 	f.cfg.Social, err = panel.NewSocialAuth(static, func(k string) string {
 		return map[string]string{"FASTYGO_AUTH_SOCIAL_TEST_IDP_ID": "test-client", "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET": "test-secret"}[k]
-	})
+	}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestTenantSocialCustomOIDCRequiresRestart(t *testing.T) {
 	var err error
 	f.cfg.Social, err = panel.NewSocialAuth(static, func(k string) string {
 		return map[string]string{"FASTYGO_AUTH_SOCIAL_TEST_IDP_ID": "test-client", "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET": "test-secret"}[k]
-	})
+	}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -100,18 +100,12 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 			providers = slices.Clone(static.config.Social.Providers)
 		}
 	}
-	if !dev {
-		kept := filterTenantSocial(providers, false)
-		if len(kept) != len(providers) {
-			log.Warn("static social providers using HTTP are disabled outside development")
-			built, err := fgauth.BuildSocialProviders(kept, env)
-			if err != nil {
-				return nil, err
-			}
-			providers = kept
-			u.defaults = slices.Clone(kept)
-			u.static = built
+	if static != nil && static.dev != dev {
+		built, err := fgauth.BuildSocialProvidersWithOptions(providers, env, authConfigOptions(dev))
+		if err != nil {
+			return nil, err
 		}
+		u.static = built
 	}
 	for _, p := range providers {
 		u.addCallback(p, false)
@@ -125,16 +119,12 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 		}
 	}
 	for _, row := range saved {
-		cfg, err := loadStoredAuthConfig([]byte(row.Value))
+		cfg, err := loadStoredAuthConfig([]byte(row.Value), authConfigOptions(dev))
 		if err != nil {
 			log.Error("skip invalid tenant auth configuration", "tenant", row.TenantID, "error", err)
 			continue
 		}
-		for i, p := range cfg.Social.Providers {
-			if err := loopbackHTTPError(p, i, dev); err != nil {
-				log.Warn("skip tenant social provider that violates the security policy", "tenant", row.TenantID, "provider", p.Name, "field", err.Field)
-				continue
-			}
+		for _, p := range cfg.Social.Providers {
 			u.addCallback(p, true)
 			i := slices.IndexFunc(providers, func(q authconfig.SocialProvider) bool { return q.Name == p.Name })
 			if i < 0 {
@@ -149,18 +139,18 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 			// A compatible tenant provider may have credentials while the
 			// tenant-only provider chosen first does not.
 			if j := slices.IndexFunc(u.additional, func(q authconfig.SocialProvider) bool { return q.Name == p.Name }); j >= 0 {
-				if !socialCredentialsSet(providers[i], env) && socialCredentialsSet(p, env) {
+				if !socialCredentialsSet(providers[i], env, dev) && socialCredentialsSet(p, env, dev) {
 					providers[i] = p
 					u.additional[j] = p
 				}
 			}
 		}
 	}
-	built, err := fgauth.BuildSocialProviders(providers, env)
+	built, err := fgauth.BuildSocialProvidersWithOptions(providers, env, authConfigOptions(dev))
 	if err != nil {
 		return nil, err
 	}
-	out := &SocialAuth{providers: built, env: env, union: u}
+	out := &SocialAuth{providers: built, env: env, union: u, dev: dev}
 	if static != nil {
 		out.config = static.config
 	} else {
@@ -170,8 +160,8 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 	return out, nil
 }
 
-func socialCredentialsSet(p authconfig.SocialProvider, env func(string) string) bool {
-	one, err := fgauth.BuildSocialProviders([]authconfig.SocialProvider{p}, env)
+func socialCredentialsSet(p authconfig.SocialProvider, env func(string) string, dev bool) bool {
+	one, err := fgauth.BuildSocialProvidersWithOptions([]authconfig.SocialProvider{p}, env, authConfigOptions(dev))
 	if err != nil {
 		return false
 	}

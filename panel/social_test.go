@@ -128,7 +128,7 @@ func socialFixture(t *testing.T, custom bool) (*client, *testAuthEnv, *fakeOAuth
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s, err := panel.LoadSocialAuth(path, os.Getenv)
+	s, err := panel.LoadSocialAuth(path, os.Getenv, true)
 	if err != nil {
 		t.Fatal(err)
 	}

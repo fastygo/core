@@ -41,7 +41,7 @@ func (p *Panel) defaultRuntimeAuthConfig() authconfig.Config {
 	cfg.IdleTimeout.Minutes = int(defaultIdleTimeout / time.Minute)
 	cfg.PasswordConfirmation.WithinMinutes = int(defaultConfirmTTL / time.Minute)
 	if p.cfg.Social.Enabled() {
-		cfg.Social.Providers = filterTenantSocial(p.cfg.Social.defaultProviders(), p.cfg.Dev)
+		cfg.Social.Providers = p.cfg.Social.defaultProviders()
 	}
 	cfg.Social.LinkByVerifiedEmail = false
 	return cfg
@@ -69,10 +69,9 @@ func (p *Panel) tenantAuthConfig(ctx context.Context, tenant string) (authconfig
 		return authconfig.Config{}, err
 	}
 	if raw, ok := saved[authConstructorKey]; ok {
-		if cfg, err = loadStoredAuthConfig([]byte(raw)); err != nil {
+		if cfg, err = loadStoredAuthConfig([]byte(raw), authConfigOptions(p.cfg.Dev)); err != nil {
 			return authconfig.Config{}, err
 		}
-		cfg.Social.Providers = filterTenantSocial(cfg.Social.Providers, p.cfg.Dev)
 	}
 	if c.tenants == nil {
 		c.tenants = map[string]authconfig.Config{}
@@ -121,9 +120,10 @@ func (p *Panel) newAuthHandlers() *handlers.Handlers {
 		social = p.startupSocial.providers
 	}
 	hooks := handlers.Hooks{
-		Dev:       p.cfg.Dev,
-		Redirect:  p.cfg.Redirect != nil,
-		ConfigFor: p.authConfigFor,
+		Dev:               p.cfg.Dev,
+		AllowLoopbackHTTP: p.cfg.Dev,
+		Redirect:          p.cfg.Redirect != nil,
+		ConfigFor:         p.authConfigFor,
 		// Several tenants share one Host, so bind social callbacks to the
 		// same tenant that selects the request configuration.
 		TenantFor: func(r *http.Request) (string, error) {

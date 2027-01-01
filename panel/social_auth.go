@@ -26,38 +26,42 @@ type SocialAuth struct {
 	config    authconfig.Config
 	env       func(string) string
 	union     *socialUnion
+	dev       bool
 }
 
 // NewSocialAuth builds configured providers. Credentials are read later, when
-// the Laravel Go application starts.
-func NewSocialAuth(cfg authconfig.Config, env func(string) string) (*SocialAuth, error) {
+// the Laravel Go application starts. Pass dev as true only in development or
+// tests to allow HTTP endpoints on loopback addresses.
+func NewSocialAuth(cfg authconfig.Config, env func(string) string, dev ...bool) (*SocialAuth, error) {
+	d := len(dev) > 0 && dev[0]
 	cfg.Social.Providers = slices.Clone(cfg.Social.Providers)
-	p, err := fgauth.BuildSocialProviders(cfg.Social.Providers, env)
+	p, err := fgauth.BuildSocialProvidersWithOptions(cfg.Social.Providers, env, authConfigOptions(d))
 	if err != nil {
 		return nil, err
 	}
-	return &SocialAuth{providers: p, config: cfg, env: env}, nil
+	return &SocialAuth{providers: p, config: cfg, env: env, dev: d}, nil
 }
 
-// LoadSocialAuth loads an auth.config.json file.
-func LoadSocialAuth(path string, env func(string) string) (*SocialAuth, error) {
+// LoadSocialAuth loads an auth.config.json file. Pass dev as true only in
+// development or tests to allow HTTP endpoints on loopback addresses.
+func LoadSocialAuth(path string, env func(string) string, dev ...bool) (*SocialAuth, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read auth config: %w", err)
 	}
-	s, err := parseSocialAuth(data, env)
+	s, err := parseSocialAuth(data, env, dev...)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return s, nil
 }
 
-func parseSocialAuth(data []byte, env func(string) string) (*SocialAuth, error) {
-	cfg, err := authconfig.Load(data)
+func parseSocialAuth(data []byte, env func(string) string, dev ...bool) (*SocialAuth, error) {
+	cfg, err := authconfig.LoadWithOptions(data, authConfigOptions(len(dev) > 0 && dev[0]))
 	if err != nil {
 		return nil, err
 	}
-	return NewSocialAuth(cfg, env)
+	return NewSocialAuth(cfg, env, dev...)
 }
 
 // Enabled reports whether any social provider is configured.
@@ -121,11 +125,7 @@ func (s *SocialAuth) Register(r *laravel.Registrar) error {
 		if !isCustomSocial(p) {
 			continue
 		}
-		if err := loopbackHTTPError(p, 0, s.union.dev); err != nil {
-			s.union.log.Warn("tenant social provider is not registered", "provider", p.Name, "field", err.Field)
-			continue
-		}
-		one, err := fgauth.BuildSocialProviders([]authconfig.SocialProvider{p}, s.env)
+		one, err := fgauth.BuildSocialProvidersWithOptions([]authconfig.SocialProvider{p}, s.env, authConfigOptions(s.union.dev))
 		if err != nil {
 			return err
 		}
