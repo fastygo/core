@@ -905,12 +905,20 @@ func (p *Panel) exportTenantUploads(ctx context.Context, tid string) ([]backupUp
 	return uploads, nil
 }
 
-// PruneBackups deletes backups older than BackupRetentionDays (when positive) and keeps at most the newest seven per tenant.
+// PruneBackups deletes backups older than BackupRetentionDays (when positive) and keeps at most
+// BackupRetentionCount (default 7) newest backups for the active tenant.
 func (p *Panel) PruneBackups(ctx context.Context) error {
 	tid := activeTenantID(ctx)
 	list, err := p.meta.Backups(ctx, tid)
 	if err != nil {
 		return err
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		return list[i].CreatedAt.After(list[j].CreatedAt)
+	})
+	limit := p.cfg.BackupRetentionCount
+	if limit <= 0 {
+		limit = 7
 	}
 	cutoff := time.Time{}
 	if p.cfg.BackupRetentionDays > 0 {
@@ -919,7 +927,7 @@ func (p *Panel) PruneBackups(ctx context.Context) error {
 	kept := 0
 	for _, item := range list {
 		expired := !cutoff.IsZero() && item.CreatedAt.Before(cutoff)
-		if expired || kept >= 7 {
+		if expired || kept >= limit {
 			_ = p.meta.DeleteBackup(ctx, tid, item.Name)
 			_ = p.cfg.Backups.Delete(ctx, "backups/"+item.Name)
 			continue

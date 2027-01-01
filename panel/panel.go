@@ -66,6 +66,9 @@ type Config struct {
 	Backups storage.Blobs
 	// BackupRetentionDays deletes backups older than this many days when positive. 0 disables age-based deletion.
 	BackupRetentionDays int
+	// BackupRetentionCount keeps at most this many newest backups per tenant when positive.
+	// Zero or negative defaults to 7.
+	BackupRetentionCount int
 	// Media stores upload bytes in fastygo/server's content-addressed blob store (ADR-0002).
 	Media ports.MediaStore
 	// MediaDataset is the dataset holding media metadata records. Default "panel-media".

@@ -506,6 +506,9 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 			pcfg.Tenancy = &panel.Tenancy{
 				Label:        "Workspace",
 				TenantScoped: tenantScoped,
+				All: func(_ context.Context) []panel.Tenant {
+					return append([]panel.Tenant(nil), demoTenants...)
+				},
 				Of: func(_ context.Context, _ meta.Session) []panel.Tenant {
 					return demoTenants
 				},

@@ -38,6 +38,9 @@ type Tenancy struct {
 	// Of returns the tenants the signed-in session may access.
 	// A user with no tenants is denied access to the panel.
 	Of func(ctx context.Context, s meta.Session) []Tenant
+	// All returns every configured tenant for background jobs (such as scheduled
+	// backups and retention pruning) that run without an interactive user session.
+	All func(ctx context.Context) []Tenant
 	// Label is shown above the tenant switcher (e.g. "Team", "Shop").
 	// Empty defaults to the localized "Workspace" label in the UI.
 	Label string
@@ -88,6 +91,44 @@ func InTenant(r *http.Request, id string) *http.Request {
 // WithTenantID attaches a tenant ID to a background context (e.g. for Notify or CreateBackup).
 func WithTenantID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, tenantKey{}, &tenantScope{current: Tenant{ID: id}})
+}
+
+// WithTenant attaches a full tenant scope (including dataset limits and column isolation)
+// to a background context so scheduled backups and retention run with the same isolation as HTTP requests.
+func (p *Panel) WithTenant(ctx context.Context, t Tenant) context.Context {
+	sc := &tenantScope{current: t}
+	if p.cfg.Tenancy != nil {
+		sc.column = p.cfg.Tenancy.Column
+		sc.label = p.cfg.Tenancy.Label
+	}
+	return context.WithValue(ctx, tenantKey{}, sc)
+}
+
+// AllTenants returns all configured tenants for background jobs.
+// Returns nil when tenancy is not enabled (single-tenant default mode).
+func (p *Panel) AllTenants(ctx context.Context) []Tenant {
+	if p.cfg.Tenancy == nil {
+		return nil
+	}
+	var raw []Tenant
+	if p.cfg.Tenancy.All != nil {
+		raw = p.cfg.Tenancy.All(ctx)
+	} else if p.cfg.Tenancy.Of != nil {
+		raw = p.cfg.Tenancy.Of(ctx, meta.Session{Role: "admin"})
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(raw))
+	out := make([]Tenant, 0, len(raw))
+	for _, t := range raw {
+		if t.ID == "" || seen[t.ID] {
+			continue
+		}
+		seen[t.ID] = true
+		out = append(out, t)
+	}
+	return out
 }
 
 func tenantOf(ctx context.Context) *tenantScope {

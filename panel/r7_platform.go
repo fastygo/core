@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fastygo/core/auth"
+	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/storage"
 )
 
@@ -125,7 +126,33 @@ func nextDailyRun(now time.Time, hour, min int) time.Time {
 	return next
 }
 
+// CreateTenantBackups creates one isolated backup per configured tenant in that tenant's context.
+// When tenancy is disabled, it creates a single backup for the default tenant.
+func (p *Panel) CreateTenantBackups(ctx context.Context, kind string) ([]meta.Backup, error) {
+	tenants := p.AllTenants(ctx)
+	if len(tenants) == 0 {
+		bk, err := p.CreateBackup(ctx, kind)
+		if err != nil {
+			return nil, err
+		}
+		return []meta.Backup{bk}, nil
+	}
+	backups := make([]meta.Backup, 0, len(tenants))
+	var errs []error
+	for _, t := range tenants {
+		tctx := p.WithTenant(ctx, t)
+		bk, err := p.CreateBackup(tctx, kind)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("tenant %s: %w", t.ID, err))
+			continue
+		}
+		backups = append(backups, bk)
+	}
+	return backups, errors.Join(errs...)
+}
+
 // StartBackupScheduler starts a daily UTC backup loop at "HH:MM" until ctx is canceled.
+// When tenancy is enabled, each configured tenant is backed up independently in its own context.
 func (p *Panel) StartBackupScheduler(ctx context.Context, hhmm string) error {
 	h, m, err := parseDailyHHMM(hhmm)
 	if err != nil {
@@ -144,12 +171,25 @@ func (p *Panel) StartBackupScheduler(ctx context.Context, hhmm string) error {
 				timer.Stop()
 				return
 			case <-timer.C:
-				start := time.Now()
-				bk, err := p.CreateBackup(ctx, "scheduled")
-				if err != nil {
-					p.RecordScheduledRun("backup", "fail", err.Error(), time.Since(start))
-				} else {
-					p.RecordScheduledRun("backup", "ok", bk.Name, time.Since(start))
+				tenants := p.AllTenants(ctx)
+				if len(tenants) == 0 {
+					start := time.Now()
+					bk, err := p.CreateBackup(ctx, "scheduled")
+					if err != nil {
+						p.RecordScheduledRun("backup", "fail", err.Error(), time.Since(start))
+					} else {
+						p.RecordScheduledRun("backup", "ok", bk.Name, time.Since(start))
+					}
+					continue
+				}
+				for _, t := range tenants {
+					start := time.Now()
+					bk, err := p.CreateBackup(p.WithTenant(ctx, t), "scheduled")
+					if err != nil {
+						p.RecordScheduledRun("backup:"+t.ID, "fail", err.Error(), time.Since(start))
+					} else {
+						p.RecordScheduledRun("backup:"+t.ID, "ok", bk.Name, time.Since(start))
+					}
 				}
 			}
 		}
