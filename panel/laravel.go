@@ -1,7 +1,6 @@
 package panel
 
 import (
-	"net/url"
 	"slices"
 	"strings"
 
@@ -31,28 +30,28 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	r.Handle("POST "+base+"/api/resources/{dataset}/{collection}/import.csv", rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	r.Any(base+"/{path...}", h).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	r.Any(base, h).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
-	// The framework's default callback is /auth/{provider}/callback. Honor
-	// custom callback paths from auth.config.json as well.
-	if p.cfg.Social.Enabled() {
-		seen := []string{}
-		for _, sp := range p.cfg.Social.config.Social.Providers {
-			path := "/auth/" + sp.Name + "/callback"
-			if sp.RedirectURL != "" {
-				u, err := url.Parse(sp.RedirectURL)
-				if err != nil || u.Path == "" {
-					continue
-				}
-				path = u.Path
-			}
-			if path == base+"/api/auth/social/"+sp.Name+"/callback" || slices.Contains(seen, path) ||
+	// The framework's default callback is /auth/{provider}/callback. Mount it
+	// for every provider, including providers that tenants add after startup.
+	// The panel also serves {base}/api/auth/social/{provider}/callback.
+	r.Get("/auth/{provider}/callback", fgauth.BufferedHandler(p.defaultSocialCallback())).Middleware(mw...)
+	// Custom callback paths are mounted for the configurations known at startup.
+	if social := p.startupSocial; social != nil && social.union != nil {
+		for _, cb := range social.union.callbacks {
+			path := cb.path
+			if path == base+"/api/auth/social/"+cb.provider+"/callback" ||
 				!strings.HasPrefix(path, "/") || strings.ContainsAny(path, "{}") {
 				continue
 			}
 			if path == base || path == base+"/" || path == MCPPath || path == base+"/two-factor-challenge" {
 				continue
 			}
-			seen = append(seen, path)
-			r.Get(path, fgauth.BufferedHandler(p.socialCallbackHandler(sp.Name))).Middleware(mw...)
+			// A tenant cannot replace an existing panel API route with its own
+			// callback. Static server configuration keeps its custom paths.
+			if cb.tenant && (path == base+"/api" || strings.HasPrefix(path, base+"/api/") || path == "/") {
+				p.log.Warn("tenant social callback path is reserved; use a default callback route", "path", path, "provider", cb.provider)
+				continue
+			}
+			r.Get(path, fgauth.BufferedHandler(p.socialCallbackHandler(cb.provider))).Middleware(mw...)
 		}
 	}
 	// Named routes required by Laravel Go TwoFactorAuthenticatable and SendResetLink.

@@ -49,7 +49,8 @@ type Config struct {
 	Dev bool
 	// Users is the Entity v3 user provider from github.com/fastygo/auth.
 	Users *fgauth.Users
-	// Social configures social sign-in from auth.config.json. Nil disables it.
+	// Social configures the default social sign-in providers from auth.config.json.
+	// Tenants can also save their own providers in the auth constructor.
 	Social *SocialAuth
 	// Tokens is the Entity v3 API token guard from github.com/fastygo/auth.
 	Tokens *fgauth.TokenGuard
@@ -157,8 +158,9 @@ type Panel struct {
 
 	apiRoutes []apiRoute
 
-	authHandlers *handlers.Handlers
-	authConfigs  authConfigCache
+	authHandlers  *handlers.Handlers
+	startupSocial *SocialAuth
+	authConfigs   authConfigCache
 }
 
 const defaultSessionCookie = "laravel_session"
@@ -204,6 +206,12 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 			}
 		}
 	}
+	merged, err := tenantSocialAuth(context.Background(), p.cfg.Social, p.meta, p.log)
+	if err != nil {
+		p.log.Error("load tenant social providers", "error", err)
+		merged = p.cfg.Social
+	}
+	p.startupSocial = merged
 	p.authHandlers = p.newAuthHandlers()
 	p.routes()
 	return p

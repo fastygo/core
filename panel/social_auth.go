@@ -24,6 +24,8 @@ type SocialProviderInfo struct {
 type SocialAuth struct {
 	providers *fgauth.SocialProviders
 	config    authconfig.Config
+	env       func(string) string
+	union     *socialUnion
 }
 
 // NewSocialAuth builds configured providers. Credentials are read later, when
@@ -34,7 +36,7 @@ func NewSocialAuth(cfg authconfig.Config, env func(string) string) (*SocialAuth,
 	if err != nil {
 		return nil, err
 	}
-	return &SocialAuth{providers: p, config: cfg}, nil
+	return &SocialAuth{providers: p, config: cfg, env: env}, nil
 }
 
 // LoadSocialAuth loads an auth.config.json file.
@@ -107,7 +109,27 @@ func (s *SocialAuth) Register(r *laravel.Registrar) error {
 	if !s.Enabled() {
 		return nil
 	}
-	return s.providers.Register(r)
+	if s.union == nil {
+		return s.providers.Register(r)
+	}
+	if s.union.static != nil {
+		if err := s.union.static.Register(r); err != nil {
+			return err
+		}
+	}
+	for _, p := range s.union.additional {
+		if !isCustomSocial(p) {
+			continue
+		}
+		one, err := fgauth.BuildSocialProviders([]authconfig.SocialProvider{p}, s.env)
+		if err != nil {
+			return err
+		}
+		if err := one.Register(r); err != nil {
+			s.union.log.Warn("tenant social provider is not registered", "provider", p.Name, "error", err)
+		}
+	}
+	return nil
 }
 
 // ApplyBuiltin sets Google, GitHub and Microsoft clients on the framework configuration.
@@ -115,5 +137,11 @@ func (s *SocialAuth) ApplyBuiltin(target *config.Social) error {
 	if !s.Enabled() {
 		return nil
 	}
-	return s.providers.ApplyBuiltin(target)
+	if s.union == nil {
+		return s.providers.ApplyBuiltin(target)
+	}
+	if s.union.static != nil {
+		return s.union.static.ApplyBuiltin(target)
+	}
+	return nil
 }

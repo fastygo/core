@@ -1243,6 +1243,30 @@ func (s *Store) AppSettings(ctx context.Context, tenantID string) (map[string]st
 	return out, rows.Err()
 }
 
+// TenantSetting is one tenant's value for an application setting.
+type TenantSetting struct {
+	TenantID string
+	Value    string
+}
+
+// TenantSettings returns the saved value of key for every tenant, ordered by tenant ID.
+func (s *Store) TenantSettings(ctx context.Context, key string) ([]TenantSetting, error) {
+	rows, err := s.query(ctx, "SELECT tenant_id, value FROM app_settings WHERE key = ? ORDER BY tenant_id", key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TenantSetting
+	for rows.Next() {
+		var row TenantSetting
+		if err := rows.Scan(&row.TenantID, &row.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 // PutAppSettings upserts tenant-scoped application settings.
 func (s *Store) PutAppSettings(ctx context.Context, tenantID string, values map[string]string) error {
 	if tenantID == "" {

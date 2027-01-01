@@ -41,7 +41,7 @@ func (p *Panel) defaultRuntimeAuthConfig() authconfig.Config {
 	cfg.IdleTimeout.Minutes = int(defaultIdleTimeout / time.Minute)
 	cfg.PasswordConfirmation.WithinMinutes = int(defaultConfirmTTL / time.Minute)
 	if p.cfg.Social.Enabled() {
-		cfg.Social.Providers = p.cfg.Social.config.Social.Providers
+		cfg.Social.Providers = p.cfg.Social.defaultProviders()
 	}
 	cfg.Social.LinkByVerifiedEmail = false
 	return cfg
@@ -116,13 +116,18 @@ func (p *Panel) authConfigFor(r *http.Request) (authconfig.Config, error) {
 
 func (p *Panel) newAuthHandlers() *handlers.Handlers {
 	var social *fgauth.SocialProviders
-	if p.cfg.Social != nil {
-		social = p.cfg.Social.providers
+	if p.startupSocial != nil {
+		social = p.startupSocial.providers
 	}
 	hooks := handlers.Hooks{
 		Dev:       p.cfg.Dev,
 		Redirect:  p.cfg.Redirect != nil,
 		ConfigFor: p.authConfigFor,
+		// Several tenants share one Host, so bind social callbacks to the
+		// same tenant that selects the request configuration.
+		TenantFor: func(r *http.Request) (string, error) {
+			return p.authConfigTenant(r), nil
+		},
 		// Explicit panel configuration (and the test setters) overrides the
 		// tenant configuration; otherwise the tenant configuration wins.
 		IdleTimeout: p.cfg.IdleTimeout,
@@ -158,6 +163,9 @@ func (p *Panel) newAuthHandlers() *handlers.Handlers {
 				_ = p.meta.PutProfile(ctx, prof)
 			}
 		},
+	}
+	if p.startupSocial != nil && p.startupSocial.env != nil {
+		hooks.SocialEnv = p.startupSocial.env
 	}
 	// Password changes use Laravel Go directly unless a custom account provider applies.
 	if !(p.cfg.Account == nil && p.cfg.Users != nil) {
@@ -260,8 +268,9 @@ func (p *Panel) socialCallbackHandler(name string) http.Handler {
 	})
 }
 
-// Social returns the panel's social sign-in configuration, or nil.
-func (p *Panel) Social() *SocialAuth { return p.cfg.Social }
+// Social returns the social sign-in providers registered at startup: the static
+// providers plus those saved by tenants in the auth constructor.
+func (p *Panel) Social() *SocialAuth { return p.startupSocial }
 
 func (p *Panel) registerSocialRoutes(base string) {
 	m := p.mux

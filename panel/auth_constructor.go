@@ -91,11 +91,12 @@ func (p *Panel) handleAuthConstructorGet(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"config":    configObject(canonical),
-		"canonical": string(canonical),
-		"stored":    stored,
-		"schema":    json.RawMessage(authConfigSchema),
-		"temporary": true,
+		"config":          configObject(canonical),
+		"canonical":       string(canonical),
+		"stored":          stored,
+		"schema":          json.RawMessage(authConfigSchema),
+		"temporary":       true,
+		"restartRequired": p.socialRestartRequired(cfg),
 	})
 }
 
@@ -113,7 +114,7 @@ func (p *Panel) handleAuthConstructorValidate(w http.ResponseWriter, r *http.Req
 		writeAuthConfigError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"valid": true, "config": configObject(canonical), "canonical": string(canonical)})
+	writeJSON(w, http.StatusOK, map[string]any{"valid": true, "config": configObject(canonical), "canonical": string(canonical), "restartRequired": p.socialRestartRequired(cfg)})
 }
 
 func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -122,6 +123,10 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 	}
 	cfg, _, err := readAuthConfigBody(w, r)
 	if err != nil {
+		writeAuthConfigError(w, err)
+		return
+	}
+	if err := p.validateTenantSocialCallbacks(cfg); err != nil {
 		writeAuthConfigError(w, err)
 		return
 	}
@@ -137,7 +142,7 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 	}
 	p.forgetTenantAuthConfig(tenant)
 	_ = p.meta.LogActivity(r.Context(), meta.Activity{TenantID: tenant, Actor: s.Username, Action: "auth.constructor.save", Collection: "auth-constructor"})
-	writeJSON(w, http.StatusOK, map[string]any{"config": configObject(canonical), "canonical": string(canonical), "stored": true})
+	writeJSON(w, http.StatusOK, map[string]any{"config": configObject(canonical), "canonical": string(canonical), "stored": true, "restartRequired": p.socialRestartRequired(cfg)})
 }
 
 // exportAuthConstructor builds the tree exactly as export.Build does.

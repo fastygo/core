@@ -22,6 +22,7 @@
   let schema = $state.raw<Schema | null>(null);
   let config = $state<Obj | null>(null);
   let stored = $state(false);
+  let restartRequired = $state<string[]>([]);
   let loadError = $state("");
   let validationError = $state("");
   let tree = $state.raw<Record<string, string>>({});
@@ -43,10 +44,11 @@
 
   async function load() {
     try {
-      const out = await api<{ schema: Schema; config: Obj; stored: boolean }>("/auth-constructor");
+      const out = await api<{ schema: Schema; config: Obj; stored: boolean; restartRequired?: string[] }>("/auth-constructor");
       schema = out.schema;
       config = out.config;
       stored = out.stored;
+      restartRequired = out.restartRequired ?? [];
     } catch (e) {
       loadError = e instanceof Error ? e.message : String(e);
     }
@@ -59,6 +61,13 @@
   async function preview() {
     if (!config) return;
     const seq = ++previewSeq;
+    void api<{ restartRequired?: string[] }>("/auth-constructor/validate", { method: "POST", json: $state.snapshot(config) })
+      .then((out) => {
+        if (seq === previewSeq) restartRequired = out.restartRequired ?? [];
+      })
+      .catch(() => {
+        // The export preview reports validation errors.
+      });
     try {
       const out = await api<{ tree: Record<string, string>; paths: string[]; manifest: Manifest }>("/auth-constructor/export", {
         method: "POST",
@@ -88,9 +97,10 @@
   async function save() {
     if (!config) return;
     try {
-      const out = await api<{ config: Obj }>("/auth-constructor", { method: "PUT", json: $state.snapshot(config) });
+      const out = await api<{ config: Obj; restartRequired?: string[] }>("/auth-constructor", { method: "PUT", json: $state.snapshot(config) });
       config = out.config;
       stored = true;
+      restartRequired = out.restartRequired ?? [];
       validationError = "";
       toast(t("authConstructor.saved"));
       await preview();
@@ -186,6 +196,7 @@
   {:else}
     <p class="muted" data-auth-temporary>{t("authConstructor.temporary")}</p>
     <p class="muted">{t("authConstructor.secretsNote")}</p>
+    <p class="muted">{t("authConstructor.socialCallbackNote")}</p>
     {#if validationError}<div class="card empty" role="alert" data-auth-error>{validationError}</div>{/if}
     <div class="auth-constructor-grid">
       <form class="stack" onsubmit={(e) => { e.preventDefault(); save(); }}>
@@ -219,6 +230,11 @@
                   </fieldset>
                 {/each}
                 <div><button type="button" data-auth-add-provider onclick={addProvider}>{t("authConstructor.addProvider")}</button></div>
+                {#if restartRequired.length > 0}
+                  <div class="card empty" role="status" data-auth-restart>
+                    {t("authConstructor.restartRequired")} {restartRequired.join(", ")}
+                  </div>
+                {/if}
               {:else}
                 {#each Object.entries(sectionDef(name).properties ?? {}) as [key, fdef] (key)}
                   {@render field(config[name], key, fdef, name + "." + key)}
