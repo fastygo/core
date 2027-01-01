@@ -85,7 +85,7 @@ export const orUndef = <T extends string>(v: T | null | undefined): Exclude<T, "
  * Sync a form control's live `value` property (never an attribute, so SSR
  * markup is untouched). `undefined` leaves the current selection alone, so
  * the children's initial `selected` state stays in charge. Usable directly as
- * a Svelte action (`use:syncValue={value}`) and from Solid refs / WC renderers.
+ * a Svelte action (`{@attach (node) => { syncValue(node, value); }}`) and from Solid refs / WC renderers.
  */
 export function syncValue(node: { value: string }, value?: string | null): { update(v?: string | null): void } {
   const apply = (v?: string | null): void => {

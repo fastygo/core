@@ -37,7 +37,7 @@
   const cls = $derived(selectClasses({ className }));
 </script>
 
-<select {...(cls ? { class: cls } : {})} multiple={multiple || undefined} required={required || undefined} disabled={disabled || undefined} {@attach (node) => { syncValue(node, value); }} {...rest}>
+<select {...(cls ? { class: cls } : {})} multiple={multiple || undefined} required={required || undefined} disabled={disabled || undefined} use:syncValue={value} {...rest}>
   {#each options ?? [] as item}
     <option value={(item.value) ?? ""} selected={eqStr(item.value, value) || undefined} disabled={item.disabled || undefined}>{item.label}</option>
   {/each}
