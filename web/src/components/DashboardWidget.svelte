@@ -31,10 +31,17 @@
 
   const titleId = $derived("widget-title-" + id);
   const maxVal = $derived(Math.max(1, ...buckets.map((b) => Math.abs(b.value || 0))));
+  const pts = $derived(buckets.map((b, i) => [
+    32 + (i * 432) / Math.max(1, buckets.length - 1),
+    208 - (Math.abs(b.value) * 176) / maxVal,
+  ]));
+  const barW = $derived(Math.max(12, Math.min(48, 380 / Math.max(1, buckets.length) - 8)));
+  const step = $derived(432 / Math.max(1, buckets.length));
+  const barH = (v: number) => (Math.abs(v) * 176) / maxVal;
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 </script>
 
-<section class="card spec-widget" role="region" aria-labelledby={titleId}>
+<section class="card spec-widget" aria-labelledby={titleId}>
   <div class="card-head">
     <h2 id={titleId} class="spec-widget-title">{title}</h2>
     {#if viewAllHref}
@@ -67,10 +74,6 @@
         <svg viewBox="0 0 480 240" role="img" aria-label={title}>
           <line x1="32" x2="464" y1="208" y2="208" stroke="var(--border)" />
           {#if variant === "trend"}
-            {@const pts = buckets.map((b, i) => [
-              32 + (i * 432) / Math.max(1, buckets.length - 1),
-              208 - (Math.abs(b.value) * 176) / maxVal,
-            ])}
             <path
               d={pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ")}
               fill="none"
@@ -81,15 +84,12 @@
               <circle cx={p[0]} cy={p[1]} r="4" fill={chartColors[i % 5]} />
             {/each}
           {:else}
-            {@const barW = Math.max(12, Math.min(48, 380 / Math.max(1, buckets.length) - 8))}
-            {@const step = 432 / Math.max(1, buckets.length)}
             {#each buckets as b, i}
-              {@const h = (Math.abs(b.value) * 176) / maxVal}
               <rect
                 x={32 + i * step + (step - barW) / 2}
-                y={208 - h}
+                y={208 - barH(b.value)}
                 width={barW}
-                height={Math.max(2, h)}
+                height={Math.max(2, barH(b.value))}
                 rx="4"
                 fill={chartColors[i % 5]}
               />

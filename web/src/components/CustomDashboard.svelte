@@ -194,7 +194,7 @@
       {:else if isEmpty(w)}
         <span class="muted">{t("widgetEmpty")}</span>
       {:else}
-        <span class="value" class:money={isMoney(fieldOf(w.id, w.query?.field))} style={isMoney(fieldOf(w.id, w.query?.field)) ? "text-align: right" : ""}>{statText(w)}</span>
+        <span class={["value", isMoney(fieldOf(w.id, w.query?.field)) && "money"]} style={isMoney(fieldOf(w.id, w.query?.field)) ? "text-align: right" : ""}>{statText(w)}</span>
       {/if}
     </div>
   {/each}
@@ -214,10 +214,10 @@
       >
         <div class="table-wrap">
           <table class="data">
-            <thead><tr>{#each w.columns ?? [] as c}<th class:num={cellMoney(w.id, c)}>{localizeLabel(app.locale, fieldOf(w.id, c)?.label ?? c)}</th>{/each}</tr></thead>
+            <thead><tr>{#each w.columns ?? [] as c}<th class={cellMoney(w.id, c) ? "num" : undefined}>{localizeLabel(app.locale, fieldOf(w.id, c)?.label ?? c)}</th>{/each}</tr></thead>
             <tbody>
               {#each data[w.id]?.rows ?? [] as row}
-                <tr>{#each w.columns ?? [] as c}<td class:num={cellMoney(w.id, c)}>{#if cellMoney(w.id, c)}<span class="money">{cellText(w.id, row, c)}</span>{:else}{localizeValue(app.locale, cellText(w.id, row, c))}{/if}</td>{/each}</tr>
+                <tr>{#each w.columns ?? [] as c}<td class={cellMoney(w.id, c) ? "num" : undefined}>{#if cellMoney(w.id, c)}<span class="money">{cellText(w.id, row, c)}</span>{:else}{localizeValue(app.locale, cellText(w.id, row, c))}{/if}</td>{/each}</tr>
               {/each}
             </tbody>
           </table>

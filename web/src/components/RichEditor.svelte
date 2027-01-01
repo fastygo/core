@@ -46,7 +46,7 @@
   };
 </script>
 
-<div class="adminity-editory" class:editory-mounted={!!Editor} data-rich-editor={id}>
+<div class={["adminity-editory", !!Editor && "editory-mounted"]} data-rich-editor={id}>
   {#if Editor}
     <Editor
       markdown={value ?? ""}

@@ -35,6 +35,7 @@
 
   const parts = $derived(router.path.split("/").filter(Boolean).map(decodeURIComponent));
   const specMatch = $derived(matchSpecRoute(router.path, [...moduleScreens, ...coreScreens]));
+  const SpecScreen = $derived(specMatch?.route.component);
 </script>
 
 {#if !app.ready}
@@ -47,8 +48,7 @@
     {#if specMatch}
       {#if specMatch.route.route === "/settings"}
         <ProfileScreen mode="settings" />
-      {:else}
-        {@const SpecScreen = specMatch.route.component}
+      {:else if SpecScreen}
         <SpecScreen routeParams={specMatch.params} />
       {/if}
     {:else if parts.length === 0}

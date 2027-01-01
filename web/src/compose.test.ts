@@ -41,7 +41,7 @@ describe("Phase 5 spec-driven components & P3 fixes", () => {
     const loading = render(DashboardWidget, {
       props: { id: "w1", title: "Pipeline", variant: "chart", status: "loading" },
     });
-    expect(loading.container.querySelector('[role="region"]')).toBeTruthy();
+    expect(loading.container.querySelector('section[aria-labelledby]')).toBeTruthy();
     expect(loading.container.querySelector(".skeleton-block")).toBeTruthy();
     loading.unmount();
 

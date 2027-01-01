@@ -84,7 +84,7 @@
   });
 </script>
 
-<section class="card" role="region" aria-labelledby={titleId}>
+<section class="card" aria-labelledby={titleId}>
   <div class="card-head">
     <h2 id={titleId}>{title || t("history")}</h2>
     {#if state === "ready"}<span class="badge">{entries.length}</span>{/if}

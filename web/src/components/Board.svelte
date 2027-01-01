@@ -166,7 +166,7 @@
         <button type="button" class="ghost" onclick={clearFilters}>{t("boardClear")}</button>
       </form>
     </div>
-    <div class="spec-kanban-board" style="gap: 16px" use:kanbanBoard={{ dataset, onmoved: () => load() }}>
+    <div class="spec-kanban-board" style="gap: 16px" {@attach (node) => { const r = kanbanBoard(node, { dataset, onmoved: () => load() }); return () => r?.destroy?.(); }}>
       {#each columns as col (col.stage)}
         <section class="card spec-kanban-column" data-stage={col.stage}>
           <div class="card-body stack" style="gap: 8px">
@@ -181,6 +181,7 @@
               <div class="skeleton skeleton-block" aria-hidden="true" aria-busy="true"></div>
             {/if}
             {#each col.records as row (row.id)}
+              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
               <article class="card spec-kanban-card" role="group" tabindex="0" draggable="true" data-record-id={row.id}>
                 <a href={href("/r/" + rk + "/" + row.id)} class="spec-truncate">{fmtSpecValue(row.data[resource.titleField])}</a>
                 {#if amountField}<span class="spec-align-end spec-tabular money">{money(row)}</span>{/if}

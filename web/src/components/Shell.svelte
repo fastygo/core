@@ -42,7 +42,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="shell" use:link>
+<div class="shell" {@attach (node) => { const r = link(node); return () => r?.destroy?.(); }}>
   <aside class="sidebar"><Sidebar /></aside>
   <div class="main">
     {#if app.me?.impersonator}

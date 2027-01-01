@@ -280,6 +280,7 @@
     }, 150);
   }
   const errText = (code: string) => (code === "required" ? t("required") : code);
+  const fieldLoc = (name: string) => editLocale[name] ?? app.locale;
 </script>
 
 <svelte:window onbeforeunload={beforeUnload} />
@@ -289,16 +290,15 @@
     <fieldset class={["field", { full: full(f) }]} disabled={f.readonly} style="border:0;margin:0;padding:0;min-width:0">
       {#if f.control !== "toggle"}<label for={"in-" + f.name}>{f.label}{#if f.required} *{/if}</label>{/if}
       {#if f.translatable}
-        {@const loc = editLocale[f.name] ?? app.locale}
         <div class="row" style="gap: 4px; margin-bottom: 4px">
           {#each locales as l}
-            <button type="button" class={["sm", { primary: loc === l }]} onclick={() => (editLocale[f.name] = l)}>{l.toUpperCase()}</button>
+            <button type="button" class={["sm", { primary: fieldLoc(f.name) === l }]} onclick={() => (editLocale[f.name] = l)}>{l.toUpperCase()}</button>
           {/each}
         </div>
         {#if f.control === "textarea" || f.control === "markdown"}
-          <textarea id={"in-" + f.name} value={values[f.name]?.[loc] ?? ""} oninput={(e) => { values[f.name] = { ...(values[f.name] ?? {}), [loc]: e.currentTarget.value }; changed(); }}></textarea>
+          <textarea id={"in-" + f.name} value={values[f.name]?.[fieldLoc(f.name)] ?? ""} oninput={(e) => { values[f.name] = { ...(values[f.name] ?? {}), [fieldLoc(f.name)]: e.currentTarget.value }; changed(); }}></textarea>
         {:else}
-          <input id={"in-" + f.name} type="text" value={values[f.name]?.[loc] ?? ""} oninput={(e) => { values[f.name] = { ...(values[f.name] ?? {}), [loc]: e.currentTarget.value }; changed(); }} />
+          <input id={"in-" + f.name} type="text" value={values[f.name]?.[fieldLoc(f.name)] ?? ""} oninput={(e) => { values[f.name] = { ...(values[f.name] ?? {}), [fieldLoc(f.name)]: e.currentTarget.value }; changed(); }} />
         {/if}
       {:else if f.control === "markdown"}
         <div class="row" style="gap: 4px; margin-bottom: 4px">
