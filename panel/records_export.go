@@ -50,7 +50,7 @@ func (p *Panel) handleExport(w http.ResponseWriter, r *http.Request, s meta.Sess
 
 	isJSON := strings.HasSuffix(r.URL.Path, "/export.json")
 	// Streamed SQL path: stream directly from fastygo/server's StreamRecords cursor iterator.
-	if !isJSON && !lq.Trash && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc)) && activeCustomTab == nil {
+	if !isJSON && !lq.Trash && lq.Search == "" && (lq.Sort == "" || (lq.Sort == "id" && !lq.Desc)) && activeCustomTab == nil && !listHasDataTimestampPredicates(lq, res) {
 		sq := buildServerListQuery(r.Context(), res, lq, true)
 		if err := p.CheckTenantCollection(r.Context(), res.Dataset, res.Collection); err != nil {
 			coreErr(w, err)
@@ -119,7 +119,7 @@ func (p *Panel) handleExport(w http.ResponseWriter, r *http.Request, s meta.Sess
 	if lq.Trash {
 		all, err = p.rows(r.Context(), s, res, true)
 	} else {
-		all, err = p.queryAllServer(r.Context(), s, res, buildServerListQuery(r.Context(), res, lq, activeCustomTab == nil))
+		all, err = p.queryAllServer(r.Context(), s, res, pushedListQuery(r.Context(), res, lq, activeCustomTab == nil))
 	}
 	if err != nil {
 		coreErr(w, err)

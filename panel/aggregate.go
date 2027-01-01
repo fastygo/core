@@ -25,7 +25,8 @@ type AggregateQuery struct {
 	GroupBy string `json:"groupBy,omitempty"`
 	// GroupLimit caps the number of returned groups (0 = unlimited).
 	GroupLimit int `json:"groupLimit,omitempty"`
-	// TimeField and Interval (day, week or month) build a time series. TimeField "createdAt" uses the record creation time.
+	// TimeField and Interval (day, week or month) build a UTC time series. TimeField "createdAt" uses the record creation time.
+	// Other TimeField values read record data. Weeks are ISO weeks starting on Monday; unknown intervals default to day.
 	TimeField string `json:"timeField,omitempty"`
 	Interval  string `json:"interval,omitempty"`
 	// Filters are exact equality filters.
@@ -53,7 +54,7 @@ type AggregateResult struct {
 // pushable declarative policies to SQL aggregation (StoreAggregator or
 // fastygo/server CoreService.Aggregate) without loading rows into Go memory,
 // and falls back to exact streaming in-Go filtering for non-pushable Go-func
-// policies or time-bucketed queries.
+// policies or custom data time fields.
 type Aggregator interface {
 	Aggregate(ctx context.Context, p *Panel, s meta.Session, q AggregateQuery) (AggregateResult, error)
 }
@@ -120,7 +121,7 @@ func asFloatVal(v any) (float64, bool) {
 
 // scanAggregator routes pushable declarative policies to SQL aggregation
 // (StoreAggregator or fastygo/server CoreService.Aggregate) and falls back to
-// streaming in-Go filtering for non-pushable Go-func policies or time buckets.
+// streaming in-Go filtering for non-pushable Go-func policies or custom data time fields.
 type scanAggregator struct{}
 
 func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q AggregateQuery) (AggregateResult, error) {
@@ -189,7 +190,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	eqs = append(eqs, polEqs...)
 
 	// Fast path 1: explicit custom StoreAggregator when policy is pushable and exact.
-	if sa := p.getStoreAggregator(); sa != nil && pushable && exact && !piiFieldBlocked && !piiGroupBlocked {
+	if sa := p.getStoreAggregator(); sa != nil && pushable && exact && !piiFieldBlocked && !piiGroupBlocked && !hasSystemTimeEq(eqs) && !(q.TimeField == "" && domain.IsSystemTimeField(q.GroupBy)) {
 		sr, err := sa.Aggregate(ctx, res.Dataset, res.Collection, StoreAggregateSpec{
 			Op:           q.Op,
 			Field:        q.Field,
@@ -228,10 +229,26 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 		return out, nil
 	}
 
+	// Panel filters and policies always refer to record data. Server predicates
+	// on createdAt/updatedAt refer to system columns, so stream these queries.
+	dataTimestampEq := hasSystemTimeEq(eqs)
+
+	if q.TimeField == domain.SystemFieldCreatedAt && pushable && exact && !piiFieldBlocked && !dataTimestampEq {
+		metricOK := true
+		if q.Op != "count" {
+			_, metricOK = res.Field(q.Field)
+		}
+		if metricOK {
+			if out, ok := p.timeAggregate(ctx, s, res, q, buildWhereFilter(eqs, polPreds), money); ok {
+				return out, nil
+			}
+		}
+	}
+
 	// Fast path 2: fastygo/server SQL-pushed CoreService.Aggregate (no rows in memory).
 	// Used whenever policy is declarative+exact, no PII masking override is needed, and
 	// the query is not a time-bucketed trend.
-	canSQLAgg := pushable && exact && !piiFieldBlocked && !piiGroupBlocked && q.TimeField == ""
+	canSQLAgg := pushable && exact && !piiFieldBlocked && !piiGroupBlocked && q.TimeField == "" && !dataTimestampEq && !domain.IsSystemTimeField(q.GroupBy)
 	if canSQLAgg && q.GroupBy != "" {
 		if _, ok := res.Field(q.GroupBy); !ok {
 			canSQLAgg = false
@@ -351,7 +368,7 @@ func (scanAggregator) Aggregate(ctx context.Context, p *Panel, s meta.Session, q
 	}
 
 	// Fallback: exact streaming in-Go aggregation (used for non-pushable Go-func policies,
-	// time-bucketed trends, or PII-masked group/field projections).
+	// custom data time fields, or PII-masked group/field projections).
 	out := AggregateResult{Op: q.Op}
 	type acc struct {
 		count  int
