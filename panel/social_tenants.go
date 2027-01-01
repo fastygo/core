@@ -26,6 +26,7 @@ type socialUnion struct {
 	static     *fgauth.SocialProviders
 	callbacks  []socialCallback
 	log        *slog.Logger
+	dev        bool
 }
 
 type socialCallback struct {
@@ -73,23 +74,31 @@ func (s *SocialAuth) defaultProviders() []authconfig.SocialProvider {
 // or use Panel.Social after building the panel. Static providers take
 // precedence; tenant providers follow in tenant ID order. If two custom OIDC
 // providers share a name but use different endpoints, only the first is
-// registered.
-func TenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store) (*SocialAuth, error) {
-	return tenantSocialAuth(ctx, static, m, slog.Default())
+// registered. Pass dev as true only in development or tests to allow HTTP
+// endpoints on loopback addresses; otherwise tenant OIDC endpoints must use HTTPS.
+func TenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, dev ...bool) (*SocialAuth, error) {
+	return tenantSocialAuth(ctx, static, m, slog.Default(), len(dev) > 0 && dev[0])
 }
 
-func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, log *slog.Logger) (*SocialAuth, error) {
-	if static != nil && static.union != nil {
+func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, log *slog.Logger, dev bool) (*SocialAuth, error) {
+	if static != nil && static.union != nil && static.union.dev == dev {
 		return static, nil
 	}
 	var env func(string) string
-	u := &socialUnion{log: log}
+	u := &socialUnion{log: log, dev: dev}
 	var providers []authconfig.SocialProvider
 	if static != nil {
 		env = static.env
-		u.defaults = slices.Clone(static.config.Social.Providers)
-		u.static = static.providers
-		providers = slices.Clone(static.config.Social.Providers)
+		if static.union != nil {
+			// Rebuild the union when the panel runs in a different mode.
+			u.defaults = slices.Clone(static.union.defaults)
+			u.static = static.union.static
+			providers = slices.Clone(static.union.defaults)
+		} else {
+			u.defaults = slices.Clone(static.config.Social.Providers)
+			u.static = static.providers
+			providers = slices.Clone(static.config.Social.Providers)
+		}
 	}
 	for _, p := range providers {
 		u.addCallback(p, false)
@@ -108,7 +117,11 @@ func tenantSocialAuth(ctx context.Context, static *SocialAuth, m *meta.Store, lo
 			log.Error("skip invalid tenant auth configuration", "tenant", row.TenantID, "error", err)
 			continue
 		}
-		for _, p := range cfg.Social.Providers {
+		for i, p := range cfg.Social.Providers {
+			if errs := validateTenantSocialProvider(u.defaults, p, i, dev); len(errs) > 0 {
+				log.Warn("skip tenant social provider that violates the security policy", "tenant", row.TenantID, "provider", p.Name, "field", errs[0].Field, "reason", errs[0].Code)
+				continue
+			}
 			u.addCallback(p, true)
 			i := slices.IndexFunc(providers, func(q authconfig.SocialProvider) bool { return q.Name == p.Name })
 			if i < 0 {

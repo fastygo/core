@@ -206,7 +206,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 			}
 		}
 	}
-	merged, err := tenantSocialAuth(context.Background(), p.cfg.Social, p.meta, p.log)
+	merged, err := tenantSocialAuth(context.Background(), p.cfg.Social, p.meta, p.log, p.cfg.Dev)
 	if err != nil {
 		p.log.Error("load tenant social providers", "error", err)
 		merged = p.cfg.Social

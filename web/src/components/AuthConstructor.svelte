@@ -25,6 +25,21 @@
   let restartRequired = $state<string[]>([]);
   let loadError = $state("");
   let validationError = $state("");
+  let policyErrors = $state<Record<string, string>>({});
+
+  function setPolicyErrors(e: unknown) {
+    if (e instanceof ApiError && (e.code === "social_env_not_allowed" || e.code === "social_url_insecure")) {
+      const out: Record<string, string> = {};
+      for (const [field, code] of Object.entries(e.fieldCodes)) {
+        out[field] = t(code === "social_env_not_allowed" ? "authConstructor.socialEnvNotAllowed" : "authConstructor.socialUrlInsecure");
+      }
+      policyErrors = out;
+      return true;
+    }
+    if (e !== undefined) return false;
+    policyErrors = {};
+    return false;
+  }
   let tree = $state.raw<Record<string, string>>({});
   let paths = $state.raw<string[]>([]);
   let manifest = $state.raw<Manifest | null>(null);
@@ -63,10 +78,14 @@
     const seq = ++previewSeq;
     void api<{ restartRequired?: string[] }>("/auth-constructor/validate", { method: "POST", json: $state.snapshot(config) })
       .then((out) => {
-        if (seq === previewSeq) restartRequired = out.restartRequired ?? [];
+        if (seq === previewSeq) {
+          restartRequired = out.restartRequired ?? [];
+          setPolicyErrors(undefined);
+        }
       })
-      .catch(() => {
-        // The export preview reports validation errors.
+      .catch((e) => {
+        if (seq === previewSeq) setPolicyErrors(e);
+        // The export preview reports other validation errors.
       });
     try {
       const out = await api<{ tree: Record<string, string>; paths: string[]; manifest: Manifest }>("/auth-constructor/export", {
@@ -105,7 +124,8 @@
       toast(t("authConstructor.saved"));
       await preview();
     } catch (e) {
-      if (e instanceof ApiError && e.code === "validation") validationError = e.message;
+      if (setPolicyErrors(e)) validationError = "";
+      else if (e instanceof ApiError && e.code === "validation") validationError = e.message;
       else toast(e instanceof Error ? e.message : String(e), true);
     }
   }
@@ -197,7 +217,17 @@
     <p class="muted" data-auth-temporary>{t("authConstructor.temporary")}</p>
     <p class="muted">{t("authConstructor.secretsNote")}</p>
     <p class="muted">{t("authConstructor.socialCallbackNote")}</p>
+    <p class="muted">{t("authConstructor.socialPolicyNote")}</p>
     {#if validationError}<div class="card empty" role="alert" data-auth-error>{validationError}</div>{/if}
+    {#if Object.keys(policyErrors).length > 0}
+      <div class="card empty" role="alert" data-auth-social-policy>
+        <ul>
+          {#each Object.entries(policyErrors) as [path, message] (path)}
+            <li data-auth-policy-field={path}>{t("authConstructor.provider")} {Number(path.split(".")[2]) + 1}, {label(path)}: {message}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     <div class="auth-constructor-grid">
       <form class="stack" onsubmit={(e) => { e.preventDefault(); save(); }}>
         {#each sections() as name (name)}
@@ -224,6 +254,9 @@
                         </div>
                       {:else}
                         {@render field(provider, f, (sectionDef(name).properties?.providers?.items?.properties?.[f] ?? {}), "social.providers." + i + "." + f)}
+                      {/if}
+                      {#if policyErrors["social.providers." + i + "." + f]}
+                        <p class="error" data-auth-provider-error={f}>{policyErrors["social.providers." + i + "." + f]}</p>
                       {/if}
                     {/each}
                     <div><button type="button" data-auth-remove-provider={i} onclick={() => removeProvider(i)}>{t("authConstructor.removeProvider")}</button></div>

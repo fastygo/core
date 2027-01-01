@@ -109,6 +109,9 @@ func (p *Panel) handleAuthConstructorValidate(w http.ResponseWriter, r *http.Req
 		writeAuthConfigError(w, err)
 		return
 	}
+	if p.writeTenantSocialPolicyError(w, cfg) {
+		return
+	}
 	canonical, err := config.Marshal(cfg)
 	if err != nil {
 		writeAuthConfigError(w, err)
@@ -124,6 +127,9 @@ func (p *Panel) handleAuthConstructorSave(w http.ResponseWriter, r *http.Request
 	cfg, _, err := readAuthConfigBody(w, r)
 	if err != nil {
 		writeAuthConfigError(w, err)
+		return
+	}
+	if p.writeTenantSocialPolicyError(w, cfg) {
 		return
 	}
 	if err := p.validateTenantSocialCallbacks(cfg); err != nil {

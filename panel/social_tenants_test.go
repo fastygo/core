@@ -26,8 +26,8 @@ type tenantSocialFixture struct {
 
 func newTenantSocialFixture(t *testing.T) *tenantSocialFixture {
 	t.Helper()
-	t.Setenv("FASTYGO_TEST_IDP_ID", "test-client")
-	t.Setenv("FASTYGO_TEST_IDP_SECRET", "test-secret")
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_IDP_ID", "test-client")
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET", "test-secret")
 	f := &tenantSocialFixture{t: t, m: openMeta(t, ":memory:"), a: newFakeOAuth(t), b: newFakeOAuth(t)}
 	f.cfg = panel.Config{
 		Dev: true,
@@ -38,6 +38,14 @@ func newTenantSocialFixture(t *testing.T) *tenantSocialFixture {
 		},
 	}
 	return f
+}
+
+// tenantProvider is a provider whose credentials use the tenant namespace.
+func (f *tenantSocialFixture) tenantProvider(idp *fakeOAuth, name string) authconfig.SocialProvider {
+	p := idp.provider(name)
+	p.ClientIDEnv = "FASTYGO_AUTH_SOCIAL_TEST_IDP_ID"
+	p.ClientSecretEnv = "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET"
+	return p
 }
 
 func (f *tenantSocialFixture) saved(tenant string, link bool, providers ...authconfig.SocialProvider) {
@@ -108,13 +116,13 @@ func startTenantConnect(t *testing.T, c *client, idp *fakeOAuth, provider string
 }
 
 func builtinTenantProvider(name string) authconfig.SocialProvider {
-	return authconfig.SocialProvider{Name: name, Kind: "builtin", ClientIDEnv: "FASTYGO_TEST_IDP_ID", ClientSecretEnv: "FASTYGO_TEST_IDP_SECRET", Scopes: []string{}}
+	return authconfig.SocialProvider{Name: name, Kind: "builtin", ClientIDEnv: "FASTYGO_AUTH_SOCIAL_TEST_IDP_ID", ClientSecretEnv: "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET", Scopes: []string{}}
 }
 
 func TestTenantSocialProvidersAreIsolated(t *testing.T) {
 	f := newTenantSocialFixture(t)
-	alpha := f.a.provider("alpha")
-	beta := f.b.provider("beta")
+	alpha := f.tenantProvider(f.a, "alpha")
+	beta := f.tenantProvider(f.b, "beta")
 	beta.RedirectURL = "http://example.com/admin/api/auth/social/beta/callback"
 	f.saved(meta.DefaultTenant, false, alpha)
 	f.saved("beta", false, beta)
@@ -166,7 +174,7 @@ func TestTenantSocialProvidersAreIsolated(t *testing.T) {
 
 func TestTenantSocialCrossTenantCallbackRejected(t *testing.T) {
 	f := newTenantSocialFixture(t)
-	p := f.a.provider("shared")
+	p := f.tenantProvider(f.a, "shared")
 	p.RedirectURL = "http://example.com/admin/api/auth/social/shared/callback"
 	// Identical configurations ensure that only the tenant binding distinguishes
 	// the two tenants, which share one Host.
@@ -194,21 +202,21 @@ func TestTenantSocialCrossTenantCallbackRejected(t *testing.T) {
 
 func TestTenantSocialLinkByVerifiedEmail(t *testing.T) {
 	f := newTenantSocialFixture(t)
-	p := f.a.provider("shared")
+	p := f.tenantProvider(f.a, "shared")
 	static := adminityRuntimeConfig()
 	static.Social.Providers = []authconfig.SocialProvider{p}
 	static.Social.LinkByVerifiedEmail = true
 	var err error
 	f.cfg.Social, err = panel.NewSocialAuth(static, func(k string) string {
-		return map[string]string{"FASTYGO_TEST_IDP_ID": "test-client", "FASTYGO_TEST_IDP_SECRET": "test-secret"}[k]
+		return map[string]string{"FASTYGO_AUTH_SOCIAL_TEST_IDP_ID": "test-client", "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET": "test-secret"}[k]
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The process environment has no matching credentials: the panel must use
 	// the lookup supplied to NewSocialAuth.
-	t.Setenv("FASTYGO_TEST_IDP_ID", "")
-	t.Setenv("FASTYGO_TEST_IDP_SECRET", "")
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_IDP_ID", "")
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET", "")
 	f.start()
 
 	f.login()
@@ -273,12 +281,12 @@ func TestTenantSocialLinkByVerifiedEmail(t *testing.T) {
 
 func TestTenantSocialCustomOIDCRequiresRestart(t *testing.T) {
 	f := newTenantSocialFixture(t)
-	base := f.a.provider("static")
+	base := f.tenantProvider(f.a, "static")
 	static := adminityRuntimeConfig()
 	static.Social.Providers = []authconfig.SocialProvider{base}
 	var err error
 	f.cfg.Social, err = panel.NewSocialAuth(static, func(k string) string {
-		return map[string]string{"FASTYGO_TEST_IDP_ID": "test-client", "FASTYGO_TEST_IDP_SECRET": "test-secret"}[k]
+		return map[string]string{"FASTYGO_AUTH_SOCIAL_TEST_IDP_ID": "test-client", "FASTYGO_AUTH_SOCIAL_TEST_IDP_SECRET": "test-secret"}[k]
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -288,7 +296,7 @@ func TestTenantSocialCustomOIDCRequiresRestart(t *testing.T) {
 	expectSocialButtons(t, f.c, "static")
 
 	tenantSwitch(t, f.c, "beta")
-	p := f.b.provider("custom")
+	p := f.tenantProvider(f.b, "custom")
 	cfg := adminityRuntimeConfig()
 	cfg.Social.Providers = []authconfig.SocialProvider{p}
 	check := func(c *client, method, path string, body any, want string) {
@@ -353,11 +361,11 @@ func TestTenantSocialCustomOIDCRequiresRestart(t *testing.T) {
 
 func TestTenantSocialMissingCredentialsDoNotStopStartup(t *testing.T) {
 	f := newTenantSocialFixture(t)
-	missing := f.a.provider("aaa")
-	missing.ClientSecretEnv = "FASTYGO_TEST_MISSING_SECRET"
-	t.Setenv("FASTYGO_TEST_MISSING_SECRET", "")
+	missing := f.tenantProvider(f.a, "aaa")
+	missing.ClientSecretEnv = "FASTYGO_AUTH_SOCIAL_TEST_MISSING_SECRET"
+	t.Setenv("FASTYGO_AUTH_SOCIAL_TEST_MISSING_SECRET", "")
 	f.saved(meta.DefaultTenant, false, missing)
-	f.saved("beta", false, f.b.provider("beta"))
+	f.saved("beta", false, f.tenantProvider(f.b, "beta"))
 	f.start()
 	f.login()
 	tenantSwitch(t, f.c, "beta")

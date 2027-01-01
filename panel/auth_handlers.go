@@ -72,6 +72,7 @@ func (p *Panel) tenantAuthConfig(ctx context.Context, tenant string) (authconfig
 		if cfg, err = authconfig.Load([]byte(raw)); err != nil {
 			return authconfig.Config{}, err
 		}
+		cfg.Social.Providers = filterTenantSocial(p.cfg.Social.defaultProviders(), cfg.Social.Providers, p.cfg.Dev)
 	}
 	if c.tenants == nil {
 		c.tenants = map[string]authconfig.Config{}
@@ -164,9 +165,7 @@ func (p *Panel) newAuthHandlers() *handlers.Handlers {
 			}
 		},
 	}
-	if p.startupSocial != nil && p.startupSocial.env != nil {
-		hooks.SocialEnv = p.startupSocial.env
-	}
+	hooks.SocialEnv = p.socialEnv
 	// Password changes use Laravel Go directly unless a custom account provider applies.
 	if !(p.cfg.Account == nil && p.cfg.Users != nil) {
 		hooks.ChangePassword = p.changePassword
