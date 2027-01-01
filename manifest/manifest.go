@@ -36,7 +36,7 @@ func Validate(doc []byte) []error {
 	var errs []error
 	fail := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	allowed := map[string]bool{"$schema": true, "manifestVersion": true, "name": true, "version": true, "entities": true,
-		"workflows": true, "screens": true, "i18n": true, "icons": true, "fieldPolicies": true, "fieldPresentations": true, "mcpTools": true}
+		"workflows": true, "screens": true, "lazyScreens": true, "i18n": true, "icons": true, "fieldPolicies": true, "fieldPresentations": true, "mcpTools": true}
 	for k := range m {
 		if !allowed[k] {
 			fail("unknown property %q", k)
@@ -117,6 +117,23 @@ func Validate(doc []byte) []error {
 		} else if name != "" && !strings.HasPrefix(s, "design/modules/"+name+"/") {
 			fail("screens[%d]: %q is outside design/modules/%s/", i, s, name)
 		}
+	}
+	seenLazy := map[string]bool{}
+	for i, v := range list("lazyScreens") {
+		s, ok := v.(string)
+		found := false
+		screens, _ := m["screens"].([]any)
+		for _, candidate := range screens {
+			if ok && candidate == s {
+				found = true
+			}
+		}
+		if !ok || !found {
+			fail("lazyScreens[%d]: must be a screen path listed in screens", i)
+		} else if seenLazy[s] {
+			fail("lazyScreens[%d]: duplicate screen %q", i, s)
+		}
+		seenLazy[s] = true
 	}
 	for i, v := range list("fieldPolicies") {
 		o := obj("fieldPolicies", i, v, "dataset", "collection", "fields")

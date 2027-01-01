@@ -48,6 +48,10 @@
     {#if specMatch}
       {#if specMatch.route.route === "/settings"}
         <ProfileScreen mode="settings" />
+      {:else if specMatch.route.load}
+        {#key specMatch.route.load}
+          <Lazy load={specMatch.route.load} props={{ routeParams: specMatch.params }} />
+        {/key}
       {:else if SpecScreen}
         <SpecScreen routeParams={specMatch.params} />
       {/if}

@@ -55,6 +55,12 @@
       "type": "array",
       "items": {"type": "string", "pattern": "^design/modules/[a-z][a-z0-9-]*/[^/]+\\.json$"}
     },
+    "lazyScreens": {
+      "type": "array",
+      "description": "Subset of screens that are loaded on demand when their route is opened.",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^design/modules/[a-z][a-z0-9-]*/[^/]+\\.json$"}
+    },
     "fieldPolicies": {
       "type": "array",
       "items": {

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compileManifestScreens, validateGeneratedScreens, validateSpecAgainstContract, type PanelContract } from "./svelte-emitter";
+import { compileManifestScreens, compileManifestsScreens, validateGeneratedScreens, validateSpecAgainstContract, type PanelContract } from "./svelte-emitter";
 
 const contract: PanelContract = {
   version: 1,
@@ -90,4 +90,46 @@ test("build fails on an invalid contract or a mismatched screen", () => {
   const second = build();
   expect(second.exitCode).not.toBe(0);
   expect(second.stderr.toString()).toContain("Invalid panel contract");
+});
+
+test("lazyScreens emits validated dynamic imports for single and multiple manifests", () => {
+  const second = { ...detail(), id: "board", route: "/r/shop/board", customRoute: true };
+  const f = setup([detail(), second]);
+  const m = JSON.parse(readFileSync(f.manifest, "utf8"));
+  m.name = "shop";
+  m.lazyScreens = [m.screens[0]];
+  writeFileSync(f.manifest, JSON.stringify(m));
+
+  const otherDir = join(dir, "design", "modules", "other");
+  mkdirSync(otherDir, { recursive: true });
+  const otherScreen = "design/modules/other/other.json";
+  writeFileSync(join(dir, otherScreen), JSON.stringify({ ...detail(), id: "other", route: "/d/other", customRoute: true }));
+  const other = join(otherDir, "manifest.json");
+  writeFileSync(other, JSON.stringify({ name: "other", screens: [otherScreen], lazyScreens: [otherScreen] }));
+
+  compileManifestScreens(f.manifest, f.out, false, f.cp);
+  const registryPath = join(f.out, "registry.ts");
+  const registry = readFileSync(registryPath, "utf8");
+  expect(registry).toContain('const loadOrdersScreen = () => import("./OrdersScreen.svelte");');
+  expect(registry).toContain("load: loadOrdersScreen");
+  expect(registry).not.toContain("import OrdersScreen from");
+  expect(registry).toContain('import BoardScreen from "./BoardScreen.svelte";');
+  expect(compileManifestScreens(f.manifest, f.out, true, f.cp).diffs).toEqual([]);
+
+  const multi = join(dir, "multi");
+  compileManifestsScreens([f.manifest, other], multi, false, f.cp);
+  const combined = readFileSync(join(multi, "registry.ts"), "utf8");
+  expect(combined).toContain("load: loadOrdersScreen");
+  expect(combined).toContain("load: loadOtherScreen");
+  expect(combined).toContain("component: BoardScreen");
+
+  writeFileSync(registryPath, registry.replace('import("./OrdersScreen.svelte")', 'import("./Missing.svelte")'));
+  expect(validateGeneratedScreens(f.out, ["OrdersScreen.svelte"], contract).some((e) => e.includes("generated registry does not import this screen"))).toBe(true);
+  writeFileSync(registryPath, registry.replace("load: loadOrdersScreen", "load: loadBoardScreen"));
+  expect(validateGeneratedScreens(f.out, ["OrdersScreen.svelte"], contract).some((e) => e.includes("generated registry route does not match"))).toBe(true);
+
+  m.lazyScreens = ["design/modules/shop/unknown.json"];
+  writeFileSync(f.manifest, JSON.stringify(m));
+  expect(() => compileManifestScreens(f.manifest, f.out)).toThrow("is not listed in screens");
+  expect(() => compileManifestsScreens([f.manifest, other], multi)).toThrow("is not listed in screens");
 });

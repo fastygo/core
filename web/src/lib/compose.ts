@@ -6,11 +6,13 @@ import { app, t, toast, formatDateTime } from "./state.svelte";
 import { formatMoney } from "./money";
 import { isDateOnly } from "./temporal";
 
-export interface SpecRoute {
+export type SpecRoute = {
   id: string;
   route: string;
-  component: Component<{ routeParams?: Record<string, string> }>;
-}
+} & (
+  | { component: Component<{ routeParams?: Record<string, string> }>; load?: never }
+  | { component?: never; load: () => Promise<{ default: Component<{ routeParams?: Record<string, string> }> }> }
+);
 
 export function matchSpecRoute(
   path: string,

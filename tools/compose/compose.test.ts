@@ -481,3 +481,16 @@ describe("tools/compose multi-manifest composition", () => {
     }
   });
 });
+
+test("core form screen loads the form and its editor on demand", () => {
+  const dir = mkdtempSync(join(tmpdir(), "compose-form-"));
+  try {
+    compileCoreScreens(join(specsDir, "screens"), dir);
+    const form = readFileSync(join(dir, "FormScreen.svelte"), "utf8");
+    expect(form).toContain('const loadForm = () => import("../components/Form.svelte");');
+    expect(form).toContain("<Lazy load={loadForm} props={{ dataset, collection, id }} />");
+    expect(form).not.toContain('import Form from');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
