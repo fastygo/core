@@ -108,6 +108,13 @@ func (p *Panel) sensitiveRoute(w http.ResponseWriter, r *http.Request, s Session
 			return false
 		}
 		return p.RequireConfirmation(w, r, s)
+	case "/api/auth-constructor":
+		if method == http.MethodPut {
+			if !p.requireAuthConstructorAdmin(w, s) {
+				return false
+			}
+			return p.RequireConfirmation(w, r, s)
+		}
 	case "/api/pii/unflag":
 		return p.requirePIIAdmin(w, r, s)
 	case "/api/profile/two-factor/disable", "/api/profile/two-factor/recovery-codes":

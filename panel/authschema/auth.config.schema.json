@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fastygo/auth/blob/main/schema/auth.config.schema.json",
+  "title": "fastygo/auth configuration (auth.config.json)",
+  "description": "Shared configuration of the AdminitY auth builder and the fastygo/auth CLI. Only features of Laravel Go v0.7.0 and fastygo/auth A1/A2 are described.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "default": 1
+    },
+    "login": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "identifier": {
+          "type": "string",
+          "enum": [
+            "email",
+            "emailOrName"
+          ],
+          "default": "emailOrName",
+          "description": "emailOrName: fastygo/auth Users.FindForLogin matches email, then name. email: email only."
+        }
+      }
+    },
+    "remember": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer remember-me. When false, hosts must not pass remember=true to auth.Attempt."
+        },
+        "lifetimeDays": {
+          "type": "integer",
+          "default": 400,
+          "description": "auth.Session.RememberFor; default 400 days, the longest browsers allow.",
+          "minimum": 1,
+          "maximum": 400
+        }
+      }
+    },
+    "throttle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "loginPerMinute": {
+          "type": "integer",
+          "default": 5,
+          "description": "auth.Attempt default limit: rate.PerMinute(5).",
+          "minimum": 1
+        },
+        "twoFactorPerMinute": {
+          "type": "integer",
+          "const": 5,
+          "default": 5,
+          "description": "Fixed in Laravel Go v0.7.0 (two-factor code checks, rate.PerMinute(5))."
+        }
+      }
+    },
+    "passwordConfirmation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "withinMinutes": {
+          "type": "integer",
+          "default": 180,
+          "description": "auth.RequirePassword default window: 3 hours.",
+          "minimum": 1
+        }
+      }
+    },
+    "idleTimeout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minutes": {
+          "type": "integer",
+          "default": 0,
+          "description": "Panel idle timeout checked by fastygo/core; 0 disables it.",
+          "minimum": 0
+        }
+      }
+    },
+    "devSeed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Dev user admin / admin@123. Also requires FASTYGO_AUTH_DEV_SEED=1 and APP_ENV other than production."
+        }
+      }
+    },
+    "twoFactor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Laravel Go two-factor authentication; needs users.two_factor."
+        }
+      }
+    },
+    "emailVerification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Laravel Go email verification; needs users.email_verified_at."
+        },
+        "linkLifetimeMinutes": {
+          "type": "integer",
+          "const": 60,
+          "default": 60,
+          "description": "Fixed in Laravel Go v0.7.0 (verificationLifetime = 1 hour)."
+        }
+      }
+    },
+    "passwordReset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Laravel Go password reset links."
+        },
+        "linkLifetimeMinutes": {
+          "type": "integer",
+          "const": 60,
+          "default": 60,
+          "description": "Fixed in Laravel Go v0.7.0 (resetLifetime = 1 hour)."
+        }
+      }
+    },
+    "apiTokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "A2 token guard over api_tokens."
+        },
+        "defaultScopes": {
+          "type": "array",
+          "default": [
+            "records.read"
+          ],
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "records.read",
+              "records.write",
+              "modules.call"
+            ]
+          },
+          "description": "Scopes of a token issued without an explicit list. pii.read is never a default."
+        },
+        "defaultExpiryDays": {
+          "type": "integer",
+          "default": 0,
+          "description": "Days until expires_at for new tokens; 0 means no expiry.",
+          "minimum": 0
+        },
+        "tenantColumn": {
+          "type": "boolean",
+          "default": false,
+          "description": "api_tokens.tenant_id exists (migration 2027_01_01_000001_add_auth_columns); maps to TokenGuardOptions.TenantColumn."
+        },
+        "revokedColumn": {
+          "type": "boolean",
+          "default": false,
+          "description": "api_tokens.revoked_at exists (same migration); maps to TokenGuardOptions.RevokedColumn."
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "cookie",
+            "file",
+            "database",
+            "redis",
+            "memory"
+          ],
+          "default": "cookie",
+          "description": "SESSION_DRIVER, default cookie."
+        },
+        "lifetimeMinutes": {
+          "type": "integer",
+          "default": 120,
+          "description": "SESSION_LIFETIME, default 120 minutes.",
+          "minimum": 1
+        },
+        "expireOnClose": {
+          "type": "boolean",
+          "default": false,
+          "description": "SESSION_EXPIRE_ON_CLOSE, default false."
+        }
+      }
+    },
+    "hash": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string",
+          "const": "bcrypt",
+          "default": "bcrypt",
+          "description": "Laravel Go v0.7.0 hash package uses bcrypt."
+        },
+        "rounds": {
+          "type": "integer",
+          "default": 12,
+          "description": "BCRYPT_ROUNDS, default 12; bcrypt accepts 4 to 31.",
+          "minimum": 4,
+          "maximum": 31
+        }
+      }
+    },
+    "social": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Laravel Go auth/social login. The starter users table has provider and external_id columns for the provider name and provider user id. Users.ResolveSocialUser writes this mapping.",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "clientIdEnv",
+              "clientSecretEnv"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+                "description": "google, github, microsoft, or a custom provider from laravel.Options.SocialProviders."
+              },
+              "clientIdEnv": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                "description": "Name of the environment variable holding the client id. Never the value."
+              },
+              "clientSecretEnv": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                "description": "Name of the environment variable holding the client secret. Never the value."
+              },
+              "redirectUrl": {
+                "type": "string",
+                "default": "",
+                "description": "Callback URL or path; empty means /auth/{provider}/callback."
+              },
+              "scopes": {
+                "type": "array",
+                "default": [],
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "builtin: extra scopes alongside provider defaults (social.Options.Scopes). oidc: scopes asked for on every login (social.OAuth2.Scopes); empty means openid, email, profile."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "builtin",
+                  "oidc"
+                ],
+                "description": "builtin: google, github, microsoft. oidc: custom social.OAuth2 provider with explicit endpoints; inferred from name when omitted."
+              },
+              "issuer": {
+                "type": "string",
+                "default": "",
+                "description": "Optional OpenID Connect issuer, documentation only. Laravel Go v0.7.0 has no discovery."
+              },
+              "authorizeUrl": {
+                "type": "string",
+                "default": "",
+                "description": "social.OAuth2.AuthorizeURL Required for kind oidc, absolute http(s) URL."
+              },
+              "tokenUrl": {
+                "type": "string",
+                "default": "",
+                "description": "social.OAuth2.TokenURL Required for kind oidc, absolute http(s) URL."
+              },
+              "userinfoUrl": {
+                "type": "string",
+                "default": "",
+                "description": "User info endpoint read with social.UserInfo. Required for kind oidc, absolute http(s) URL."
+              }
+            }
+          }
+        },
+        "linkByVerifiedEmail": {
+          "type": "boolean",
+          "default": false,
+          "description": "Link a social login to an existing local account with the same email, only when the provider reports the email as verified."
+        }
+      }
+    }
+  },
+  "required": [
+    "version"
+  ]
+}

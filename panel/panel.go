@@ -365,6 +365,7 @@ func (p *Panel) routes() {
 	p.api("GET "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
 	p.api("POST "+base+"/api/plugins/ext/{name}", p.handleExtPlugin)
 	p.registerAdminRoutes(base)
+	p.registerAuthConstructorRoutes(base)
 	p.registerPluginRoutes(base)
 
 	m.HandleFunc(base, p.serveUI)

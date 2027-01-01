@@ -9,6 +9,7 @@
   const loadCustomDashboard = () => import("./components/CustomDashboard.svelte");
   const loadCustomPage = () => import("./components/CustomPage.svelte");
   const loadAppearance = () => import("./components/Appearance.svelte");
+  const loadAuthConstructor = () => import("./components/AuthConstructor.svelte");
   import { app, loadMe, loadMeta, t } from "./lib/state.svelte";
   import { router, navigate } from "./lib/router.svelte";
   import { applyTheme, getTheme, watchSystemTheme } from "./lib/prefs";
@@ -68,6 +69,8 @@
       <Lazy load={loadCustomPage} props={{ slug: parts[1] }} />
     {:else if parts[0] === "appearance"}
       <Lazy load={loadAppearance} />
+    {:else if parts[0] === "auth-constructor"}
+      <Lazy load={loadAuthConstructor} />
     {:else}
       <div class="card empty">{t("empty")}</div>
     {/if}
