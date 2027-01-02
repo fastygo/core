@@ -26,6 +26,8 @@ type client struct {
 
 	user, pass string
 	noConfirm  bool
+	// raw sends writes exactly as given, without the tenant and If-Match headers a current UI adds.
+	raw bool
 }
 
 func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
@@ -92,6 +94,9 @@ func (c *client) send(method, path string, body any) (*httptest.ResponseRecorder
 	}
 	if c.csrf != "" {
 		req.Header.Set("X-CSRF-Token", c.csrf)
+	}
+	if !c.raw && c.user != "" && method != "GET" && method != "HEAD" {
+		c.addUIPreconditions(req)
 	}
 	rec := httptest.NewRecorder()
 	c.h.ServeHTTP(rec, req)

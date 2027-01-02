@@ -18,12 +18,13 @@ import (
 )
 
 type scopedFixture struct {
-	t      *testing.T
-	svc    *service.CoreService
-	p      *Panel
-	h      http.Handler
-	cookie *http.Cookie
-	csrf   string
+	t        *testing.T
+	svc      *service.CoreService
+	p        *Panel
+	h        http.Handler
+	cookie   *http.Cookie
+	csrf     string
+	tenantID string
 }
 
 func newScopedFixture(t *testing.T) *scopedFixture {
@@ -58,7 +59,7 @@ func newScopedFixture(t *testing.T) *scopedFixture {
 	if err := p.SeedRoles(ctx); err != nil {
 		t.Fatal(err)
 	}
-	f := &scopedFixture{t: t, svc: svc, p: p, h: h}
+	f := &scopedFixture{t: t, svc: svc, p: p, h: h, tenantID: "alpha"}
 	req := httptest.NewRequest(http.MethodPost, "/admin/api/auth/login", strings.NewReader(`{"username":"admin","password":"admin@123"}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -87,6 +88,9 @@ func (f *scopedFixture) do(method, path string, body []byte, contentType string)
 	if f.csrf != "" {
 		req.Header.Set("X-CSRF-Token", f.csrf)
 	}
+	if method != "GET" && method != "HEAD" {
+		req.Header.Set("X-Adminity-Tenant", f.tenantID)
+	}
 	w := httptest.NewRecorder()
 	f.h.ServeHTTP(w, req)
 	return w
@@ -94,6 +98,7 @@ func (f *scopedFixture) do(method, path string, body []byte, contentType string)
 
 func (f *scopedFixture) tenant(id string) {
 	f.t.Helper()
+	f.tenantID = id
 	if w := f.do("POST", "/admin/api/tenant", []byte(`{"id":"`+id+`"}`), "application/json"); w.Code != 200 {
 		f.t.Fatalf("switch tenant: %d %s", w.Code, w.Body)
 	}

@@ -11,6 +11,7 @@
   const loadAppearance = () => import("./components/Appearance.svelte");
   const loadAuthConstructor = () => import("./components/AuthConstructor.svelte");
   import { app, loadMe, loadMeta, t } from "./lib/state.svelte";
+  import { staleNoticeKey } from "./lib/api";
   import { router, navigate } from "./lib/router.svelte";
   import { applyTheme, getTheme, watchSystemTheme } from "./lib/prefs";
   import { matchSpecRoute } from "./lib/compose";
@@ -21,6 +22,13 @@
     (async () => {
       if (await loadMe()) {
         try { await loadMeta(); } catch {}
+        try {
+          const notice = sessionStorage.getItem(staleNoticeKey);
+          if (notice) {
+            sessionStorage.removeItem(staleNoticeKey);
+            app.toasts.push({ id: Date.now(), text: t(notice), error: true });
+          }
+        } catch {}
         if (router.path === "/login") navigate("/", true);
       } else if (router.path !== "/login" && !router.path.startsWith("/reset-password/") && router.path !== "/two-factor-challenge") {
         navigate("/login", true);

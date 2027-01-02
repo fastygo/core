@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
 	"sort"
@@ -225,13 +226,22 @@ func (p *Panel) registerAdminRoutes(base string) {
 				"name":     u["name"],
 				"role":     u["role"],
 				"roles":    meta.SplitRoles(u["role"]),
+				"etag":     meta.UserETag(u["username"], u["name"], u["role"]),
 			})
+		}
+		type roleView struct {
+			meta.Role
+			ETag string `json:"etag"`
+		}
+		views := make([]roleView, 0, len(roles))
+		for _, role := range roles {
+			views = append(views, roleView{Role: role, ETag: meta.RoleETag(role)})
 		}
 		plugins := []string{}
 		for _, pl := range p.plugins() {
 			plugins = append(plugins, pl.Name)
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"roles": roles, "resources": keys, "operations": Operations, "users": users, "plugins": plugins})
+		writeJSON(w, http.StatusOK, map[string]any{"roles": views, "resources": keys, "operations": Operations, "users": users, "plugins": plugins})
 	})
 	p.api("PUT "+base+"/api/roles/{name}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.requireAdmin(w, s) {
@@ -254,11 +264,20 @@ func (p *Panel) registerAdminRoutes(base string) {
 		if name == "admin" {
 			body.Grants = map[string][]string{"*": {"*"}}
 		}
-		if err := p.meta.PutRole(r.Context(), body); err != nil {
+		etag, err := p.meta.PutRoleChecked(r.Context(), body, ifMatch(r))
+		if errors.Is(err, meta.ErrPrecondition) {
+			writeErr(w, http.StatusConflict, "version_conflict", "This role was changed since the page was loaded. Reload and try again.")
+			return
+		}
+		if err != nil {
 			coreErr(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, body)
+		w.Header().Set("ETag", "\""+etag+"\"")
+		writeJSON(w, http.StatusOK, struct {
+			meta.Role
+			ETag string `json:"etag"`
+		}{body, etag})
 	})
 	p.api("DELETE "+base+"/api/roles/{name}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.requireAdmin(w, s) {
@@ -303,10 +322,17 @@ func (p *Panel) registerAdminRoutes(base string) {
 				return
 			}
 		}
-		if err := p.meta.PutUser(r.Context(), r.PathValue("username"), body.Name, joined); err != nil {
+		username := r.PathValue("username")
+		etag, err := p.meta.PutUserIfMatch(r.Context(), username, body.Name, joined, ifMatch(r))
+		if errors.Is(err, meta.ErrPrecondition) {
+			writeErr(w, http.StatusConflict, "version_conflict", "This user was changed since the page was loaded. Reload and try again.")
+			return
+		}
+		if err != nil {
 			coreErr(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "role": joined, "roles": names})
+		w.Header().Set("ETag", "\""+etag+"\"")
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "role": joined, "roles": names, "etag": etag})
 	})
 }

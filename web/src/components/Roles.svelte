@@ -1,16 +1,24 @@
 <script lang="ts">
-  import { api } from "../lib/api";
+  import { api, ApiError, staleNoticeKey } from "../lib/api";
   import { t, toast } from "../lib/state.svelte";
 
-  type Role = { name: string; label: string; grants: Record<string, string[]> };
+  type Role = { name: string; label: string; grants: Record<string, string[]>; etag?: string };
   let roles = $state<Role[]>([]);
   let resources = $state<string[]>([]);
   let operations = $state<string[]>([]);
-  let users = $state<{ username: string; name: string; role: string; roles?: string[] }[]>([]);
+  let users = $state<{ username: string; name: string; role: string; roles?: string[]; etag?: string }[]>([]);
   let plugins = $state<string[]>([]);
   let current = $state<string>("");
   let newRole = $state("");
   let error = $state("");
+
+  // A stale roles page must not overwrite a concurrent change: reload and say why.
+  function staleConflict(e: unknown): boolean {
+    if (!(e instanceof ApiError) || e.status !== 409 || e.code !== "version_conflict") return false;
+    try { sessionStorage.setItem(staleNoticeKey, "staleChangeReload"); } catch {}
+    window.location.reload();
+    return true;
+  }
 
   async function load() {
     try {
@@ -43,10 +51,11 @@
     if (set.has(op)) set.delete(op); else set.add(op);
     grants[key] = [...set];
     try {
-      await api("/roles/" + role.name, { method: "PUT", json: { label: role.label, grants } });
+      await api("/roles/" + role.name, { method: "PUT", json: { label: role.label, grants }, headers: role.etag ? { "If-Match": '"' + role.etag + '"' } : {} });
       toast(t("saved"));
       await load();
     } catch (e) {
+      if (staleConflict(e)) return;
       toast(e instanceof Error ? e.message : String(e), true);
     }
   }
@@ -65,15 +74,16 @@
     if (u.roles?.length) return u.roles;
     return u.role ? u.role.split(",").map((s) => s.trim()).filter(Boolean) : [];
   }
-  async function toggleUserRole(u: { username: string; name: string; role: string; roles?: string[] }, rName: string) {
+  async function toggleUserRole(u: { username: string; name: string; role: string; roles?: string[]; etag?: string }, rName: string) {
     const cur = userRoles(u);
     const next = cur.includes(rName) ? cur.filter((x) => x !== rName) : [...cur, rName];
     if (!next.length) return;
     try {
-      await api("/users/" + u.username, { method: "PUT", json: { name: u.name, roles: next } });
+      await api("/users/" + u.username, { method: "PUT", json: { name: u.name, roles: next }, headers: u.etag ? { "If-Match": '"' + u.etag + '"' } : {} });
       toast(t("saved"));
       await load();
     } catch (e) {
+      if (staleConflict(e)) return;
       toast(e instanceof Error ? e.message : String(e), true);
     }
   }

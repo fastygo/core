@@ -4,7 +4,7 @@
   import { localizeLabel, localizeValue } from "../lib/i18n";
   import Dialog from "./Dialog.svelte";
   import { listFilterFields } from "../lib/filters";
-  import { api, ApiError, base, download, key, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
+  import { api, ApiError, base, displayedTenantId, staleNoticeKey, download, key, type Field, type Resource, type ResourceAction, type Row } from "../lib/api";
   import { formatMoneyTotal } from "../lib/money";
   import { app, t, toast, can, loadMeta , formatDateTime } from "../lib/state.svelte";
   import { router, navigate, href } from "../lib/router.svelte";
@@ -209,6 +209,13 @@
     await download("/resources/" + rk + "/export.xlsx?" + p.toString(), collection + ".xlsx");
   }
 
+  function importHeaders(): Record<string, string> {
+    const h: Record<string, string> = {};
+    if (app.me?.csrf) h["X-CSRF-Token"] = app.me.csrf;
+    if (displayedTenantId()) h["X-Adminity-Tenant"] = displayedTenantId();
+    return h;
+  }
+
   async function runImport(dryRun: boolean) {
     if (!importFile) return;
     importing = true;
@@ -220,10 +227,15 @@
       const res = await fetch(base + "/api/resources/" + rk + "/import.csv", {
         method: "POST",
         credentials: "same-origin",
-        headers: app.me?.csrf ? { "X-CSRF-Token": app.me.csrf } : {},
+        headers: importHeaders(),
         body: fd,
       });
       const out = await res.json().catch(() => ({}));
+      if (res.status === 409 && out?.error?.code === "tenant_changed") {
+        try { sessionStorage.setItem(staleNoticeKey, "tenantChangedReload"); } catch {}
+        window.location.reload();
+        return;
+      }
       if (!res.ok) throw new Error(out?.error?.message ?? res.statusText);
       if (dryRun) {
         importPreview = { valid: out.valid ?? 0, failed: out.failed ?? 0, errors: out.errors ?? [] };

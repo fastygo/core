@@ -343,5 +343,7 @@
   "socialProviderLabel": "Provider",
   "socialSignInWith": "Sign in with {provider}",
   "socialTitle": "Connected accounts",
-  "socialUnlinkSuccess": "The account has been disconnected."
+  "socialUnlinkSuccess": "The account has been disconnected.",
+  "tenantChangedReload": "The active organization changed. The page was reloaded; please try again.",
+  "staleChangeReload": "This page was changed by someone else. It was reloaded; please review and try again."
 }

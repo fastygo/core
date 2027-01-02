@@ -388,6 +388,7 @@ func TestTenancyColumnIsolation(t *testing.T) {
 	impReq.Header.Set("Content-Type", mw.FormDataContentType())
 	impReq.AddCookie(c.cookie)
 	impReq.Header.Set("X-CSRF-Token", c.csrf)
+	impReq.Header.Set("X-Adminity-Tenant", "alpha")
 	impRec := httptest.NewRecorder()
 	c.h.ServeHTTP(impRec, impReq)
 	if impRec.Code != 200 {

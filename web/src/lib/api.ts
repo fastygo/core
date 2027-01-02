@@ -30,6 +30,22 @@ let readController = new AbortController();
 let transition = false;
 let displayedTenant = "";
 
+export function displayedTenantId() {
+  return displayedTenant;
+}
+
+// After a reload caused by a stale page, show why the page was reloaded.
+export const staleNoticeKey = "adminity.staleNotice";
+
+function reloadWithNotice(key: string) {
+  try {
+    sessionStorage.setItem(staleNoticeKey, key);
+  } catch {
+    // Storage may be unavailable; the reload still discards the stale page.
+  }
+  window.location.reload();
+}
+
 export function setTenantReads(tenant: string) {
   displayedTenant = tenant;
 }
@@ -88,7 +104,12 @@ async function sendApi<T = any>(path: string, init: RequestInit & { json?: unkno
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(init.json);
   }
-  if (init.method && init.method !== "GET") headers.set("X-CSRF-Token", csrf);
+  if (init.method && init.method !== "GET") {
+    headers.set("X-CSRF-Token", csrf);
+    // Writes name the tenant this page was rendered for; the server answers 409 tenant_changed
+    // when the session has since switched to another organization.
+    if (displayedTenant && !headers.has("X-Adminity-Tenant")) headers.set("X-Adminity-Tenant", displayedTenant);
+  }
   const { independent, ...request } = init;
   delete (request as { json?: unknown }).json;
   const tracked = (!init.method || init.method === "GET") && !independent && !path.startsWith("/auth/");
@@ -112,6 +133,10 @@ async function sendApi<T = any>(path: string, init: RequestInit & { json?: unkno
   if (tracked && controller.signal.aborted) return new Promise<T>(() => {});
   if (!res.ok) {
     const e = (data && data.error) || {};
+    if (res.status === 409 && e.code === "tenant_changed") {
+      reloadWithNotice("tenantChangedReload");
+      return new Promise<T>(() => {});
+    }
     if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event("adminity:unauthenticated"));
     throw new ApiError(res.status, e.code || "error", e.message || res.statusText, e.fields || {});
   }

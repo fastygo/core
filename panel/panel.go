@@ -297,6 +297,9 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		r = r.WithContext(ctx)
+		if !p.checkExpectedTenant(w, r, pattern) {
+			return
+		}
 		if !p.sensitiveRoute(w, r, s, pattern) {
 			return
 		}
