@@ -68,7 +68,7 @@ type checkResult struct {
 
 func (s *jsonSchema) validate(v any) checkResult {
 	var r checkResult
-	s.check(s.root, v, "", &r)
+	s.check(s.root, v, "", &r, 1)
 	return r
 }
 
@@ -111,7 +111,16 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
-func (s *jsonSchema) check(schema, v any, p string, r *checkResult) {
+// maxSchemaDepth bounds the recursion of check over nested schemas, $ref
+// chains (including reference cycles) and nested values. It matches the
+// nesting limit of encoding/json (10000).
+const maxSchemaDepth = 10000
+
+func (s *jsonSchema) check(schema, v any, p string, r *checkResult, depth int) {
+	if depth > maxSchemaDepth {
+		r.issues = append(r.issues, schemaIssue{p, fmt.Sprintf("nesting exceeds %d", maxSchemaDepth)})
+		return
+	}
 	fail := func(format string, a ...any) {
 		r.issues = append(r.issues, schemaIssue{p, fmt.Sprintf(format, a...)})
 	}
@@ -123,7 +132,7 @@ func (s *jsonSchema) check(schema, v any, p string, r *checkResult) {
 	}
 	m, _ := schema.(map[string]any)
 	if ref, ok := m["$ref"].(string); ok {
-		s.check(s.resolve(ref), v, p, r)
+		s.check(s.resolve(ref), v, p, r, depth+1)
 	}
 	if t, ok := m["type"]; ok {
 		var types []string
@@ -208,9 +217,9 @@ func (s *jsonSchema) check(schema, v any, p string, r *checkResult) {
 		for i, x := range a {
 			ip := pointer(p, fmt.Sprint(i))
 			if i < len(prefix) {
-				s.check(prefix[i], x, ip, r)
+				s.check(prefix[i], x, ip, r, depth+1)
 			} else if items, ok := m["items"]; ok {
-				s.check(items, x, ip, r)
+				s.check(items, x, ip, r, depth+1)
 			}
 		}
 	}
@@ -243,22 +252,22 @@ func (s *jsonSchema) check(schema, v any, p string, r *checkResult) {
 		for _, k := range sortedKeys(o) {
 			kp := pointer(p, k)
 			if names, ok := m["propertyNames"]; ok {
-				s.check(names, k, kp, r)
+				s.check(names, k, kp, r, depth+1)
 			}
 			if sub, ok := props[k]; ok {
-				s.check(sub, o[k], kp, r)
+				s.check(sub, o[k], kp, r, depth+1)
 			} else if add, ok := m["additionalProperties"]; ok {
 				if b, isBool := add.(bool); isBool && !b {
 					r.issues = append(r.issues, schemaIssue{p, fmt.Sprintf("unknown property %q", k)})
 				} else {
-					s.check(add, o[k], kp, r)
+					s.check(add, o[k], kp, r, depth+1)
 				}
 			}
 		}
 	}
 	if all, ok := m["allOf"].([]any); ok {
 		for _, sub := range all {
-			s.check(sub, v, p, r)
+			s.check(sub, v, p, r, depth+1)
 		}
 	}
 	for _, kind := range []string{"anyOf", "oneOf"} {
@@ -271,7 +280,7 @@ func (s *jsonSchema) check(schema, v any, p string, r *checkResult) {
 		count := 0
 		for i, sub := range branches {
 			var br checkResult
-			s.check(sub, v, p, &br)
+			s.check(sub, v, p, &br, depth+1)
 			results = append(results, br)
 			if len(br.issues) == 0 {
 				count++
@@ -319,20 +328,20 @@ func (s *jsonSchema) check(schema, v any, p string, r *checkResult) {
 	}
 	if not, ok := m["not"]; ok {
 		var br checkResult
-		s.check(not, v, p, &br)
+		s.check(not, v, p, &br, depth+1)
 		if len(br.issues) == 0 {
 			fail("matches a forbidden form")
 		}
 	}
 	if cond, ok := m["if"]; ok {
 		var br checkResult
-		s.check(cond, v, p, &br)
+		s.check(cond, v, p, &br, depth+1)
 		branch := "else"
 		if len(br.issues) == 0 {
 			branch = "then"
 		}
 		if sub, ok := m[branch]; ok {
-			s.check(sub, v, p, r)
+			s.check(sub, v, p, r, depth+1)
 		}
 	}
 }

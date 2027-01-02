@@ -255,7 +255,7 @@ func OpenDSN(ctx context.Context, dsn string) (*Store, error) {
 		return openPostgres(ctx, d)
 	case strings.HasPrefix(d, "sqlite://"):
 		return Open(ctx, strings.TrimPrefix(d, "sqlite://"))
-	case strings.HasPrefix(d, "mariadb://"), strings.HasPrefix(d, "mysql://"), d == "", d == "memory://":
+	case d == "", d == "memory://", strings.Contains(d, "://") && !strings.HasPrefix(d, "file://"):
 		return nil, fmt.Errorf("panel store: unsupported DSN %q; use sqlite:// or postgres://", dsn)
 	default:
 		return Open(ctx, d)

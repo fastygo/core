@@ -223,7 +223,7 @@ func TestPanelStoreContract(t *testing.T) {
 }
 
 func TestOpenDSNRejectsUnsupportedEngines(t *testing.T) {
-	for _, dsn := range []string{"", "memory://", "mysql://localhost/x"} {
+	for _, dsn := range []string{"", "memory://", "other://localhost/x"} {
 		if _, err := meta.OpenDSN(context.Background(), dsn); err == nil {
 			t.Errorf("%q should be rejected", dsn)
 		}

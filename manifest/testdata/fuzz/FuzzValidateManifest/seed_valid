@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"manifestVersion\":1,\"name\":\"billing\",\"version\":\"0.1.0\"}")

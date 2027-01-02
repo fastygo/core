@@ -136,6 +136,10 @@ func AnyOf(filters ...PolicyFilter) PolicyFilter {
 
 // Matches evaluates the declarative filter against a record in Go.
 func (f PolicyFilter) Matches(row Row) bool {
+	if policyDeeperThan(f, maxPolicyDepth) {
+		// Too deeply nested to evaluate safely: deny.
+		return false
+	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return true
@@ -181,6 +185,9 @@ func (f PolicyFilter) Matches(row Row) bool {
 // filters still narrow storage reads (e.g. sibling AND clauses), and callers
 // must still apply Matches(row) in Go.
 func (f PolicyFilter) ToStorageFilters() (eqs []domain.Eq, preds []domain.Filter, denied bool, exact bool) {
+	if policyDeeperThan(f, maxPolicyDepth) {
+		return nil, nil, true, true
+	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return nil, nil, false, true
@@ -308,6 +315,9 @@ func PolicyOwnerOrAssignee(ownerField, assigneeField string) RecordPredicate {
 // toDomainFilter translates a PolicyFilter into a single domain.Filter boolean tree
 // when every referenced field is declared on res.
 func (f PolicyFilter) toDomainFilter(res schema.Resource) (df domain.Filter, ok bool, denied bool) {
+	if policyDeeperThan(f, maxPolicyDepth) {
+		return domain.Filter{}, false, true
+	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return domain.Filter{}, false, false
@@ -393,6 +403,9 @@ func (f PolicyFilter) toDomainFilter(res schema.Resource) (df domain.Filter, ok 
 // only pushing fields declared on res so ad-hoc JSON fields never cause 422 errors.
 // Any undeclared field marks exact=false so callers still enforce Matches(row) in Go.
 func (f PolicyFilter) ToStorageFiltersForResource(res schema.Resource) (eqs []domain.Eq, preds []domain.Filter, denied bool, exact bool) {
+	if policyDeeperThan(f, maxPolicyDepth) {
+		return nil, nil, true, true
+	}
 	switch f.Op {
 	case "", PolicyAllowAll:
 		return nil, nil, false, true

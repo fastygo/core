@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"data\":{\"a\":1}}")
+[]byte("{\"data\":{\"a\":2}}")
+[]byte("{\"data\":{\"b\":3}}")

@@ -42,7 +42,12 @@ func (p *Panel) guard(w http.ResponseWriter, r *http.Request, s meta.Session, op
 	return res, true
 }
 
-func str(v any) string {
+func str(v any) string { return strDepth(v, 1) }
+
+func strDepth(v any, depth int) string {
+	if depth > maxNestingDepth {
+		return ""
+	}
 	switch x := v.(type) {
 	case nil:
 		return ""
@@ -55,7 +60,7 @@ func str(v any) string {
 	case []any:
 		parts := make([]string, 0, len(x))
 		for _, e := range x {
-			parts = append(parts, str(e))
+			parts = append(parts, strDepth(e, depth+1))
 		}
 		return strings.Join(parts, ", ")
 	default:

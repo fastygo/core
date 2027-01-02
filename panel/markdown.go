@@ -13,20 +13,27 @@ func isMarkdownField(f schema.Field) bool {
 	return f.Control == "markdown" || f.Column == "markdown"
 }
 
-func cleanMarkdownValue(v any) any {
+func cleanMarkdownValue(v any) any { return cleanMarkdownValueDepth(v, 1) }
+
+// cleanMarkdownValueDepth cleans nested Markdown values. Beyond
+// maxNestingDepth it leaves the value unchanged instead of recursing further.
+func cleanMarkdownValueDepth(v any, depth int) any {
+	if depth > maxNestingDepth {
+		return v
+	}
 	switch x := v.(type) {
 	case string:
 		return sanitize.MarkdownSource(x)
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, item := range x {
-			out[k] = cleanMarkdownValue(item)
+			out[k] = cleanMarkdownValueDepth(item, depth+1)
 		}
 		return out
 	case []any:
 		out := make([]any, len(x))
 		for i, item := range x {
-			out[i] = cleanMarkdownValue(item)
+			out[i] = cleanMarkdownValueDepth(item, depth+1)
 		}
 		return out
 	default:

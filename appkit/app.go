@@ -473,16 +473,16 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 		return nil, err
 	}
 	pcfg := panel.Config{
-		Social:  social,
-		Path:    cfg.panelPath(),
-		Brand:   cfg.brand(),
-		Dev:     dev,
-		UI:      cfg.UI,
-		DataDir: rt.DataDir,
-		Version: cfg.version(),
-		Media:   rt.Media,
-		Users:   rt.Users,
-		Tokens:  rt.Tokens,
+		Social:      social,
+		Path:        cfg.panelPath(),
+		Brand:       cfg.brand(),
+		Dev:         dev,
+		UI:          cfg.UI,
+		DataDir:     rt.DataDir,
+		Version:     cfg.version(),
+		Media:       rt.Media,
+		Users:       rt.Users,
+		Tokens:      rt.Tokens,
 		IdleTimeout: cfg.IdleTimeout,
 	}
 
@@ -645,6 +645,9 @@ func (rt *Runtime) Handler() (http.Handler, error) {
 
 // Options builds a Laravel Go application from cfg, ready for laravel.Run(appkit.Options(cfg)).
 func Options(cfg Config) laravel.Options {
+	// One process per installation (ADR-0007): serve-type commands take the
+	// single-instance lock before anything opens the databases.
+	lockForCommand(cfg, os.Args[1:])
 	if err := ValidateModules(cfg.Modules); err != nil {
 		panic(err)
 	}

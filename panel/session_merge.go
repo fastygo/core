@@ -19,6 +19,10 @@ import (
 
 type sessionSnapshotKey struct{}
 
+// sessionWatcherOff disables the per-request session watcher. Only test
+// binaries set it, through SetSessionWatcherDisabled, to benchmark its cost.
+var sessionWatcherOff atomic.Bool
+
 type sessionSnapshot struct {
 	id       string
 	original []byte
@@ -84,7 +88,7 @@ func (sessionSnapshotMiddleware) Handle(r *web.Request, next web.Next) *web.Resp
 type sessionWatchMiddleware struct{}
 
 func (sessionWatchMiddleware) Handle(r *web.Request, next web.Next) *web.Response {
-	if snap, ok := r.Context().Value(sessionSnapshotKey{}).(*sessionSnapshot); ok && r.HasSession() {
+	if snap, ok := r.Context().Value(sessionSnapshotKey{}).(*sessionSnapshot); ok && r.HasSession() && !sessionWatcherOff.Load() {
 		snap.startWatcher(r.Session())
 	}
 	return next(r)
@@ -430,7 +434,19 @@ func objectJSON(v json.RawMessage) (map[string]json.RawMessage, bool) {
 
 // mergeSessionMap keeps the stored value of every key the current request did
 // not change, and applies every key the current request added, changed, or removed.
-func mergeSessionMap(original, current, stored map[string]json.RawMessage) map[string]json.RawMessage {
+// mergeSessionMaps merges nested session objects and reports false when they
+// nest deeper than maxNestingDepth.
+func mergeSessionMaps(original, current, stored map[string]json.RawMessage) (map[string]json.RawMessage, bool) {
+	tooDeep := false
+	out := mergeSessionMap(original, current, stored, 1, &tooDeep)
+	return out, !tooDeep
+}
+
+func mergeSessionMap(original, current, stored map[string]json.RawMessage, depth int, tooDeep *bool) map[string]json.RawMessage {
+	if depth > maxNestingDepth {
+		*tooDeep = true
+		return stored
+	}
 	out := make(map[string]json.RawMessage, len(stored))
 	for k, v := range stored {
 		out[k] = v
@@ -467,7 +483,7 @@ func mergeSessionMap(original, current, stored map[string]json.RawMessage) map[s
 				if o == nil {
 					o = map[string]json.RawMessage{}
 				}
-				if merged, err := json.Marshal(mergeSessionMap(o, c, st)); err == nil {
+				if merged, err := json.Marshal(mergeSessionMap(o, c, st, depth+1, tooDeep)); err == nil {
 					out[k] = merged
 					continue
 				}
@@ -547,7 +563,10 @@ func mergeSessionPayloads(original, current, stored []byte) ([]byte, bool) {
 	if !ok1 || !ok2 || !ok3 {
 		return nil, false
 	}
-	data := mergeSessionMap(od, cd, sd)
+	data, ok := mergeSessionMaps(od, cd, sd)
+	if !ok {
+		return nil, false
+	}
 
 	// Identity fields describe one signed-in user or impersonation and must
 	// come from a single version of the session.
@@ -600,7 +619,10 @@ func mergeSessionPayloads(original, current, stored []byte) ([]byte, bool) {
 		setSessionValue(data, "auth.password_confirmed_at", nil)
 	}
 
-	out := mergeSessionMap(o, c, s)
+	out, ok := mergeSessionMaps(o, c, s)
+	if !ok {
+		return nil, false
+	}
 	encodedData, err := json.Marshal(data)
 	if err != nil {
 		return nil, false
