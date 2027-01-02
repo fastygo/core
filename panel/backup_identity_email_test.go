@@ -93,8 +93,18 @@ func TestRestoreIgnoresArchiveEmailForUnknownUser(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := p.RestoreBackupReport(p.WithTenant(ctx, orgA), bk.Name); err != nil {
+	report, err := p.RestoreBackupReport(p.WithTenant(ctx, orgA), bk.Name)
+	if err != nil {
 		t.Fatalf("restore: %v", err)
+	}
+	found := false
+	for _, m := range report.Mismatches {
+		if m == "skipped user mallory: no membership in tenants.json for login" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected skipped mallory in mismatches, got %#v", report.Mismatches)
 	}
 	users, err := m.Users(ctx)
 	if err != nil {

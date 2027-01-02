@@ -179,6 +179,7 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 		username := u["username"]
 		cur, exists := userByName[strings.ToLower(username)]
 		if !allowRestore(username, exists) {
+			mismatches = append(mismatches, skipMembershipReason(username, exists))
 			continue
 		}
 		if !scoped {
@@ -202,6 +203,17 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 		_, userExists := userByName[strings.ToLower(pr.Username)]
 		cur, exists := profileByName[strings.ToLower(pr.Username)]
 		if !allowRestore(pr.Username, userExists || exists) {
+			reason := skipMembershipReason(pr.Username, userExists || exists)
+			seen := false
+			for _, m := range mismatches {
+				if m == reason {
+					seen = true
+					break
+				}
+			}
+			if !seen {
+				mismatches = append(mismatches, reason)
+			}
 			continue
 		}
 		if !scoped {
@@ -221,4 +233,11 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 		}
 	}
 	return mismatches, nil
+}
+
+func skipMembershipReason(username string, exists bool) string {
+	if exists {
+		return "skipped user " + username + ": no membership in tenants.json for this tenant"
+	}
+	return "skipped user " + username + ": no membership in tenants.json for login"
 }

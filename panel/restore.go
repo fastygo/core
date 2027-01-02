@@ -61,6 +61,9 @@ type backupUpload struct {
 	Data       string `json:"data"`
 }
 
+// backupChecksum returns the SHA-256 of the backup payload.
+// The digest detects file corruption, not tampering: anyone who can edit the
+// archive can recompute it. HMAC signing is a follow-up after the tag.
 func backupChecksum(p backupPayload) (string, error) {
 	b, err := json.Marshal(p)
 	if err != nil {
