@@ -18,15 +18,13 @@ func (p *Panel) scopeBackupIdentity(ctx context.Context, tid string, roles []met
 	if p.cfg.Tenancy == nil || p.cfg.Tenancy.Of == nil {
 		return roles, users, profiles, nil
 	}
-	emailByUser := map[string]string{}
-	for _, pr := range profiles {
-		emailByUser[strings.ToLower(pr.Username)] = pr.Email
-	}
+	// Use the email login uses (the auth account email), not only the profile.
+	emailByUser := p.installationEmails(ctx, profiles)
 	member := map[string]bool{}
 	keptUsers := make([]map[string]string, 0, len(users))
 	for _, u := range users {
 		username := u["username"]
-		email := emailByUser[strings.ToLower(username)]
+		email := emailByUser[membershipKey(username)]
 		if !p.sessionInTenant(ctx, tid, username, email) {
 			continue
 		}
@@ -36,12 +34,16 @@ func (p *Panel) scopeBackupIdentity(ctx context.Context, tid string, roles []met
 		}
 		// Record only this archive's tenant, not the member's other organizations.
 		cp["tenants"] = tid
-		member[strings.ToLower(username)] = true
+		member[membershipKey(username)] = true
 		keptUsers = append(keptUsers, cp)
 	}
 	keptProfiles := make([]meta.Profile, 0, len(profiles))
 	for _, pr := range profiles {
-		if member[strings.ToLower(pr.Username)] || p.sessionInTenant(ctx, tid, pr.Username, pr.Email) {
+		email := pr.Email
+		if known := emailByUser[membershipKey(pr.Username)]; known != "" {
+			email = known
+		}
+		if member[membershipKey(pr.Username)] || p.sessionInTenant(ctx, tid, pr.Username, email) {
 			keptProfiles = append(keptProfiles, pr)
 		}
 	}
@@ -123,35 +125,24 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 	// installEmail is the email stored by this installation, never the archive.
 	// The archive checksum is not a signature, so an edited archive must not be
 	// able to choose the email used for a membership check.
-	installEmail := map[string]string{}
+	installEmail := p.installationEmails(ctx, existingProfiles)
+	knownAccount := p.installationAccounts(ctx)
 	for _, pr := range existingProfiles {
-		if pr.Email != "" {
-			installEmail[strings.ToLower(pr.Username)] = pr.Email
-		}
-	}
-	if p.cfg.Users != nil {
-		if authUsers, err := p.cfg.Users.ListUsers(ctx); err == nil {
-			for _, au := range authUsers {
-				if au.Email == "" {
-					continue
-				}
-				installEmail[strings.ToLower(au.Email)] = au.Email
-				if au.Name != "" {
-					installEmail[strings.ToLower(au.Name)] = au.Email
-				}
-			}
-		}
+		knownAccount[membershipKey(pr.Username)] = true
 	}
 
 	// allowRestore decides whether an archived user or profile may be applied.
-	// Existing users are matched with the email stored by this installation.
-	// New users are added only when tenants.json defines their membership by login.
+	// Membership is checked with the email stored by this installation, the same
+	// email login uses. A user who has no panel row yet is still matched by email
+	// when this installation already has an auth account for that login.
+	// An unknown login is matched by login only, so an archive email cannot add it.
 	allowRestore := func(username string, exists bool) bool {
 		if !scoped {
 			return true
 		}
-		if exists {
-			return p.sessionInTenant(ctx, tid, username, installEmail[strings.ToLower(username)])
+		key := membershipKey(username)
+		if exists || knownAccount[key] {
+			return p.sessionInTenant(ctx, tid, username, installEmail[key])
 		}
 		return p.sessionInTenant(ctx, tid, username, "")
 	}
@@ -240,4 +231,60 @@ func skipMembershipReason(username string, exists bool) string {
 		return "skipped user " + username + ": no membership in tenants.json for this tenant"
 	}
 	return "skipped user " + username + ": no membership in tenants.json for login"
+}
+
+func membershipKey(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// installationEmails maps a normalized login to the email used at sign-in.
+// The auth account email wins over the profile email, matching sessionFromContext.
+// Profile emails fill in only when the auth store has no email for that login.
+func (p *Panel) installationEmails(ctx context.Context, profiles []meta.Profile) map[string]string {
+	emails := map[string]string{}
+	for _, pr := range profiles {
+		if pr.Email == "" {
+			continue
+		}
+		emails[membershipKey(pr.Username)] = pr.Email
+	}
+	if p.cfg.Users == nil {
+		return emails
+	}
+	authUsers, err := p.cfg.Users.ListUsers(ctx)
+	if err != nil {
+		return emails
+	}
+	for _, au := range authUsers {
+		if au.Email == "" {
+			continue
+		}
+		emails[membershipKey(au.Email)] = au.Email
+		if au.Name != "" {
+			emails[membershipKey(au.Name)] = au.Email
+		}
+	}
+	return emails
+}
+
+// installationAccounts reports logins this installation already knows in the auth store.
+func (p *Panel) installationAccounts(ctx context.Context) map[string]bool {
+	known := map[string]bool{}
+	if p.cfg.Users == nil {
+		return known
+	}
+	authUsers, err := p.cfg.Users.ListUsers(ctx)
+	if err != nil {
+		return known
+	}
+	for _, au := range authUsers {
+		login := au.Name
+		if login == "" {
+			login = au.Email
+		}
+		if login != "" {
+			known[membershipKey(login)] = true
+		}
+	}
+	return known
 }
