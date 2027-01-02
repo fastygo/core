@@ -421,11 +421,12 @@ func (p *Panel) registerPluginRoutes(base string) {
 		if !p.pluginGuard(w, r, s, "backups") {
 			return
 		}
-		if err := p.RestoreBackup(r.Context(), r.PathValue("name")); err != nil {
+		report, err := p.RestoreBackupReport(r.Context(), r.PathValue("name"))
+		if err != nil {
 			coreErr(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mismatches": report.Mismatches})
 	})
 	p.api("DELETE "+b+"backups/{name}", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.pluginGuard(w, r, s, "backups") {
@@ -736,6 +737,14 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 	if err != nil {
 		return meta.Backup{}, err
 	}
+	profiles, err := p.meta.Profiles(ctx)
+	if err != nil {
+		return meta.Backup{}, err
+	}
+	roles, users, profiles, err = p.scopeBackupIdentity(ctx, tid, roles, users, profiles)
+	if err != nil {
+		return meta.Backup{}, err
+	}
 	acts, err := p.meta.RecentActivity(ctx, tid, 10000)
 	if err != nil {
 		return meta.Backup{}, err
@@ -745,10 +754,6 @@ func (p *Panel) CreateBackup(ctx context.Context, kind string) (meta.Backup, err
 		return meta.Backup{}, err
 	}
 	notes, err := p.meta.AllNotifications(ctx, tid)
-	if err != nil {
-		return meta.Backup{}, err
-	}
-	profiles, err := p.meta.Profiles(ctx)
 	if err != nil {
 		return meta.Backup{}, err
 	}

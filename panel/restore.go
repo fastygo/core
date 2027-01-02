@@ -169,40 +169,53 @@ func cloneDataMap(in map[string]any) map[string]any {
 // RestoreBackup is atomic across all datasets, meta tables, uploads, and restore hooks:
 // before mutating state it captures a complete pre-restore snapshot, and if any step fails
 // it executes a verified compensating rollback leaving zero partial state.
+// RestoreReport describes a completed restore. Mismatches lists global users,
+// roles and profiles that already existed and differed from the archive. Those
+// rows are left unchanged when tenancy is enabled.
+type RestoreReport struct {
+	Mismatches []string `json:"mismatches,omitempty"`
+}
+
 func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
+	_, err := p.RestoreBackupReport(ctx, name)
+	return err
+}
+
+// RestoreBackupReport restores a backup and returns mismatches for global identity rows.
+func (p *Panel) RestoreBackupReport(ctx context.Context, name string) (RestoreReport, error) {
 	tid := activeTenantID(ctx)
 	name = filepath.Base(name)
 	ok, err := p.meta.HasBackup(ctx, tid, name)
 	if err != nil {
-		return err
+		return RestoreReport{}, err
 	}
 	if !ok {
 		if err := p.syncDiskBackups(ctx); err != nil {
-			return err
+			return RestoreReport{}, err
 		}
 		ok, err = p.meta.HasBackup(ctx, tid, name)
 		if err != nil {
-			return err
+			return RestoreReport{}, err
 		}
 		if !ok {
-			return fmt.Errorf("%w: backup %s", domain.ErrNotFound, name)
+			return RestoreReport{}, fmt.Errorf("%w: backup %s", domain.ErrNotFound, name)
 		}
 	}
 	data, err := p.backupData(name)
 	if err != nil {
-		return fmt.Errorf("%w: backup %s", domain.ErrNotFound, name)
+		return RestoreReport{}, fmt.Errorf("%w: backup %s", domain.ErrNotFound, name)
 	}
 	var bk backupFile
 	if err := json.Unmarshal(data, &bk); err != nil {
-		return fmt.Errorf("%w: backup is not valid JSON", domain.ErrValidation)
+		return RestoreReport{}, fmt.Errorf("%w: backup is not valid JSON", domain.ErrValidation)
 	}
 	if bk.Tenant != "" && bk.Tenant != tid {
-		return fmt.Errorf("%w: backup belongs to another tenant", domain.ErrForbidden)
+		return RestoreReport{}, fmt.Errorf("%w: backup belongs to another tenant", domain.ErrForbidden)
 	}
 	if bk.SHA256 != "" {
 		want, err := backupChecksum(bk.backupPayload)
 		if err != nil || !strings.EqualFold(want, bk.SHA256) {
-			return fmt.Errorf("%w: backup checksum mismatch", domain.ErrValidation)
+			return RestoreReport{}, fmt.Errorf("%w: backup checksum mismatch", domain.ErrValidation)
 		}
 	}
 
@@ -210,11 +223,11 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 	columnSplit := sc != nil && sc.column != ""
 	rs, err := p.resources(ctx)
 	if err != nil {
-		return err
+		return RestoreReport{}, err
 	}
 	tombstones, err := p.meta.ErasureTombstones(ctx, tid)
 	if err != nil {
-		return err
+		return RestoreReport{}, err
 	}
 	isErased := func(ds, col, id string) bool {
 		for _, tb := range tombstones {
@@ -239,12 +252,12 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 		if columnSplit {
 			var cols map[string][]Row
 			if err := json.Unmarshal(raw, &cols); err != nil {
-				return fmt.Errorf("%w: backup dataset %s", domain.ErrValidation, dsID)
+				return RestoreReport{}, fmt.Errorf("%w: backup dataset %s", domain.ErrValidation, dsID)
 			}
 			for _, res := range rs {
 				if res.Dataset == dsID {
 					if err := p.CheckTenantCollection(ctx, res.Dataset, res.Collection); err != nil {
-						return err
+						return RestoreReport{}, err
 					}
 				}
 			}
@@ -253,7 +266,7 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 		}
 		var snap domain.Snapshot
 		if err := json.Unmarshal(raw, &snap); err != nil {
-			return fmt.Errorf("%w: backup dataset %s", domain.ErrValidation, dsID)
+			return RestoreReport{}, fmt.Errorf("%w: backup dataset %s", domain.ErrValidation, dsID)
 		}
 		cols := map[string][]Row{}
 		for colName, recs := range snap.Collections {
@@ -273,12 +286,12 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 			var err error
 			b, err = base64.StdEncoding.DecodeString(u.Data)
 			if err != nil {
-				return fmt.Errorf("%w: upload %s", domain.ErrValidation, u.Name)
+				return RestoreReport{}, fmt.Errorf("%w: upload %s", domain.ErrValidation, u.Name)
 			}
 			if u.Digest != "" {
 				sum := sha256.Sum256(b)
 				if hex.EncodeToString(sum[:]) != strings.TrimPrefix(u.Digest, blobPrefix) {
-					return fmt.Errorf("%w: upload %s digest mismatch", domain.ErrValidation, u.Name)
+					return RestoreReport{}, fmt.Errorf("%w: upload %s digest mismatch", domain.ErrValidation, u.Name)
 				}
 			}
 		}
@@ -295,9 +308,10 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 		return ids
 	}(), bk.Panel.Uploads != nil)
 	if err != nil {
-		return fmt.Errorf("capture pre-restore snapshot: %w", err)
+		return RestoreReport{}, fmt.Errorf("capture pre-restore snapshot: %w", err)
 	}
 
+	var restoreMismatches []string
 	applyErr := func() error {
 		for _, ds := range decodedDatasets {
 			err := p.svc.Atomic(ports.WithDatasets(ctx, ds.id), func(txCtx context.Context) error {
@@ -316,16 +330,11 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 			}
 		}
 
-		for _, role := range bk.Panel.Roles {
-			if err := p.meta.PutRole(ctx, role); err != nil {
-				return err
-			}
+		mismatches, err := p.restoreGlobalIdentity(ctx, tid, bk)
+		if err != nil {
+			return err
 		}
-		for _, u := range bk.Panel.Users {
-			if err := p.meta.PutUser(ctx, u["username"], u["name"], u["role"]); err != nil {
-				return err
-			}
-		}
+		restoreMismatches = mismatches
 		if bk.Panel.Views != nil {
 			if err := p.meta.ReplaceViews(ctx, tid, bk.Panel.Views); err != nil {
 				return err
@@ -333,11 +342,6 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 		}
 		if bk.Panel.Notifications != nil {
 			if err := p.meta.ReplaceNotifications(ctx, tid, bk.Panel.Notifications); err != nil {
-				return err
-			}
-		}
-		for _, pr := range bk.Panel.Profiles {
-			if err := p.meta.PutProfile(ctx, pr); err != nil {
 				return err
 			}
 		}
@@ -369,11 +373,11 @@ func (p *Panel) RestoreBackup(ctx context.Context, name string) error {
 
 	if applyErr != nil {
 		if rbErr := p.rollbackRestoreState(ctx, tid, rs, columnSplit, pre); rbErr != nil {
-			return fmt.Errorf("restore failed (%w); compensating rollback failed: %v", applyErr, rbErr)
+			return RestoreReport{}, fmt.Errorf("restore failed (%w); compensating rollback failed: %v", applyErr, rbErr)
 		}
-		return applyErr
+		return RestoreReport{}, applyErr
 	}
-	return nil
+	return RestoreReport{Mismatches: restoreMismatches}, nil
 }
 
 func (p *Panel) capturePreRestoreState(ctx context.Context, tid string, rs []schema.Resource, datasetIDs []string, includeMedia bool) (*restorePreState, error) {
