@@ -246,7 +246,7 @@ func TestRestoreCleanInstallRejectsSpoofedArchiveEmail(t *testing.T) {
 	}
 	found := false
 	for _, msg := range report.Mismatches {
-		if msg == "skipped user mallory: no membership in tenants.json for login" {
+		if msg == "skipped user mallory: no account on this installation; create it with `adminity:make-user` and run the restore again" {
 			found = true
 		}
 	}

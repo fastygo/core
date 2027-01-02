@@ -99,7 +99,7 @@ func TestRestoreIgnoresArchiveEmailForUnknownUser(t *testing.T) {
 	}
 	found := false
 	for _, m := range report.Mismatches {
-		if m == "skipped user mallory: no membership in tenants.json for login" {
+		if m == "skipped user mallory: no account on this installation; create it with `adminity:make-user` and run the restore again" {
 			found = true
 		}
 	}

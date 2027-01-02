@@ -230,7 +230,7 @@ func skipMembershipReason(username string, exists bool) string {
 	if exists {
 		return "skipped user " + username + ": no membership in tenants.json for this tenant"
 	}
-	return "skipped user " + username + ": no membership in tenants.json for login"
+	return "skipped user " + username + ": no account on this installation; create it with `adminity:make-user` and run the restore again"
 }
 
 func membershipKey(s string) string {
