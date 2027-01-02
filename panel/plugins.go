@@ -180,19 +180,26 @@ func (p *Panel) registerPluginRoutes(base string) {
 		running, delayed, runs, dismissed := p.queueSnapshot()
 		ds, _ := p.svc.ListDatasets(r.Context(), domain.OfflinePrincipal{})
 		dead := []domain.Job{}
+		liveDead := map[string]bool{}
+		checkedDead := map[string]bool{}
 		for _, d := range ds {
 			if !p.datasetAllowed(r.Context(), d.ID) {
 				continue
 			}
 			jobs, err := p.svc.DeadJobs(r.Context(), p.Principal(r.Context(), s), d.ID)
-			if err == nil {
-				for _, j := range jobs {
-					if !dismissed[d.ID+"/"+j.ID] {
-						dead = append(dead, j)
-					}
+			if err != nil {
+				continue
+			}
+			checkedDead[d.ID] = true
+			for _, j := range jobs {
+				key := d.ID + "/" + j.ID
+				liveDead[key] = true
+				if !dismissed[key] {
+					dead = append(dead, j)
 				}
 			}
 		}
+		p.pruneDismissedDead(liveDead, checkedDead)
 		pending := 0
 		if q := p.svc.Jobs(); q != nil {
 			pending = q.Len()
