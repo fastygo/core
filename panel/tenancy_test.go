@@ -108,7 +108,9 @@ func TestTenancyDatasetIsolation(t *testing.T) {
 	}
 
 	_, _ = env.users.CreateUser(ctx, "editor@example.com", "editor", "editor", "editor@123")
+	lowerPasswordCost(t, env.db, "editor@example.com", "editor@123")
 	_, _ = env.users.CreateUser(ctx, "viewer@example.com", "viewer", "viewer", "viewer@123")
+	lowerPasswordCost(t, env.db, "viewer@example.com", "viewer@123")
 	noTenant := &client{t: t, h: c.h}
 	noTenant.login("viewer", "viewer@123")
 	if rec, _ := noTenant.do("GET", "/admin/api/meta", nil); rec.Code != 403 {

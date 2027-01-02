@@ -69,6 +69,7 @@ func openTestAuthEnv(t testing.TB, seedDev bool) *testAuthEnv {
 	}
 	users := fgauth.NewUsers(raw, fgauth.SQLite)
 	if seedDev {
+		seedLowCostAdmin(t, raw)
 		if _, err := users.SeedDevAdmin(ctx, func(k string) string {
 			return map[string]string{"FASTYGO_AUTH_DEV_SEED": "1", "APP_ENV": "local"}[k]
 		}); err != nil {
@@ -79,6 +80,9 @@ func openTestAuthEnv(t testing.TB, seedDev bool) *testAuthEnv {
 		TenantColumn:  true,
 		RevokedColumn: true,
 	})
+	if seedDev {
+		lowerPasswordCost(t, raw, "admin@localhost", "admin@123")
+	}
 	return &testAuthEnv{
 		db:     raw,
 		dbURL:  "sqlite://" + path,

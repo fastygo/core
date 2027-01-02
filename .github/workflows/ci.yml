@@ -94,3 +94,32 @@ jobs:
           go-version: "1.27"
       - name: Go tests on ${{ matrix.database }}
         run: go test ./... -count=1
+
+  race:
+    name: race (session)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: core
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BCRYPT_ROUNDS: "4"
+      CORE_TEST_DB: postgres
+      CORE_TEST_POSTGRES_DSN: postgres://postgres:postgres@127.0.0.1:5432/core?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+      - name: Race detector for session tests
+        run: go test -race -count=5 -timeout 15m ./panel -run 'Session|Overlap|Rotate|Tombstone|TwoInstances|ExplicitField|Flash|Concurrent'

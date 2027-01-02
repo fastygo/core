@@ -36,11 +36,13 @@ func newInternalTestPanel(t testing.TB, svc *service.CoreService, m *meta.Store,
 	}
 	users := fgauth.NewUsers(raw, fgauth.SQLite)
 	if cfg.Dev {
+		seedLowCostInternalAdmin(t, raw)
 		if _, err := users.SeedDevAdmin(ctx, func(k string) string {
 			return map[string]string{"FASTYGO_AUTH_DEV_SEED": "1", "APP_ENV": "local"}[k]
 		}); err != nil {
 			t.Fatal(err)
 		}
+		lowerInternalPasswordCost(t, raw)
 	}
 	tokens := fgauth.NewTokenGuard(raw, fgauth.SQLite, users, fgauth.TokenGuardOptions{
 		TenantColumn:  true,

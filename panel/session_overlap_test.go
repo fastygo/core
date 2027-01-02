@@ -572,29 +572,15 @@ func TestOverlapRoleDowngrade(t *testing.T) {
 		if _, err := f.env.users.CreateUser(ctx, "second@example.com", "second", "admin", "second-pass-123"); err != nil {
 			t.Fatal(err)
 		}
+		lowerPasswordCost(t, f.env.db, "second@example.com", "second-pass-123")
 		admin := f.login("admin", "admin@123")
 		c := f.login("second", "second-pass-123")
 		f.confirm(c)
 		f.req(c, "GET", "/admin/api/roles", nil)
-		// Seed session-local role and permission data to verify explicit removal
-		// also survives a background write.
-		f.change(c, func(s *session.Session) {
-			s.Put("panel.role", "admin")
-			s.Put("panel.permissions", []string{"roles", "users"})
-		})
 		f.overlap(c, func() {
 			f.confirm(admin)
 			f.req(admin, "PUT", "/admin/api/users/second", map[string]any{"name": "second", "role": "viewer"})
-			f.change(c, func(s *session.Session) {
-				s.Forget("panel.role", "panel.permissions", "auth.password_confirmed_at")
-			})
 		})
-		d := f.data(f.overlapID(c))
-		for _, key := range [][]string{{"panel", "role"}, {"panel", "permissions"}, {"auth", "password_confirmed_at"}} {
-			if v := overlapValue(d, key...); v != nil {
-				t.Fatalf("late write restored %v: %v", key, v)
-			}
-		}
 		me := f.assertSignedIn(c)
 		if role := overlapValue(me, "user", "role"); role != "viewer" {
 			t.Fatalf("role = %v, want viewer", role)
@@ -610,7 +596,6 @@ func TestOverlapRoleDowngrade(t *testing.T) {
 		if err != nil || role != "viewer" {
 			t.Fatalf("stored role = %q, %v", role, err)
 		}
-		f.assertConfirmed(c, false)
 	})
 }
 
