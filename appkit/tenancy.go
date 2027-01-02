@@ -38,6 +38,58 @@ type TenantConfigEntry struct {
 
 // LoadTenantsFile loads a TenantsConfig from ADMINITY_TENANTS_CONFIG or <dataDir>/tenants.json.
 // Returns (nil, nil) when no explicit path is set and <dataDir>/tenants.json does not exist.
+
+func columnTenantID(c *TenantsConfig) string {
+	if c == nil {
+		return ""
+	}
+	for _, t := range c.Tenants {
+		if t.Column {
+			return t.ID
+		}
+	}
+	return ""
+}
+
+func stampDemoColumnTenant(ctx context.Context, rt *Runtime, tenantID, column string) error {
+	if rt == nil || rt.SQLStore == nil || tenantID == "" || column == "" {
+		return nil
+	}
+	rows, err := rt.SQLStore.DB().QueryContext(ctx, "SELECT dataset_id, collection, id, data_json FROM fastygo_records")
+	if err != nil {
+		return err
+	}
+	type row struct{ ds, col, id, data string }
+	var list []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.ds, &r.col, &r.id, &r.data); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, r)
+	}
+	rows.Close()
+	for _, r := range list {
+		var data map[string]any
+		if err := json.Unmarshal([]byte(r.data), &data); err != nil {
+			continue
+		}
+		if v, _ := data[column].(string); v != "" {
+			continue
+		}
+		data[column] = tenantID
+		raw, err := json.Marshal(data)
+		if err != nil {
+			return err
+		}
+		if _, err := rt.SQLStore.DB().ExecContext(ctx, "UPDATE fastygo_records SET data_json = ?, tenant_key = ? WHERE dataset_id = ? AND collection = ? AND id = ?", string(raw), tenantID, r.ds, r.col, r.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func LoadTenantsFile(dataDir string) (*TenantsConfig, error) {
 	path := strings.TrimSpace(os.Getenv("ADMINITY_TENANTS_CONFIG"))
 	explicit := path != ""

@@ -475,6 +475,20 @@ func Install(ctx context.Context, cfg Config, demo bool) error {
 			return err
 		}
 	}
+
+	if cfg.demoMode() {
+		if tenants, err := LoadTenantsFile(cfg.dataDir()); err != nil {
+			return err
+		} else if id := columnTenantID(tenants); id != "" {
+			col := "tenant_id"
+			if tenants != nil && strings.TrimSpace(tenants.Column) != "" {
+				col = strings.TrimSpace(tenants.Column)
+			}
+			if err := stampDemoColumnTenant(ctx, rt, id, col); err != nil {
+				return fmt.Errorf("stamp demo tenant: %w", err)
+			}
+		}
+	}
 	for _, m := range cfg.Modules {
 		for _, mig := range m.Migrations {
 			if mig.Run != nil {
@@ -502,6 +516,22 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 					_ = rt.Close()
 					return nil, fmt.Errorf("module %q seed demo: %w", m.Name, err)
 				}
+			}
+		}
+	}
+
+	if cfg.demoMode() {
+		if tenants, err := LoadTenantsFile(cfg.dataDir()); err != nil {
+			_ = rt.Close()
+			return nil, err
+		} else if id := columnTenantID(tenants); id != "" {
+			col := "tenant_id"
+			if tenants != nil && strings.TrimSpace(tenants.Column) != "" {
+				col = strings.TrimSpace(tenants.Column)
+			}
+			if err := stampDemoColumnTenant(ctx, rt, id, col); err != nil {
+				_ = rt.Close()
+				return nil, fmt.Errorf("stamp demo tenant: %w", err)
 			}
 		}
 	}
