@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -73,10 +74,16 @@ func (p *Panel) MCPHandler() http.Handler {
 				_, _ = w.Write(rpcErrorBody(nil, -32001, "unauthorized"))
 				return
 			}
+			// Tokens store no roles. Resolve the owner's current role on every request.
 			role := "admin"
 			username := rec.UserID
 			if p.cfg.Users != nil && rec.UserID != "" {
-				if u, uerr := p.cfg.Users.Find(r.Context(), rec.UserID); uerr == nil && u != nil {
+				u, uerr := p.cfg.Users.Find(r.Context(), rec.UserID)
+				if uerr != nil {
+					writeErr(w, http.StatusForbidden, "forbidden", "Could not resolve the token owner's roles.")
+					return
+				}
+				if u != nil {
 					if u.Name != "" {
 						username = u.Name
 					} else if u.Email != "" {
@@ -87,8 +94,13 @@ func (p *Panel) MCPHandler() http.Handler {
 					}
 				}
 			}
-			if assigned, rerr := p.meta.UserRole(r.Context(), username); rerr == nil && assigned != "" {
+			assigned, rerr := p.meta.UserRole(r.Context(), username)
+			if rerr == nil && assigned != "" {
 				role = assigned
+			} else if rerr != nil && !errors.Is(rerr, meta.ErrNotFound) {
+				// Never fall back to the authentication store's older role on a lookup failure.
+				writeErr(w, http.StatusForbidden, "forbidden", "Could not resolve the token owner's roles.")
+				return
 			}
 			s = meta.Session{
 				UserID:   rec.UserID,
@@ -114,9 +126,17 @@ func (p *Panel) MCPHandler() http.Handler {
 				return
 			}
 		}
+		if s.RoleLookupErr != nil {
+			writeErr(w, http.StatusForbidden, "forbidden", "Could not resolve the current user role.")
+			return
+		}
 		if !p.Can(r.Context(), s.Role, "plugin:mcp", "read") {
 			writeErr(w, http.StatusForbidden, "forbidden", "MCP plugin not allowed.")
 			return
+		}
+		if bearer && s.TenantID != "" {
+			// A bearer token is bound to the tenant it was issued for.
+			r = InTenant(r, s.TenantID)
 		}
 		ctx, status, code, msg := p.resolveTenant(r, s)
 		if status != 0 {

@@ -357,11 +357,35 @@ func (p *Panel) registerPluginRoutes(base string) {
 			}
 		}
 		checks = append(checks, map[string]any{"name": "Scheduler", "status": schedStatus, "detail": schedDetail})
-		writeJSON(w, http.StatusOK, map[string]any{
+		health := map[string]any{
 			"checks": checks,
 			"memory": ms.Alloc, "uptime": int(time.Since(p.started).Seconds()),
 			"go": runtime.Version(), "version": p.cfg.Version, "goroutines": runtime.NumGoroutine(),
-		})
+		}
+		if IsOps(s.Role) {
+			if p.cfg.OpsHolders != nil {
+				n, err := p.cfg.OpsHolders(r.Context())
+				if err != nil {
+					coreErr(w, err)
+					return
+				}
+				health["ops_holders"] = n
+			} else {
+				users, err := p.meta.Users(r.Context())
+				if err != nil {
+					coreErr(w, err)
+					return
+				}
+				n := 0
+				for _, u := range users {
+					if IsOps(u["role"]) {
+						n++
+					}
+				}
+				health["ops_holders"] = n
+			}
+		}
+		writeJSON(w, http.StatusOK, health)
 	})
 	p.api("GET "+b+"logs", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
 		if !p.pluginGuard(w, r, s, "logs") {

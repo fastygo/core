@@ -610,7 +610,11 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 		Media:              rt.Media,
 		Users:              rt.Users,
 		Tokens:             rt.Tokens,
-		IdleTimeout:        cfg.IdleTimeout,
+		OpsHolders: func(ctx context.Context) (int, error) {
+			users, err := rt.opsUsers(ctx)
+			return len(users), err
+		},
+		IdleTimeout: cfg.IdleTimeout,
 	}
 
 	tenantScoped := mergedTenantScoped(cfg.Modules)
@@ -835,6 +839,8 @@ func NewOptions(ctx context.Context, cfg Config) (laravel.Options, error) {
 		&disasterBackupCmd{cfg: cfg},
 		&disasterRestoreCmd{cfg: cfg},
 		&resetSessionsCmd{cfg: cfg},
+		&opsListCmd{cfg: cfg},
+		&revokeRoleCmd{cfg: cfg},
 	}
 	cmds = append(cmds, cfg.ExtraCommands...)
 
@@ -873,6 +879,9 @@ func NewOptions(ctx context.Context, cfg Config) (laravel.Options, error) {
 				_ = rt.Close()
 				openErr = err
 				return err
+			}
+			if serveTypeCommands[commandName(os.Args[1:])] {
+				rt.warnMultipleOps(ctx, slog.Default())
 			}
 			opened = rt
 			return nil

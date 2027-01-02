@@ -114,6 +114,8 @@ type Config struct {
 	RemoteBackups BackupStorage
 	// CacheCheck optionally verifies cache health in GET /api/plugins/health.
 	CacheCheck func(ctx context.Context) error
+	// OpsHolders optionally counts platform operators for the ops-only health plugin.
+	OpsHolders func(ctx context.Context) (int, error)
 	// Account optionally handles self-service password/email changes requiring current password.
 	Account auth.AccountProvider
 }
@@ -256,6 +258,10 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 		s, ok := p.session(r)
 		if !ok {
 			writeErr(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.")
+			return
+		}
+		if s.RoleLookupErr != nil {
+			writeErr(w, http.StatusInternalServerError, "internal", "Could not resolve the current user role.")
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -753,8 +759,37 @@ func (p *Panel) sessionFromContext(ctx context.Context) (meta.Session, bool) {
 			role = impRole
 		}
 	}
+	var roleLookupErr error
 	if assigned, err := p.meta.UserRole(ctx, username); err == nil && assigned != "" {
 		role = assigned
+	} else if err != nil && !errors.Is(err, meta.ErrNotFound) {
+		// Do not fall back to the authentication store's potentially stale role.
+		role = "viewer"
+		roleLookupErr = err
+	}
+	if imp != "" {
+		actor := u.Name
+		if actor == "" {
+			actor = u.Email
+		}
+		actorRole := u.Role
+		assigned, err := p.meta.UserRole(ctx, actor)
+		if err == nil && assigned != "" {
+			actorRole = assigned
+		} else if err != nil && !errors.Is(err, meta.ErrNotFound) {
+			return meta.Session{}, false
+		}
+		// The actor must still be allowed to impersonate the target.
+		allowed := IsOps(actorRole) || (hasRole(actorRole, RoleAdmin) && !IsOps(role))
+		if !allowed {
+			for _, k := range []string{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role"} {
+				sess.Forget(k)
+			}
+			username = actor
+			name = actor
+			role = actorRole
+			imp = ""
+		}
 	}
 	tenantID, _ := sess.Value[string]("panel.tenant")
 	csrf := sess.Token()
@@ -774,6 +809,7 @@ func (p *Panel) sessionFromContext(ctx context.Context) (meta.Session, bool) {
 		TenantID:         tenantID,
 		CSRF:             csrf,
 		TwoFactorEnabled: u.TwoFactorCredentials() != nil,
+		RoleLookupErr:    roleLookupErr,
 	}, true
 }
 

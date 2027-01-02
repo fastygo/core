@@ -479,6 +479,8 @@ type Session struct {
 	CSRF             string
 	TwoFactorEnabled bool
 	ExpiresAt        time.Time
+	// RoleLookupErr is set when the current panel role could not be read.
+	RoleLookupErr error `json:"-"`
 }
 
 // ErrNotFound is returned when a row does not exist.

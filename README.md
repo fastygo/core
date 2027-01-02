@@ -151,3 +151,12 @@ go test ./...
 - Feature parity target: the reference admin panel described in [the parity matrix](docs/parity-tungsten.md).
 - Icons: [Iconoir](https://iconoir.com) by Luca Burgio, MIT license (`packages/icons/LICENSE-iconoir`). `drag-handle` is an original fastygo icon.
 - Font: IBM Plex Sans, SIL Open Font License 1.1 (`packages/fonts/LICENSE-OFL.txt`).
+
+## Platform operator roles and upgrades
+
+After upgrading to the split `ops` / `admin` roles, every former `admin` also has `ops`. On multi-organization (SaaS) installations, run `<app>:ops:list` and revoke `ops` from organization owners who should not operate the platform.
+
+- `<app>:ops:list`: list all users holding `ops`.
+- `<app>:user:revoke-role --username <username> --role ops`: remove one role without changing the user's password or display name. If no roles remain, the user becomes a `viewer`.
+
+Both commands apply a pending role upgrade before running. The server logs a warning at startup when more than one user holds `ops`, and the ops-only health plugin reports `ops_holders`. API tokens and MCP bearer tokens resolve their owner's current roles on every request, so revocation takes effect on the next request.
