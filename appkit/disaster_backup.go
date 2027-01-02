@@ -174,6 +174,44 @@ func sqliteIntegrityCheck(ctx context.Context, dbPath string) error {
 	return nil
 }
 
+func hasRole(roles []string, want string) bool {
+	for _, role := range roles {
+		if role == want {
+			return true
+		}
+	}
+	return false
+}
+
+// scrubAuthSessions removes login sessions and remember-me tokens from an auth database.
+// Missing tables or columns are ignored so older archives still restore.
+func scrubAuthSessions(ctx context.Context, dbPath string) error {
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return fmt.Errorf("open auth database for session scrub: %w", err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	var n int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").Scan(&n); err != nil {
+		return fmt.Errorf("inspect sessions table: %w", err)
+	}
+	if n > 0 {
+		if _, err := db.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
+			return fmt.Errorf("clear sessions: %w", err)
+		}
+	}
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'remember_token'").Scan(&n); err != nil {
+		return fmt.Errorf("inspect remember_token column: %w", err)
+	}
+	if n > 0 {
+		if _, err := db.ExecContext(ctx, "UPDATE users SET remember_token = NULL"); err != nil {
+			return fmt.Errorf("clear remember tokens: %w", err)
+		}
+	}
+	return nil
+}
+
 func snapshotSQLite(ctx context.Context, srcPath, dstPath string) error {
 	db, err := sql.Open("sqlite", srcPath)
 	if err != nil {
@@ -329,6 +367,11 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 		dst := filepath.Join(staging, archiveName)
 		if err := snapshotSQLite(ctx, absPath, dst); err != nil {
 			return DisasterManifest{}, err
+		}
+		if hasRole(info.roles, "auth") {
+			if err := scrubAuthSessions(ctx, dst); err != nil {
+				return DisasterManifest{}, err
+			}
 		}
 		sum, size, err := sha256File(dst)
 		if err != nil {
@@ -680,6 +723,7 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		isSQLite  bool
 	}
 	plan := make([]restoreItem, 0, len(manifest.Files)+1)
+	authTargets := map[string]bool{}
 	seenDst := map[string]string{}
 	addTarget := func(stagedSrc, dstPath string, mode os.FileMode, isSQLite bool) error {
 		absDst, err := filepath.Abs(filepath.Clean(dstPath))
@@ -723,6 +767,11 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 				dst := filepath.Join(absTargetDir, relName)
 				if explicit, ok := explicitDBTargets[role]; ok {
 					dst = explicit
+				}
+				if role == "auth" {
+					if abs, err := filepath.Abs(filepath.Clean(dst)); err == nil {
+						authTargets[abs] = true
+					}
 				}
 				if !seenForEntry[dst] {
 					seenForEntry[dst] = true
@@ -836,6 +885,12 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		}
 		rec.installed = true
 		applied = append(applied, rec)
+	}
+	for dst := range authTargets {
+		if err := scrubAuthSessions(ctx, dst); err != nil {
+			rollback()
+			return fmt.Errorf("clear restored sessions: %w", err)
+		}
 	}
 	return nil
 }
