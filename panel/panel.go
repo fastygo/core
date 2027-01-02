@@ -441,6 +441,9 @@ func (p *Panel) Handler() http.Handler {
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		start := time.Now()
 		sr := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		if ReadDeadlineProbe != nil {
+			ReadDeadlineProbe(sr)
+		}
 		p.limitRequestBody(p.mux).ServeHTTP(sr, r.WithContext(ctx))
 		p.httpTotal.Add(1)
 		if sr.status >= 500 {

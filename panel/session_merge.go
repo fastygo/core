@@ -67,7 +67,7 @@ func WithConcurrentSessions(stack web.Stack, encrypted bool) web.Stack {
 		}
 		store := &mergingSessionStore{Store: start.Store, encrypted: encrypted, sql: sqlSessionsOf(start.Store)}
 		start.Store = wrapSessionStore(store)
-		out = append(out, sessionSnapshotMiddleware{cookie: ""}, start, sessionWatchMiddleware{})
+		out = append(out, sessionSnapshotMiddleware{cookie: ""}, staleGuestCookieMiddleware{}, start, sessionWatchMiddleware{})
 	}
 	return out
 }

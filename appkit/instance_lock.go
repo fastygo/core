@@ -59,7 +59,7 @@ func (e *lockHeldError) Error() string {
 	if e.holder != "" {
 		msg += " by " + e.holder
 	}
-	return msg + ": this installation runs exactly one process (see core ADR-0007); stop the running process before starting another"
+	return msg + ": this installation runs exactly one process (see core ADR-0007); stop serve first"
 }
 
 func (e *lockHeldError) Unwrap() error { return ErrInstanceLocked }
@@ -178,6 +178,19 @@ var serveTypeCommands = map[string]bool{
 	"schedule:work": true,
 }
 
+func commandTakesLock(name string) bool {
+	if serveTypeCommands[name] {
+		return true
+	}
+	if name == "migrate" || strings.HasPrefix(name, "migrate:") && name != "migrate:status" {
+		return true
+	}
+	if name == "restore" || strings.HasSuffix(name, ":restore") || strings.HasSuffix(name, ":disaster-restore") || strings.Contains(name, "restore") {
+		return true
+	}
+	return false
+}
+
 // commandName mirrors Laravel Go's command line parsing: the command is the
 // first argument that is not an option; leading global options are skipped,
 // and no command means serve.
@@ -205,7 +218,7 @@ var instanceLockHeld *InstanceLock
 // lockForCommand takes the single-instance lock when args name a serve-type
 // command. It does nothing in test binaries, which build applications in-process.
 func lockForCommand(cfg Config, args []string) {
-	if testing.Testing() || !serveTypeCommands[commandName(args)] {
+	if testing.Testing() || !commandTakesLock(commandName(args)) {
 		return
 	}
 	lock, err := AcquireInstanceLock(context.Background(), cfg)

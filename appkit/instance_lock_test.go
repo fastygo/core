@@ -220,9 +220,14 @@ func TestCommandName(t *testing.T) {
 			t.Errorf("%s should take the lock", name)
 		}
 	}
-	for _, name := range []string{"adminity:make-user", "adminity:install", "adminity:backup", "adminity:disaster-backup", "adminity:disaster-restore", "migrate", "schedule:run", "list", "help"} {
-		if serveTypeCommands[name] {
+	for _, name := range []string{"adminity:make-user", "adminity:install", "adminity:backup", "adminity:disaster-backup", "schedule:run", "list", "help", "migrate:status"} {
+		if commandTakesLock(name) {
 			t.Errorf("%s should not take the lock", name)
+		}
+	}
+	for _, name := range []string{"serve", "queue:work", "schedule:work", "migrate", "migrate:fresh", "adminity:disaster-restore", "restore"} {
+		if !commandTakesLock(name) {
+			t.Errorf("%s should take the lock", name)
 		}
 	}
 }

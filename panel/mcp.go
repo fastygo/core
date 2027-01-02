@@ -45,6 +45,9 @@ func (p *Panel) MCPHandler() http.Handler {
 	}
 	server := p.mcpServer
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ReadDeadlineProbe != nil {
+			ReadDeadlineProbe(w)
+		}
 		if r.Method != http.MethodPost {
 			server.ServeHTTP(w, r)
 			return

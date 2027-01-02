@@ -22,17 +22,32 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	// remember-me cookie.
 	mw = append(slices.Clip(mw), panelIdle{p})
 	rawH := p.Handler()
-	h := fgauth.BufferedHandler(rawH)
+	buffered := fgauth.BufferedHandler(rawH)
+	stream := web.WrapHandler(rawH)
 	if err := p.InitError(); err != nil {
 		panic(err)
 	}
-	mcpH := fgauth.BufferedHandler(p.MCPHandler())
+	mcpH := web.WrapHandler(p.MCPHandler())
 
 	r.Any(MCPPath, mcpH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	r.Handle("POST "+base+"/api/uploads", rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	// Auth and other small routes that finalize the session or remember cookie
+	// stay buffered so the handler runs before Laravel Go saves the session.
+	// Large panel bodies and server REST routes use the streaming catch-all.
+	for _, pattern := range []string{
+		base + "/api/auth/{path...}",
+		base + "/api/auth",
+		base + "/api/profile",
+		base + "/api/profile/{path...}",
+		base + "/api/tenant",
+		base + "/api/plugins/impersonate",
+		base + "/api/plugins/impersonate/{path...}",
+	} {
+		r.Any(pattern, buffered).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	}
 	r.Handle("POST "+base+"/api/resources/{dataset}/{collection}/import.csv", rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
-	r.Any(base+"/{path...}", h).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
-	r.Any(base, h).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	r.Any(base+"/{path...}", stream).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	r.Any(base, stream).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	// The framework's default callback is /auth/{provider}/callback. Mount it
 	// for every provider, including providers that tenants add after startup.
 	// The panel also serves {base}/api/auth/social/{provider}/callback.
@@ -58,8 +73,8 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 		}
 	}
 	// Named routes required by Laravel Go TwoFactorAuthenticatable and SendResetLink.
-	r.Get(base+"/two-factor-challenge", h).Name("two-factor.challenge").Middleware(mw...)
-	r.Get(base+"/reset-password/{token}", h).Name("password.reset").Middleware(mw...)
+	r.Get(base+"/two-factor-challenge", buffered).Name("two-factor.challenge").Middleware(mw...)
+	r.Get(base+"/reset-password/{token}", buffered).Name("password.reset").Middleware(mw...)
 }
 
 // panelIdle applies the current handler set's idle middleware, so a rebuilt

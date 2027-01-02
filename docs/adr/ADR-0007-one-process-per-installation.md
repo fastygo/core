@@ -19,10 +19,10 @@ The owner decided on 2027-01-02 that Adminity follows the Majestic Monolith: one
    - **SQLite installations:** an exclusive, non-blocking OS file lock on `<data dir>/instance.lock` (`flock` on Unix, `LockFileEx` on Windows). The kernel releases it when the process exits, including after a crash or `kill -9`. The file records the holder PID for the error message.
    - **PostgreSQL installations** (any of the meta, core or auth databases is PostgreSQL): `pg_try_advisory_lock(key)` on a dedicated connection that stays open for the life of the process. PostgreSQL releases session advisory locks when the connection ends, including when the process is killed. The key is the FNV-1a 64-bit hash of `fastygo/core/instance/<database>/<app>`, read as a signed bigint, so different apps that share a database do not block each other. On refusal the error names the PostgreSQL backend PID that holds the lock.
    - No lock row is written to any database, so nothing is left behind after a crash and nothing has to be removed by hand.
-   - A second process fails immediately with exit status 1 and a message such as: `adminity serve: single-instance lock file data/instance.lock is held by pid 1234: this installation runs exactly one process (see core ADR-0007); stop the running process before starting another`.
+   - A second process fails immediately with exit status 1 and a message such as: `adminity serve: single-instance lock file data/instance.lock is held by pid 1234: this installation runs exactly one process (see core ADR-0007); stop serve first`.
 3. **Which commands take the lock.**
-   - Take the lock: `serve` (also the default when no command is given), `queue:work` and `schedule:work`. These are long-running and own in-memory state.
-   - Do not take the lock: short administrative commands such as `<app>:make-user`, `<app>:install`, `<app>:backup`, `adminity:disaster-backup`, `adminity:disaster-restore`, `migrate`, `schedule:run`, `list` and `help`. They must keep working while `serve` is running, for example to create an administrator.
+   - Take the lock: `serve` (also the default when no command is given), `queue:work`, `schedule:work`, `migrate` and other `migrate:*` commands except `migrate:status`, and restore commands such as `adminity:disaster-restore`. Restore and migrate rewrite databases, so they fail immediately if `serve` holds the lock. The error tells the operator to stop serve first.
+   - Do not take the lock: short administrative or read-only commands such as `<app>:make-user`, `<app>:install`, `<app>:backup`, `adminity:disaster-backup`, `migrate:status`, `schedule:run`, `list` and `help`. They must keep working while `serve` is running, for example to create an administrator.
    - Test binaries never take the lock through `Options`, because they build applications in-process. `AcquireInstanceLock` stays available for tests.
 
 ## Consequences
@@ -75,4 +75,36 @@ Progress-based read deadlines for core uploads and panel JSON bodies are pending
 
 `httpapi.ConnContext` is not wired. Laravel Go v0.7.0 builds `http.Server` itself and offers no `ConnContext` hook (`serve.go:79-85` sets only `Handler`, `ReadHeaderTimeout`, `IdleTimeout`, `BaseContext` and `ErrorLog`).
 
-Panel routes other than media uploads and CSV imports are mounted with `fgauth.BufferedHandler`, which runs the handler before Laravel Go saves the session and writes the response into an in-memory recorder. That recorder does not implement `Unwrap`, and the connection writer is not available while the handler runs. `http.NewResponseController(w).SetReadDeadline` therefore returns `http.ErrNotSupported` on those routes. Upload and CSV import routes are mounted with `routing.Router.Handle`, which streams to the connection; `TestReadDeadlineThroughRawUploadRoute` checks that `SetReadDeadline` succeeds there, including through `statusRecorder` and `statusWriter`, both of which implement `Unwrap`.
+`fgauth.BufferedHandler` runs the handler before Laravel Go saves the session and writes the response into an in-memory recorder. That recorder does not implement `Unwrap`, so `SetReadDeadline` returns `http.ErrNotSupported`. It stays only on small auth routes that finalize the session or remember cookie: `/admin/api/auth/...`, `/admin/api/profile...`, `/admin/api/tenant`, `/admin/api/plugins/impersonate...`, social callbacks, and the named two-factor and reset-password pages. Those bodies are bounded by `web.Limits.Body` and `SERVER_BODY_TIMEOUT`.
+
+Other panel routes, including panel JSON writes, and the MCP endpoint use `web.WrapHandler` or `routing.Router.Handle`, which stream to the real connection. `statusRecorder` and `statusWriter` implement `Unwrap`. `TestReadDeadlineThroughRawUploadRoute` and `TestReadDeadlineThroughStreamingPanelAndMCP` fail if `SetReadDeadline` returns `http.ErrNotSupported` on those routes.
+
+A guest response that only refreshes the session cookie can arrive after login rotates the session ID. Its `Set-Cookie` would put the guest ID back and the next request would be unauthenticated. Guest responses that repeat the request's session ID no longer send that cookie. The first response without a cookie still sets one, and authenticated responses still refresh it.
+
+## Reverse proxy timeouts
+
+When Caddy is in front of the application, set server timeouts and body limits there as well.
+
+- Global `read_header` and `idle` timeouts should stay moderate. A moderate global `read_body` timeout is enough for ordinary requests.
+- Set `request_body` `max_size` to 1 MiB globally, matching the default panel request limit.
+- Put snapshot and import endpoints in a separate route block with `max_size` 256 MiB and no hard total read time. A slow client on those routes is cut by the server progress deadlines, not by a proxy total-read timeout that would also cut an honest large import.
+
+Example:
+
+```caddy
+example.com {
+  request_body {
+    max_size 1MiB
+  }
+  @imports path /admin/api/resources/*/import.csv /admin/api/uploads
+  handle @imports {
+    request_body {
+      max_size 256MiB
+    }
+    reverse_proxy 127.0.0.1:8080
+  }
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+Set Caddy `servers` timeouts `read_header`, `read_body` and `idle` in the global options. Keep `read_body` moderate for the global 1 MiB routes. Do not set a hard total read time on the import route.
