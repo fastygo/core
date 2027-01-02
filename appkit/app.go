@@ -30,7 +30,6 @@ import (
 	"github.com/fastygo/server/pkg/ports"
 	"github.com/fastygo/server/pkg/service"
 	"github.com/fastygo/server/pkg/store/factory"
-	"github.com/fastygo/server/pkg/store/sqlstore"
 
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
@@ -247,7 +246,7 @@ type Runtime struct {
 	Users       *fgauth.Users
 	Tokens      *fgauth.TokenGuard
 	Panel       *panel.Panel
-	SQLStore    *sqlstore.Store
+	SQLStore    SQLStore
 	Media       ports.MediaStore
 	auth        *authStore
 	httpHandler http.Handler
@@ -310,10 +309,7 @@ func OpenStores(ctx context.Context, cfg Config) (*Runtime, error) {
 		return nil, err
 	}
 	original := st
-	var sqlSt *sqlstore.Store
-	if s, ok := st.(*sqlstore.Store); ok {
-		sqlSt = s
-	}
+	sqlSt := asSQLStore(st)
 	for _, m := range cfg.Modules {
 		if m.WrapStore != nil {
 			st = m.WrapStore(st)
@@ -766,29 +762,53 @@ func (rt *Runtime) Handler() (http.Handler, error) {
 }
 
 // Options builds a Laravel Go application from cfg, ready for laravel.Run(appkit.Options(cfg)).
+// Startup failures are returned by NewOptions. laravel.Run cannot receive that error
+// from this signature, so Options reports it on stderr and exits with status 1.
 func Options(cfg Config) laravel.Options {
+	opts, err := NewOptions(processContext(), cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", cfg.appName(), err)
+		os.Exit(1)
+	}
+	return opts
+}
+
+// NewOptions builds Laravel Go options and returns configuration or startup errors
+// instead of panicking. ctx is the process context used to open stores and start jobs.
+func NewOptions(ctx context.Context, cfg Config) (laravel.Options, error) {
+	if ctx == nil {
+		ctx = processContext()
+	}
 	// One process per installation (ADR-0007): serve-type commands take the
 	// single-instance lock before anything opens the databases.
-	lockForCommand(cfg, os.Args[1:])
+	lockForCommand(ctx, cfg, os.Args[1:])
 	if !testing.Testing() {
 		applyMemoryLimit()
 	}
 	if err := ValidateModules(cfg.Modules); err != nil {
-		panic(err)
+		return laravel.Options{}, err
 	}
-	ctx := context.Background()
 	dataDir := cfg.dataDir()
 	authDB, err := openAuthStore(ctx, dataDir, cfg.authDSN(), cfg.devMode())
 	if err != nil {
-		panic(err)
+		return laravel.Options{}, err
 	}
 	appKey, err := ensureAppKey(dataDir)
 	if err != nil {
-		panic(err)
+		_ = authDB.Close()
+		return laravel.Options{}, err
 	}
 	social, err := loadStartupSocialAuth(ctx, dataDir, cfg.metaDSN(), cfg.devMode())
 	if err != nil {
-		panic(err)
+		_ = authDB.Close()
+		return laravel.Options{}, err
+	}
+	if social.Enabled() {
+		probe := config.Social{}
+		if err := social.ApplyBuiltin(&probe); err != nil {
+			_ = authDB.Close()
+			return laravel.Options{}, err
+		}
 	}
 	cmds := []laravel.Command{
 		&makeUserCmd{cfg: cfg},
@@ -800,6 +820,10 @@ func Options(cfg Config) laravel.Options {
 	}
 	cmds = append(cmds, cfg.ExtraCommands...)
 
+	var (
+		opened  *Runtime
+		openErr error
+	)
 	opts := laravel.Options{
 		Drivers: []db.Driver{sqlite.Driver, postgres.Driver},
 		Users:   []laravel.UserProvider{laravel.Users[fgauth.User](authDB.users)},
@@ -821,21 +845,31 @@ func Options(cfg Config) laravel.Options {
 			m.Web = panel.WithConcurrentSessions(m.Web, sessionCfg.Session.Encrypt)
 			m.Web = append(m.Web, fgauth.RememberHash{}, lgauth.Session[fgauth.User]{}, fgauth.SessionBridge{})
 		},
+		Register: func(_ *laravel.Registrar) error {
+			rt, err := Open(ctx, cfg)
+			if err != nil {
+				openErr = err
+				return err
+			}
+			if err := rt.StartJobs(ctx); err != nil {
+				_ = rt.Close()
+				openErr = err
+				return err
+			}
+			opened = rt
+			return nil
+		},
 		Routes: laravel.Routes{
 			Web: func(r *routing.Router, _ *config.Config) {
-				rt, err := Open(context.Background(), cfg)
-				if err != nil {
-					panic(err)
+				if opened == nil || openErr != nil {
+					return
 				}
-				if err := rt.StartJobs(context.Background()); err != nil {
-					panic(err)
-				}
-				panel.Mount(r, rt.Panel)
-				r.Get("/", func(req *web.Request) *web.Response { return web.Redirect(rt.Panel.Path() + "/") })
+				panel.Mount(r, opened.Panel)
+				r.Get("/", func(req *web.Request) *web.Response { return web.Redirect(opened.Panel.Path() + "/") })
 			},
 		},
 		Commands: cmds,
 	}
 	registerSocial(&opts, social)
-	return opts
+	return opts, nil
 }

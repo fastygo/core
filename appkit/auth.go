@@ -222,7 +222,10 @@ func registerSocial(opts *laravel.Options, s *panel.SocialAuth) {
 			previousConfigure(cfg, e)
 		}
 		if err := s.ApplyBuiltin(&cfg.Social); err != nil {
-			panic(err)
+			// NewOptions validates social configuration before startup. A later
+			// failure is logged instead of panicking inside Configure, which
+			// cannot return an error.
+			slog.Error("apply social auth", "error", err)
 		}
 	}
 }
