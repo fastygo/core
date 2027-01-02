@@ -103,7 +103,14 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		coreErr(w, err)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 5<<20)
+	release, ok := p.acquireCSVImport()
+	if !ok {
+		w.Header().Set("Retry-After", "1")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "snapshot_import_busy"})
+		return
+	}
+	defer release()
+	r.Body = http.MaxBytesReader(w, r.Body, p.maxSnapshotBytes())
 	var rd io.Reader = r.Body
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := r.ParseMultipartForm(5 << 20); err != nil {
@@ -193,6 +200,11 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		}
 		rowNum++
 		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeErr(w, http.StatusRequestEntityTooLarge, "payload_too_large", "The CSV import is larger than the snapshot limit.")
+				return
+			}
 			failed++
 			rowErrors = append(rowErrors, map[string]any{"row": rowNum, "error": err.Error()})
 			continue

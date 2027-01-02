@@ -7,9 +7,6 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/fastygo/server/pkg/domain"
-	"github.com/fastygo/server/pkg/mcp"
-
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/schema"
 )
@@ -43,13 +40,10 @@ func rpcErrorBody(id any, code int, msg string) []byte {
 
 // MCPHandler returns the MCP endpoint handler.
 func (p *Panel) MCPHandler() http.Handler {
-	server := mcp.NewHandler(p.svc, func(r *http.Request) domain.Principal {
-		s, ok := r.Context().Value(mcpSessionKey{}).(meta.Session)
-		if !ok {
-			return nil
-		}
-		return p.Principal(r.Context(), s)
-	})
+	if err := p.mcpInitError(); err != nil {
+		panic(err)
+	}
+	server := p.mcpServer
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			server.ServeHTTP(w, r)
@@ -127,7 +121,7 @@ func (p *Panel) MCPHandler() http.Handler {
 			ctx = context.WithValue(ctx, mcpScopesKey{}, keyScopes)
 		}
 		r = r.WithContext(ctx)
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, p.maxRequestBytes()))
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, "bad_request", "Could not read the request.")
 			return

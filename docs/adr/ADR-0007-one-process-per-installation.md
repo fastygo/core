@@ -34,6 +34,14 @@ The owner decided on 2027-01-02 that Adminity follows the Majestic Monolith: one
 - If the dedicated PostgreSQL lock connection drops while the process keeps running, PostgreSQL releases the lock and another process could start. The lock connection is not re-established automatically.
 - The lock covers one host for SQLite (the data directory) and one PostgreSQL database for PostgreSQL. Two hosts with separate SQLite data directories are separate installations.
 
+## Memory guard
+
+With one process per installation, an out-of-memory kill stops the whole installation. At startup, `appkit.Options` checks `GOMEMLIMIT`. When it is not set and the process runs on Linux, it reads the cgroup v2 `memory.max` of the process cgroup and of its parents, takes the lowest limit, and sets the Go soft memory limit to about 90% of it with `debug.SetMemoryLimit`. It logs the chosen value. It does nothing when `GOMEMLIMIT` is set, when every `memory.max` is `max` or missing, or outside Linux. Test binaries skip it.
+
+## Request body limits
+
+Following fastygo/server ADR-0033, `appkit.Config` exposes `MaxRequestBytes` (default 1 MiB, env `ADMINITY_MAX_REQUEST_BYTES`), `MaxSnapshotBytes` (default 256 MiB, env `ADMINITY_MAX_SNAPSHOT_BYTES`) and `MaxSnapshotImports` (default 1, env `ADMINITY_MAX_SNAPSHOT_IMPORTS`). `appkit.ResolveBodyLimits` reads the same environment variables for applications that build the panel themselves, such as adminity. The panel wraps every request body except media uploads and CSV imports in `http.MaxBytesReader` with `MaxRequestBytes`, which also covers module routes. The MCP endpoint applies `MaxRequestBytes` itself. CSV imports use `MaxSnapshotBytes`, and a CSV body over that limit returns HTTP 413 `payload_too_large`. Media uploads keep their own upload limit. At most `MaxSnapshotImports` CSV imports run at once; another import is rejected before its body is read with HTTP 503, `Retry-After: 1` and `snapshot_import_busy`. A negative limit fails startup. The MCP handler is constructed with the configured request limit, and a construction error, such as colliding module tools, stops startup with a non-zero exit.
+
 ## Session watcher cost
 
 Measured with `go test ./panel -run '^$' -bench BenchmarkSessionWatcher -benchtime 2s -count 3` on 2027-01-02 (linux/amd64, 8 CPUs, Intel Xeon). The benchmark mounts the panel behind the production middleware stack, including `panel.WithConcurrentSessions`, signs in, and repeats requests with the watcher on and off. `slow20ms` is a route that sleeps 20 ms, so the 1 ms ticker fires about 20 times per request. Medians of three runs:

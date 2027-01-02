@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	fgauth "github.com/fastygo/auth"
@@ -59,6 +60,15 @@ type Config struct {
 	OnOpenStore func(rt *Runtime, wrapped ports.Store)
 	// IdleTimeout ends a panel session after this period without requests. Zero keeps the default (30m).
 	IdleTimeout time.Duration
+	// MaxRequestBytes limits request bodies of the panel API, module routes and MCP.
+	// Zero reads ADMINITY_MAX_REQUEST_BYTES, and zero there uses the default (1 MiB).
+	MaxRequestBytes int64
+	// MaxSnapshotBytes limits CSV imports. Zero reads ADMINITY_MAX_SNAPSHOT_BYTES,
+	// and zero there uses the default (256 MiB).
+	MaxSnapshotBytes int64
+	// MaxSnapshotImports limits concurrent CSV imports. Zero reads
+	// ADMINITY_MAX_SNAPSHOT_IMPORTS, and zero there uses the default (1).
+	MaxSnapshotImports int
 }
 
 func env(key, def string) string {
@@ -472,18 +482,26 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 		_ = rt.Close()
 		return nil, err
 	}
+	limits, err := cfg.bodyLimits()
+	if err != nil {
+		_ = rt.Close()
+		return nil, err
+	}
 	pcfg := panel.Config{
-		Social:      social,
-		Path:        cfg.panelPath(),
-		Brand:       cfg.brand(),
-		Dev:         dev,
-		UI:          cfg.UI,
-		DataDir:     rt.DataDir,
-		Version:     cfg.version(),
-		Media:       rt.Media,
-		Users:       rt.Users,
-		Tokens:      rt.Tokens,
-		IdleTimeout: cfg.IdleTimeout,
+		MaxRequestBytes:    limits.MaxRequestBytes,
+		MaxSnapshotBytes:   limits.MaxSnapshotBytes,
+		MaxSnapshotImports: limits.MaxSnapshotImports,
+		Social:             social,
+		Path:               cfg.panelPath(),
+		Brand:              cfg.brand(),
+		Dev:                dev,
+		UI:                 cfg.UI,
+		DataDir:            rt.DataDir,
+		Version:            cfg.version(),
+		Media:              rt.Media,
+		Users:              rt.Users,
+		Tokens:             rt.Tokens,
+		IdleTimeout:        cfg.IdleTimeout,
 	}
 
 	tenantScoped := mergedTenantScoped(cfg.Modules)
@@ -524,6 +542,10 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 	}
 
 	rt.Panel = panel.New(rt.Svc, rt.Meta, pcfg)
+	if err := rt.Panel.InitError(); err != nil {
+		_ = rt.Close()
+		return nil, err
+	}
 	for _, m := range cfg.Modules {
 		if m.ErasureHook != nil {
 			rt.Panel.AddErasureHook(m.ErasureHook(rt))
@@ -648,6 +670,9 @@ func Options(cfg Config) laravel.Options {
 	// One process per installation (ADR-0007): serve-type commands take the
 	// single-instance lock before anything opens the databases.
 	lockForCommand(cfg, os.Args[1:])
+	if !testing.Testing() {
+		applyMemoryLimit()
+	}
 	if err := ValidateModules(cfg.Modules); err != nil {
 		panic(err)
 	}

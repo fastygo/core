@@ -23,6 +23,9 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	mw = append(slices.Clip(mw), panelIdle{p})
 	rawH := p.Handler()
 	h := fgauth.BufferedHandler(rawH)
+	if err := p.InitError(); err != nil {
+		panic(err)
+	}
 	mcpH := fgauth.BufferedHandler(p.MCPHandler())
 
 	r.Any(MCPPath, mcpH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)

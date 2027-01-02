@@ -98,6 +98,14 @@ type Config struct {
 	Version string
 	// IdleTimeout ends a session after this period without requests. Default 30m.
 	IdleTimeout time.Duration
+	// MaxRequestBytes limits request bodies of the panel API, module routes and
+	// the MCP endpoint. Zero uses DefaultMaxRequestBytes (1 MiB).
+	MaxRequestBytes int64
+	// MaxSnapshotBytes limits CSV imports. Zero uses DefaultMaxSnapshotBytes (256 MiB).
+	MaxSnapshotBytes int64
+	// MaxSnapshotImports limits concurrent CSV imports. Zero uses DefaultMaxSnapshotImports (1).
+	// A negative value is rejected when the panel starts.
+	MaxSnapshotImports int
 	// ConfirmTTL sets how long password re-confirmation remains valid. Default 15m.
 	ConfirmTTL time.Duration
 	// RemoteBackups optionally mirrors created backups to remote object storage.
@@ -131,6 +139,12 @@ type Panel struct {
 	httpTotal       atomic.Int64
 	http5xx         atomic.Int64
 	settings        []SettingDef
+
+	initErr    error
+	csvImports chan struct{}
+	mcpOnce    sync.Once
+	mcpServer  http.Handler
+	mcpErr     error
 
 	mediaMu    sync.Mutex
 	mediaReady bool
@@ -198,6 +212,7 @@ func New(svc *service.CoreService, m *meta.Store, cfg Config) *Panel {
 		}
 	}
 	p := &Panel{cfg: cfg, svc: svc, meta: m, mux: http.NewServeMux(), started: time.Now(), logHTTP: logHTTP, log: slog.New(logTee{Handler: cfg.Logger.Handler(), meta: m}), extPlugins: map[string]ExternalPlugin{}}
+	p.initLimits()
 	for _, ep := range cfg.ExternalPlugins {
 		p.RegisterPlugin(ep)
 	}
@@ -426,7 +441,7 @@ func (p *Panel) Handler() http.Handler {
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		start := time.Now()
 		sr := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		p.mux.ServeHTTP(sr, r.WithContext(ctx))
+		p.limitRequestBody(p.mux).ServeHTTP(sr, r.WithContext(ctx))
 		p.httpTotal.Add(1)
 		if sr.status >= 500 {
 			p.http5xx.Add(1)
@@ -503,7 +518,8 @@ func coreErr(w http.ResponseWriter, err error) {
 }
 
 func decode(r *http.Request, v any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 2<<20))
+	// The body is already capped by limitRequestBody (MaxRequestBytes).
+	dec := json.NewDecoder(r.Body)
 	return dec.Decode(v)
 }
 

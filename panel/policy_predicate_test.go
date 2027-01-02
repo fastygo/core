@@ -57,7 +57,7 @@ func TestDeclarativeRecordPredicatePushdownAndFallback(t *testing.T) {
 			"id": d.id,
 			"data": map[string]any{
 				"title":          d.title,
-				"contactId":          d.owner,
+				"contactId":      d.owner,
 				"amount":         d.amount,
 				"currency":       "USD",
 				"pipeline":       "default",
