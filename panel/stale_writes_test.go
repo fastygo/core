@@ -76,9 +76,20 @@ func errCode(out map[string]any) string {
 	return code
 }
 
+func (f *staleFixture) tenantHeader() map[string]string {
+	return map[string]string{panel.TenantHeader: cookieTenantID(f.c.h, f.c.allCookies())}
+}
+
+func (f *staleFixture) withTenant(h map[string]string) map[string]string {
+	for k, v := range f.tenantHeader() {
+		h[k] = v
+	}
+	return h
+}
+
 func (f *staleFixture) confirm(t *testing.T) {
 	t.Helper()
-	if rec, _ := f.send(t, "POST", "/admin/api/auth/confirm", map[string]string{"password": "admin@123"}, nil); rec.Code != 200 {
+	if rec, _ := f.send(t, "POST", "/admin/api/auth/confirm", map[string]string{"password": "admin@123"}, f.tenantHeader()); rec.Code != 200 {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -188,19 +199,19 @@ func TestStaleRoleUpdateDoesNotRestoreRevokedPermissions(t *testing.T) {
 
 	// Admin B revokes delete and export from editor.
 	_, roles = f.send(t, "GET", "/admin/api/roles", nil, nil)
-	rec, _ := f.send(t, "PUT", "/admin/api/roles/editor", map[string]any{"label": "Editor", "grants": map[string][]string{"*": {"read", "create", "update"}}}, map[string]string{"If-Match": `"` + staleTag + `"`})
+	rec, _ := f.send(t, "PUT", "/admin/api/roles/editor", map[string]any{"label": "Editor", "grants": map[string][]string{"*": {"read", "create", "update"}}}, f.withTenant(map[string]string{"If-Match": `"` + staleTag + `"`}))
 	if rec.Code != 200 {
 		t.Fatalf("revoke: %d %s", rec.Code, rec.Body)
 	}
 
 	// Admin A saves the stale page, which still carries the old grants.
 	staleBody := map[string]any{"label": "Editor renamed", "grants": staleGrants}
-	rec, out := f.send(t, "PUT", "/admin/api/roles/editor", staleBody, map[string]string{"If-Match": `"` + staleTag + `"`})
+	rec, out := f.send(t, "PUT", "/admin/api/roles/editor", staleBody, f.withTenant(map[string]string{"If-Match": `"` + staleTag + `"`}))
 	if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
 		t.Fatalf("stale role update: %d %s, want 409 version_conflict", rec.Code, rec.Body)
 	}
 	// The audit reproduction sends no If-Match at all.
-	rec, out = f.send(t, "PUT", "/admin/api/roles/editor", staleBody, nil)
+	rec, out = f.send(t, "PUT", "/admin/api/roles/editor", staleBody, f.tenantHeader())
 	if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
 		t.Fatalf("stale role update without If-Match: %d %s, want 409 version_conflict", rec.Code, rec.Body)
 	}
@@ -213,14 +224,14 @@ func TestStaleRoleUpdateDoesNotRestoreRevokedPermissions(t *testing.T) {
 				t.Fatalf("stale save restored revoked permissions: %s", g)
 			}
 			// A fresh page can still save.
-			rec, _ = f.send(t, "PUT", "/admin/api/roles/editor", map[string]any{"label": "Editor fresh", "grants": r["grants"]}, map[string]string{"If-Match": r["etag"].(string)})
+			rec, _ = f.send(t, "PUT", "/admin/api/roles/editor", map[string]any{"label": "Editor fresh", "grants": r["grants"]}, f.withTenant(map[string]string{"If-Match": r["etag"].(string)}))
 			if rec.Code != 200 {
 				t.Fatalf("fresh role update: %d %s", rec.Code, rec.Body)
 			}
 		}
 	}
 	// Creating a new role needs no If-Match.
-	rec, _ = f.send(t, "PUT", "/admin/api/roles/auditor", map[string]any{"label": "Auditor", "grants": map[string][]string{"*": {"read"}}}, nil)
+	rec, _ = f.send(t, "PUT", "/admin/api/roles/auditor", map[string]any{"label": "Auditor", "grants": map[string][]string{"*": {"read"}}}, f.tenantHeader())
 	if rec.Code != 200 {
 		t.Fatalf("create role: %d %s", rec.Code, rec.Body)
 	}
@@ -246,16 +257,16 @@ func TestStaleUserUpdateDoesNotRestoreRevokedRole(t *testing.T) {
 	if staleTag == "" || role != "editor" {
 		t.Fatalf("editor user etag %q role %q", staleTag, role)
 	}
-	rec, _ := f.send(t, "PUT", "/admin/api/users/editor", map[string]any{"name": "Editor", "role": "viewer"}, map[string]string{"If-Match": staleTag})
+	rec, _ := f.send(t, "PUT", "/admin/api/users/editor", map[string]any{"name": "Editor", "role": "viewer"}, f.withTenant(map[string]string{"If-Match": staleTag}))
 	if rec.Code != 200 {
 		t.Fatalf("demote editor: %d %s", rec.Code, rec.Body)
 	}
 	staleBody := map[string]any{"name": "Editor renamed", "role": "editor"}
-	rec, out := f.send(t, "PUT", "/admin/api/users/editor", staleBody, map[string]string{"If-Match": staleTag})
+	rec, out := f.send(t, "PUT", "/admin/api/users/editor", staleBody, f.withTenant(map[string]string{"If-Match": staleTag}))
 	if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
 		t.Fatalf("stale user update: %d %s, want 409 version_conflict", rec.Code, rec.Body)
 	}
-	rec, out = f.send(t, "PUT", "/admin/api/users/editor", staleBody, nil)
+	rec, out = f.send(t, "PUT", "/admin/api/users/editor", staleBody, f.tenantHeader())
 	if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
 		t.Fatalf("stale user update without If-Match: %d %s, want 409 version_conflict", rec.Code, rec.Body)
 	}
@@ -263,8 +274,93 @@ func TestStaleUserUpdateDoesNotRestoreRevokedRole(t *testing.T) {
 	if role != "viewer" {
 		t.Fatalf("stale save restored role %q", role)
 	}
-	rec, _ = f.send(t, "PUT", "/admin/api/users/editor", map[string]any{"name": "Editor fresh", "role": "viewer"}, map[string]string{"If-Match": tag})
+	rec, _ = f.send(t, "PUT", "/admin/api/users/editor", map[string]any{"name": "Editor fresh", "role": "viewer"}, f.withTenant(map[string]string{"If-Match": tag}))
 	if rec.Code != 200 {
 		t.Fatalf("fresh user update: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestCookieMCPRequiresTenantHeaderAfterSwitch(t *testing.T) {
+	f := newStaleFixture(t)
+	f.confirm(t)
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"records.create","arguments":{"datasetId":"sales","collection":"contacts","data":{"name":"Cookie MCP stale"}}}}`
+	post := func(headers map[string]string) (*httptest.ResponseRecorder, string) {
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		for _, ck := range f.c.allCookies() {
+			if ck != nil && ck.MaxAge >= 0 && ck.Value != "" {
+				req.AddCookie(ck)
+			}
+		}
+		req.Header.Set("X-CSRF-Token", f.c.csrf)
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		f.c.h.ServeHTTP(rec, req)
+		return rec, rec.Body.String()
+	}
+	f.switchTo(t, "beta")
+	rec, text := post(map[string]string{panel.TenantHeader: "alpha"})
+	if rec.Code != http.StatusConflict || !strings.Contains(text, "tenant_changed") || !strings.Contains(text, "The organization changed in another tab. Reload the page.") {
+		t.Fatalf("stale cookie MCP write: %d %s", rec.Code, text)
+	}
+	rec, text = post(nil)
+	if rec.Code != http.StatusConflict || !strings.Contains(text, "tenant_changed") {
+		t.Fatalf("cookie MCP write without header: %d %s", rec.Code, text)
+	}
+	if strings.Contains(f.titles(t, "beta"), "Cookie MCP stale") {
+		t.Fatal("stale cookie MCP write landed in beta")
+	}
+	rec, text = post(map[string]string{panel.TenantHeader: "beta"})
+	if rec.Code != http.StatusOK || strings.Contains(text, `"error"`) {
+		t.Fatalf("cookie MCP write with current tenant: %d %s", rec.Code, text)
+	}
+}
+
+func TestIfMatchStarDoesNotSkipRoleOrUserVersion(t *testing.T) {
+	f := newStaleFixture(t)
+	f.confirm(t)
+	for _, path := range []string{"/admin/api/roles/editor", "/admin/api/users/editor"} {
+		body := map[string]any{"label": "Editor", "grants": map[string][]string{"*": {"read"}}}
+		if strings.Contains(path, "/users/") {
+			body = map[string]any{"name": "Editor", "role": "editor"}
+		}
+		rec, out := f.send(t, "PUT", path, body, f.withTenant(map[string]string{"If-Match": "*"}))
+		if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
+			t.Errorf("PUT %s with If-Match *: %d %s, want 409 version_conflict", path, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestRoleDeleteRequiresIfMatch(t *testing.T) {
+	f := newStaleFixture(t)
+	f.confirm(t)
+	rec, _ := f.send(t, "PUT", "/admin/api/roles/temp_role", map[string]any{"label": "Temp", "grants": map[string][]string{"*": {"read"}}}, f.tenantHeader())
+	if rec.Code != 200 {
+		t.Fatalf("create role: %d %s", rec.Code, rec.Body)
+	}
+	_, roles := f.send(t, "GET", "/admin/api/roles", nil, nil)
+	tag := ""
+	for _, it := range roles["roles"].([]any) {
+		r := it.(map[string]any)
+		if r["name"] == "temp_role" {
+			tag, _ = r["etag"].(string)
+		}
+	}
+	if tag == "" {
+		t.Fatal("temp role etag missing")
+	}
+	rec, out := f.send(t, "DELETE", "/admin/api/roles/temp_role", nil, f.tenantHeader())
+	if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
+		t.Fatalf("delete without If-Match: %d %s", rec.Code, rec.Body)
+	}
+	rec, out = f.send(t, "DELETE", "/admin/api/roles/temp_role", nil, f.withTenant(map[string]string{"If-Match": "*"}))
+	if rec.Code != http.StatusConflict || errCode(out) != "version_conflict" {
+		t.Fatalf("delete with If-Match *: %d %s", rec.Code, rec.Body)
+	}
+	rec, _ = f.send(t, "DELETE", "/admin/api/roles/temp_role", nil, f.withTenant(map[string]string{"If-Match": tag}))
+	if rec.Code != 200 && rec.Code != 204 {
+		t.Fatalf("delete with current If-Match: %d %s", rec.Code, rec.Body)
 	}
 }

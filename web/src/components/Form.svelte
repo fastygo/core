@@ -200,7 +200,7 @@
     } catch (err) {
       if (err instanceof ApiError) {
         errors = err.fields ?? {};
-        message = err.status === 409 && err.code !== "duplicate" ? t("conflict") : err.message;
+        message = err.status === 409 && err.code !== "duplicate" && err.code !== "tenant_changed" ? t("conflict") : err.message;
         revealFirstError();
       } else message = String(err);
     } finally {

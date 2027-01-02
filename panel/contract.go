@@ -42,6 +42,8 @@ type ContractRoute struct {
 	Path        string `json:"path"`
 	OperationID string `json:"operationId"`
 	Module      string `json:"module,omitempty"`
+	// CookieTenantHeader is "required" or "exempt" for POST, PUT, PATCH and DELETE routes.
+	CookieTenantHeader string `json:"cookieTenantHeader,omitempty"`
 }
 
 // Contract returns the machine-readable resources and actions contract for this panel.
@@ -110,17 +112,27 @@ func (p *Panel) Contract(ctx context.Context) (Contract, error) {
 		}
 		return rawRoutes[i].method < rawRoutes[j].method
 	})
+	rawRoutes = append(rawRoutes, apiRoute{method: "POST", path: MCPPath, auth: true, module: "mcp"})
 	routes := make([]ContractRoute, 0, len(rawRoutes))
 	for _, rt := range rawRoutes {
-		if !strings.Contains(rt.path, "/api/") {
+		if rt.path != MCPPath && !strings.Contains(rt.path, "/api/") {
 			continue
 		}
-		routes = append(routes, ContractRoute{
+		cr := ContractRoute{
 			Method:      rt.method,
 			Path:        rt.path,
 			OperationID: operationID(rt.method, rt.path, p.cfg.Path),
 			Module:      rt.module,
-		})
+		}
+		if unsafeMethod(rt.method) {
+			_, exempt := p.TenantHeaderExempt(rt.method, rt.path)
+			if exempt {
+				cr.CookieTenantHeader = "exempt"
+			} else {
+				cr.CookieTenantHeader = "required"
+			}
+		}
+		routes = append(routes, cr)
 	}
 
 	var plugins []string

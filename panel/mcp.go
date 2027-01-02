@@ -128,6 +128,15 @@ func (p *Panel) MCPHandler() http.Handler {
 			ctx = context.WithValue(ctx, mcpScopesKey{}, keyScopes)
 		}
 		r = r.WithContext(ctx)
+		// A cookie-session MCP call comes from a browser page, so it must name the tenant
+		// that page was rendered for, like every other cookie-session write. A bearer token
+		// carries its own tenant and is not switched by another tab.
+		if !bearer && !p.expectedTenantMatches(r) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write(rpcErrorBody(nil, -32009, "tenant_changed: "+TenantChangedMessage))
+			return
+		}
 		body, err := p.readMCPBody(w, r)
 		if err != nil {
 			if !writeBodyFailure(w, err) {

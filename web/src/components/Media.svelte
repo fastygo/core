@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
-  import { api, ApiError, base } from "../lib/api";
+  import { api, ApiError, base, displayedTenantId, staleNoticeKey } from "../lib/api";
   import { app, t, toast } from "../lib/state.svelte";
 
   type UploadItem = { digest: string; name: string; mime: string; image: boolean; size: number; uploadedBy: string; createdAt: string; url: string };
@@ -32,10 +32,15 @@
       const res = await fetch(base + "/api/uploads", {
         method: "POST",
         credentials: "same-origin",
-        headers: app.me?.csrf ? { "X-CSRF-Token": app.me.csrf } : {},
+        headers: uploadHeaders(),
         body: fd,
       });
       const out = await res.json().catch(() => ({}));
+      if (res.status === 409 && out?.error?.code === "tenant_changed") {
+        try { sessionStorage.setItem(staleNoticeKey, "tenantChangedReload"); } catch {}
+        window.location.reload();
+        return;
+      }
       if (!res.ok) throw new Error(out?.error?.message ?? res.statusText);
       toast(t("saved"));
       await load();
@@ -67,6 +72,13 @@
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
     return (n / (1024 * 1024)).toFixed(1) + " MB";
   }
+  function uploadHeaders(): Record<string, string> {
+    const h: Record<string, string> = {};
+    if (app.me?.csrf) h["X-CSRF-Token"] = app.me.csrf;
+    if (displayedTenantId()) h["X-Adminity-Tenant"] = displayedTenantId();
+    return h;
+  }
+
 </script>
 
 <div class="page-head">

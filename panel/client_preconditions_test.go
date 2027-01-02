@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 )
 
 var (
@@ -18,13 +19,12 @@ var (
 // of the stored state. Tests of stale pages set raw and send their own headers.
 func (c *client) addUIPreconditions(req *http.Request) {
 	path := req.URL.Path
-	if recordWritePath.MatchString(path) && req.Header.Get("X-Adminity-Tenant") == "" {
+	if req.Header.Get("X-Adminity-Tenant") == "" && (strings.Contains(path, "/api/auth/confirm") || !strings.Contains(path, "/api/auth/")) {
 		if cur := c.currentTenant(); cur != "" {
 			req.Header.Set("X-Adminity-Tenant", cur)
 		}
-		return
 	}
-	if req.Header.Get("If-Match") != "" || req.Method != "PUT" {
+	if req.Header.Get("If-Match") != "" || req.Method != "PUT" && req.Method != "DELETE" {
 		return
 	}
 	if m := roleWritePath.FindStringSubmatch(path); m != nil {

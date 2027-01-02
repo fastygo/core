@@ -98,10 +98,10 @@ func (f *scopedFixture) do(method, path string, body []byte, contentType string)
 
 func (f *scopedFixture) tenant(id string) {
 	f.t.Helper()
-	f.tenantID = id
 	if w := f.do("POST", "/admin/api/tenant", []byte(`{"id":"`+id+`"}`), "application/json"); w.Code != 200 {
 		f.t.Fatalf("switch tenant: %d %s", w.Code, w.Body)
 	}
+	f.tenantID = id
 }
 
 func scopedCtx(id string) context.Context {

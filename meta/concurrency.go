@@ -49,8 +49,8 @@ func lockSuffix(s *Store) string {
 }
 
 // PutRoleChecked creates or replaces a role with optimistic concurrency.
-// match is the entity tag the client loaded, "*" for any existing role, or "" when the client sent none.
-// An existing role is only replaced when match equals its current tag (or "*").
+// match is the entity tag the client loaded, "*", or "" when the client sent none.
+// An existing role is only replaced when match equals its current tag.
 // A missing role is created unless match names a specific tag.
 // It returns the tag of the stored role.
 func (s *Store) PutRoleChecked(ctx context.Context, r Role, match string) (string, error) {
@@ -84,7 +84,8 @@ func (s *Store) PutRoleChecked(ctx context.Context, r Role, match string) (strin
 		if err := json.Unmarshal([]byte(grants), &cur.Grants); err != nil {
 			return "", err
 		}
-		if match == "" || (match != "*" && match != RoleETag(cur)) {
+		// "*" is refused for an existing role: it would let a stale page skip the comparison.
+		if match == "" || match != RoleETag(cur) {
 			return "", ErrPrecondition
 		}
 		if _, err := t.exec(ctx, "UPDATE roles SET label = ?, grants = ? WHERE name = ?", r.Label, string(g), r.Name); err != nil {
@@ -118,7 +119,8 @@ func (s *Store) PutUserIfMatch(ctx context.Context, username, name, role, match 
 	case err != nil:
 		return "", err
 	default:
-		if match == "" || (match != "*" && match != UserETag(username, curName, curRole)) {
+		// "*" is refused for an existing user: it would let a stale page skip the comparison.
+		if match == "" || match != UserETag(username, curName, curRole) {
 			return "", ErrPrecondition
 		}
 		if _, err := t.exec(ctx, "UPDATE users SET name = ?, role = ? WHERE username = ?", name, role, username); err != nil {
@@ -129,4 +131,34 @@ func (s *Store) PutUserIfMatch(ctx context.Context, username, name, role, match 
 		return "", err
 	}
 	return UserETag(username, name, role), nil
+}
+
+// DeleteRoleChecked deletes a role only when match equals its current entity tag.
+// It returns ErrNotFound when the role does not exist.
+func (s *Store) DeleteRoleChecked(ctx context.Context, name, match string) error {
+	t, err := s.beginTx(ctx)
+	if err != nil {
+		return err
+	}
+	defer t.Rollback()
+	var label, grants string
+	err = t.queryRow(ctx, "SELECT label, grants FROM roles WHERE name = ?"+lockSuffix(s), name).Scan(&label, &grants)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	var cur Role
+	cur.Name, cur.Label = name, label
+	if err := json.Unmarshal([]byte(grants), &cur.Grants); err != nil {
+		return err
+	}
+	if match == "" || match != RoleETag(cur) {
+		return ErrPrecondition
+	}
+	if _, err := t.exec(ctx, "DELETE FROM roles WHERE name = ?", name); err != nil {
+		return err
+	}
+	return t.Commit()
 }

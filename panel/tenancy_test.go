@@ -36,6 +36,7 @@ func uploadPNG(t *testing.T, c *client, filename string, payload []byte) (*httpt
 	if c.csrf != "" {
 		req.Header.Set("X-CSRF-Token", c.csrf)
 	}
+	setCookieTenantHeader(req, c.h)
 	rec := httptest.NewRecorder()
 	c.h.ServeHTTP(rec, req)
 	var out map[string]any

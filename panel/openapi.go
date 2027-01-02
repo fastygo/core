@@ -53,9 +53,11 @@ func (p *Panel) OpenAPI() []byte {
 		}
 		return routes[i].method < routes[j].method
 	})
+	// POST /mcp is mounted outside the panel path but is a cookie-session write too.
+	routes = append(routes, apiRoute{method: http.MethodPost, path: MCPPath, auth: true, module: "mcp"})
 	paths := map[string]map[string]any{}
 	for _, rt := range routes {
-		if !strings.Contains(rt.path, "/api/") || strings.HasSuffix(rt.path, "/api/openapi.json") {
+		if rt.path != MCPPath && (!strings.Contains(rt.path, "/api/") || strings.HasSuffix(rt.path, "/api/openapi.json")) {
 			continue
 		}
 		item := paths[rt.path]
@@ -91,6 +93,19 @@ func (p *Panel) OpenAPI() []byte {
 			}
 		} else {
 			op["security"] = []map[string]any{}
+		}
+		if unsafeMethod(rt.method) {
+			// Cookie-session writes must send X-Adminity-Tenant unless the route is exempt.
+			// A bearer token on /mcp carries its own tenant and needs no header.
+			_, exempt := p.TenantHeaderExempt(rt.method, rt.path)
+			if exempt {
+				op["x-cookie-tenant-header"] = "exempt"
+			} else {
+				op["x-cookie-tenant-header"] = "required"
+			}
+			if rt.path == MCPPath {
+				op["x-bearer-tenant-header"] = "not-required"
+			}
 		}
 		if rt.module != "" {
 			op["tags"] = []string{"module:" + rt.module}

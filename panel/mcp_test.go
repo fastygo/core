@@ -22,6 +22,7 @@ func mcpPost(t *testing.T, h http.Handler, c *client, body string, csrf bool) (*
 	req.Header.Set("Content-Type", "application/json")
 	if c != nil && c.cookie != nil {
 		req.AddCookie(c.cookie)
+		setCookieTenantHeader(req, h)
 		if csrf {
 			req.Header.Set("X-CSRF-Token", c.csrf)
 		}

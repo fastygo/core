@@ -124,6 +124,7 @@ func TestColumnTenancySharedCollectionReadsIsolated(t *testing.T) {
 		req.Header.Set("Content-Type", mw.FormDataContentType())
 		req.AddCookie(c.cookie)
 		req.Header.Set("X-CSRF-Token", c.csrf)
+		setCookieTenantHeader(req, c.h)
 		w := httptest.NewRecorder()
 		c.h.ServeHTTP(w, req)
 		var out map[string]any

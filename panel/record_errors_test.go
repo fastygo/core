@@ -49,6 +49,7 @@ func productMCP(t *testing.T, f *scopedFixture, ds, col string, data map[string]
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(f.cookie)
 	req.Header.Set("X-CSRF-Token", f.csrf)
+	setCookieTenantHeader(req, f.h)
 	w := httptest.NewRecorder()
 	f.h.ServeHTTP(w, req)
 	var out map[string]any

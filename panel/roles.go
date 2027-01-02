@@ -287,7 +287,12 @@ func (p *Panel) registerAdminRoutes(base string) {
 			writeErr(w, http.StatusUnprocessableEntity, "validation", "The admin role cannot be deleted.")
 			return
 		}
-		if err := p.meta.DeleteRole(r.Context(), r.PathValue("name")); err != nil {
+		err := p.meta.DeleteRoleChecked(r.Context(), r.PathValue("name"), ifMatch(r))
+		if errors.Is(err, meta.ErrPrecondition) {
+			writeErr(w, http.StatusConflict, "version_conflict", "This role was changed since the page was loaded. Reload and try again.")
+			return
+		}
+		if err != nil {
 			coreErr(w, err)
 			return
 		}

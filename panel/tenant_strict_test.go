@@ -42,6 +42,7 @@ func TestStrictTenancyRejectsUnregisteredCollections(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(f.cookie)
 		req.Header.Set("X-CSRF-Token", f.csrf)
+		setCookieTenantHeader(req, f.h)
 		w := httptest.NewRecorder()
 		f.h.ServeHTTP(w, req)
 		var out map[string]any
