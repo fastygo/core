@@ -186,14 +186,37 @@ func hasRole(roles []string, want string) bool {
 // scrubAuthSessions removes login sessions and remember-me tokens from an auth database.
 // Missing tables or columns are ignored so older archives still restore.
 func scrubAuthSessions(ctx context.Context, dbPath string) error {
-	db, err := sql.Open("sqlite", dbPath)
+	return scrubAuthSessionsDSN(ctx, dbPath)
+}
+
+// scrubAuthSessionsDSN clears sessions and remember-me tokens in a SQLite file
+// or a PostgreSQL auth database. db may be a filesystem path or a DSN.
+func scrubAuthSessionsDSN(ctx context.Context, dbRef string) error {
+	raw := strings.TrimSpace(dbRef)
+	postgres := strings.HasPrefix(raw, "postgres://") || strings.HasPrefix(raw, "postgresql://")
+	var (
+		db  *sql.DB
+		err error
+	)
+	if postgres {
+		db, err = sql.Open("pgx", raw)
+	} else {
+		path := strings.TrimPrefix(raw, "sqlite://")
+		db, err = sql.Open("sqlite", path)
+	}
 	if err != nil {
 		return fmt.Errorf("open auth database for session scrub: %w", err)
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(1)
+	if !postgres {
+		db.SetMaxOpenConns(1)
+	}
 	var n int
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").Scan(&n); err != nil {
+	if postgres {
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'sessions'").Scan(&n); err != nil {
+			return fmt.Errorf("inspect sessions table: %w", err)
+		}
+	} else if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").Scan(&n); err != nil {
 		return fmt.Errorf("inspect sessions table: %w", err)
 	}
 	if n > 0 {
@@ -201,7 +224,11 @@ func scrubAuthSessions(ctx context.Context, dbPath string) error {
 			return fmt.Errorf("clear sessions: %w", err)
 		}
 	}
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'remember_token'").Scan(&n); err != nil {
+	if postgres {
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'remember_token'").Scan(&n); err != nil {
+			return fmt.Errorf("inspect remember_token column: %w", err)
+		}
+	} else if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'remember_token'").Scan(&n); err != nil {
 		return fmt.Errorf("inspect remember_token column: %w", err)
 	}
 	if n > 0 {

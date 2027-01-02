@@ -188,6 +188,9 @@ func commandTakesLock(name string) bool {
 	if name == "restore" || strings.HasSuffix(name, ":restore") || strings.HasSuffix(name, ":disaster-restore") || strings.Contains(name, "restore") {
 		return true
 	}
+	if strings.HasSuffix(name, ":auth:reset-sessions") {
+		return true
+	}
 	return false
 }
 

@@ -796,6 +796,7 @@ func Options(cfg Config) laravel.Options {
 		&backupCmd{cfg: cfg},
 		&disasterBackupCmd{cfg: cfg},
 		&disasterRestoreCmd{cfg: cfg},
+		&resetSessionsCmd{cfg: cfg},
 	}
 	cmds = append(cmds, cfg.ExtraCommands...)
 
