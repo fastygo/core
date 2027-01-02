@@ -118,7 +118,7 @@
   "expires": "Expires",
   "expiresInDays": "Days",
   "export": "Export CSV",
-  "exportExcel": "Export Excel",
+  "exportExcel": "Export XLSX",
   "filters": "Filters",
   "first": "First",
   "from": "From",

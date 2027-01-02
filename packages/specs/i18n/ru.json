@@ -118,7 +118,7 @@
   "expires": "Истекает",
   "expiresInDays": "Дней",
   "export": "Экспорт CSV",
-  "exportExcel": "Экспорт Excel",
+  "exportExcel": "Экспорт XLSX",
   "filters": "Фильтры",
   "first": "В начало",
   "from": "С",

@@ -43,8 +43,8 @@ describe("i18n", () => {
     expect(translate("ru", "dashboard")).toBe("Дашборд");
     expect(translate("en", "density")).toBe("Density");
     expect(translate("ru", "density")).toBe("Плотность");
-    expect(translate("en", "exportExcel")).toBe("Export Excel");
-    expect(translate("ru", "exportExcel")).toBe("Экспорт Excel");
+    expect(translate("en", "exportExcel")).toBe("Export XLSX");
+    expect(translate("ru", "exportExcel")).toBe("Экспорт XLSX");
     expect(translate("en", "savedViews")).toBe("Saved views");
     expect(translate("ru", "savedViews")).toBe("Сохранённые виды");
     expect(translate("en", "notifications")).toBe("Notifications");
