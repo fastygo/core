@@ -147,7 +147,7 @@ func forEachOverlapStore(t *testing.T, fn func(t *testing.T, f *overlapFixture))
 	}
 }
 
-func newOverlapFixture(t *testing.T, kind string) *overlapFixture {
+func newOverlapFixture(t *testing.T, kind string, tenancy ...*panel.Tenancy) *overlapFixture {
 	t.Helper()
 	f := &overlapFixture{t: t, kind: kind, env: openTestAuthEnv(t, true)}
 	var base session.Store
@@ -189,7 +189,11 @@ func newOverlapFixture(t *testing.T, kind string) *overlapFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	f.p = panel.New(nil, m, panel.Config{Dev: true, Users: f.env.users, Tokens: f.env.tokens})
+	cfg := panel.Config{Dev: true, Users: f.env.users, Tokens: f.env.tokens}
+	if len(tenancy) > 0 {
+		cfg.Tenancy = tenancy[0]
+	}
+	f.p = panel.New(nil, m, cfg)
 	if err := f.p.SeedRoles(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -759,6 +763,38 @@ func TestOverlapExpiredSessionIsNotRevived(t *testing.T) {
 			})
 			f.assertEnded(old)
 			f.assertGuest()
+		})
+	}
+}
+
+func TestOverlapTenantSwitchSurvivesStaleRequest(t *testing.T) {
+	tenancy := &panel.Tenancy{
+		Of: func(context.Context, meta.Session) []panel.Tenant {
+			return []panel.Tenant{{ID: "acme", Name: "Acme"}, {ID: "globex", Name: "Globex"}}
+		},
+	}
+	for _, kind := range []string{"memory", "sqlite", "postgres"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newOverlapFixture(t, kind, tenancy)
+			c := f.login("admin", "admin@123")
+			current := func() string {
+				out := f.req(c, "GET", "/admin/api/meta", nil)
+				tp, _ := out["tenancy"].(map[string]any)
+				cur, _ := tp["current"].(map[string]any)
+				id, _ := cur["id"].(string)
+				return id
+			}
+			if got := current(); got != "acme" {
+				t.Fatalf("initial tenant = %q, want acme", got)
+			}
+			// Hold a dashboard request after it loaded the session, switch tenant,
+			// then let the stale request save its old snapshot.
+			f.overlap(c, func() {
+				f.req(c, "POST", "/admin/api/tenant", map[string]string{"id": "globex"})
+			})
+			if got := current(); got != "globex" {
+				t.Fatalf("tenant after stale concurrent save = %q, want globex", got)
+			}
 		})
 	}
 }
