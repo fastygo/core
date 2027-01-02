@@ -72,6 +72,20 @@ func openAuthStore(ctx context.Context, dataDir, dsn string, dev bool) (*authSto
 	}
 	users := fgauth.NewUsers(raw, dialect)
 	if dev {
+		seeded, err := devAdminExists(ctx, raw, dialect)
+		if err != nil {
+			_ = raw.Close()
+			return nil, fmt.Errorf("seed dev admin: %w", err)
+		}
+		if seeded {
+			// The dev admin already exists. SeedDevAdmin would load it through
+			// the user scanner, which decrypts users.two_factor with the
+			// application encrypter, and startup and commands run before the
+			// application scope exists. An existence check needs no decryption.
+			dev = false
+		}
+	}
+	if dev {
 		if _, err := users.SeedDevAdmin(ctx, func(k string) string {
 			switch k {
 			case fgauth.DevSeedEnv:
@@ -97,6 +111,20 @@ func openAuthStore(ctx context.Context, dataDir, dsn string, dev bool) (*authSto
 		users:   users,
 		tokens:  tokens,
 	}, nil
+}
+
+// devAdminExists reports whether the dev admin (by login name or email) is
+// already stored, without reading encrypted columns.
+func devAdminExists(ctx context.Context, raw *sql.DB, dialect fgauth.Dialect) (bool, error) {
+	query := "SELECT COUNT(*) FROM users WHERE name = ? OR email = ?"
+	if dialect == fgauth.Postgres {
+		query = "SELECT COUNT(*) FROM users WHERE name = $1 OR email = $2"
+	}
+	var n int
+	if err := raw.QueryRowContext(ctx, query, fgauth.DevAdminLogin, fgauth.DevAdminEmail).Scan(&n); err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 func ensureAppKey(dataDir string) (string, error) {

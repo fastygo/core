@@ -212,7 +212,10 @@ func (s *sqlSessions) destroyOthers(ctx context.Context, userID, except string, 
 		if err != nil {
 			return err
 		}
-		if line != nil && line.Successor.Valid && line.Successor.String == except {
+		// The successor of an earlier rotation is the session this request
+		// keeps: either the ID it is rotating away from (keep) or the ID it
+		// rotated to (except). Ending that lineage must not delete it.
+		if line != nil && line.Successor.Valid && (line.Successor.String == except || (keep != "" && line.Successor.String == keep)) {
 			continue
 		}
 		if err := tx.endLineage(ctx, s.table, id, line); err != nil {
