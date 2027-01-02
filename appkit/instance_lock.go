@@ -140,7 +140,7 @@ func acquirePostgresLock(ctx context.Context, dsn, app string) (*InstanceLock, e
 		return nil, err
 	}
 	return &InstanceLock{desc: "PostgreSQL " + where, release: func() error {
-		_, err := conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", key)
+		_, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", key)
 		return errors.Join(err, conn.Close(), db.Close())
 	}}, nil
 }
@@ -217,11 +217,11 @@ var instanceLockHeld *InstanceLock
 
 // lockForCommand takes the single-instance lock when args name a serve-type
 // command. It does nothing in test binaries, which build applications in-process.
-func lockForCommand(ctx context.Context, cfg Config, args []string) {
+func lockForCommand(cfg Config, args []string) {
 	if testing.Testing() || !commandTakesLock(commandName(args)) {
 		return
 	}
-	lock, err := AcquireInstanceLock(ctx, cfg)
+	lock, err := AcquireInstanceLock(context.Background(), cfg)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s %s: %v\n", cfg.appName(), commandName(args), err)
 		os.Exit(1)

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fastygo/server/pkg/store/postgres"
+	"github.com/fastygo/server/pkg/store/sqlstore"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	_ "modernc.org/sqlite"
@@ -51,7 +53,7 @@ func (s *Store) rewrite(q string) string {
 	if s.dialect == "postgres" {
 		// SQLite LIKE is case-insensitive for ASCII; PostgreSQL LIKE is not.
 		q = strings.ReplaceAll(q, " LIKE ", " ILIKE ")
-		q = rebindPostgres(q)
+		q = sqlstore.Rebind(q, postgres.Dialect{})
 	}
 	return q
 }
@@ -301,7 +303,7 @@ func openPostgres(ctx context.Context, dsn string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	applyDefaultPool(db)
+	sqlstore.ApplyPoolConfig(db, sqlstore.DefaultPoolConfig())
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("panel store: %w", err)
