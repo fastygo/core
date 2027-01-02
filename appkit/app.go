@@ -175,6 +175,41 @@ func (c Config) authDSN() string {
 	return "sqlite://" + filepath.Join(c.dataDir(), "auth.db")
 }
 
+func (c Config) coreDSNFor(dataDir string) string {
+	if v := strings.TrimSpace(c.DSN); v != "" {
+		return v
+	}
+	return env("ADMINITY_DSN", "sqlite://"+filepath.Join(dataDir, c.appName()+".db"))
+}
+
+func (c Config) metaDSNFor(dataDir string) string {
+	if v := strings.TrimSpace(c.MetaDSN); v != "" {
+		return v
+	}
+	if v := env("ADMINITY_META_DSN", ""); v != "" {
+		return v
+	}
+	core := c.coreDSNFor(dataDir)
+	if strings.HasPrefix(core, "postgres://") || strings.HasPrefix(core, "postgresql://") {
+		return core
+	}
+	return "sqlite://" + filepath.Join(dataDir, "panel.db")
+}
+
+func (c Config) authDSNFor(dataDir string) string {
+	if v := strings.TrimSpace(c.AuthDSN); v != "" {
+		return v
+	}
+	if v := env("ADMINITY_AUTH_DSN", ""); v != "" {
+		return v
+	}
+	core := c.coreDSNFor(dataDir)
+	if strings.HasPrefix(core, "postgres://") || strings.HasPrefix(core, "postgresql://") {
+		return core
+	}
+	return "sqlite://" + filepath.Join(dataDir, "auth.db")
+}
+
 func (c Config) devMode() bool {
 	if c.Dev != nil {
 		return *c.Dev
@@ -729,6 +764,8 @@ func Options(cfg Config) laravel.Options {
 		&makeUserCmd{cfg: cfg},
 		&installCmd{cfg: cfg},
 		&backupCmd{cfg: cfg},
+		&disasterBackupCmd{cfg: cfg},
+		&disasterRestoreCmd{cfg: cfg},
 	}
 	cmds = append(cmds, cfg.ExtraCommands...)
 

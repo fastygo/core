@@ -23,6 +23,7 @@ type TenancyProvider interface {
 // Loaded from ADMINITY_TENANTS_CONFIG or <data>/tenants.json when present.
 type TenantsConfig struct {
 	Label       string              `json:"label,omitempty"`
+	Column      string              `json:"column,omitempty"`
 	Tenants     []TenantConfigEntry `json:"tenants"`
 	Memberships map[string][]string `json:"memberships"`
 }
@@ -106,6 +107,10 @@ func (c *TenantsConfig) Datasets() []string {
 				out = append(out, ds)
 			}
 		}
+		if t.Column && !seen["sales"] {
+			seen["sales"] = true
+			out = append(out, "sales")
+		}
 	}
 	return out
 }
@@ -130,8 +135,18 @@ func (c *TenantsConfig) Tenancy(_ context.Context, tenantScoped map[string]bool)
 	for k, v := range c.Memberships {
 		members[strings.ToLower(strings.TrimSpace(k))] = v
 	}
+	col := strings.TrimSpace(c.Column)
+	if col == "" {
+		for _, t := range c.Tenants {
+			if t.Column {
+				col = "tenant_id"
+				break
+			}
+		}
+	}
 	return &panel.Tenancy{
 		Label:        c.Label,
+		Column:       col,
 		TenantScoped: tenantScoped,
 		All: func(_ context.Context) []panel.Tenant {
 			return append([]panel.Tenant(nil), all...)
