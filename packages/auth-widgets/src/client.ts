@@ -113,6 +113,11 @@ const TENANT_HEADER_EXEMPT_PATHS = new Set([
   "/auth/reset-password",
 ]);
 
+const CSRF_ROTATING_PATHS = new Set([
+  "/profile/two-factor/confirm",
+  "/profile/two-factor/disable",
+]);
+
 export function createAuthClient(options: AuthClientOptions) {
   const base = options.base.replace(/\/+$/, "");
   const send: AuthFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -181,7 +186,12 @@ export function createAuthClient(options: AuthClientOptions) {
     if (!parsed || !isRecord(data)) {
       throw new AuthError(res.status, "invalid_response", "The server returned an invalid JSON response.");
     }
-    if (typeof data.csrf === "string" && data.csrf !== "") options.setCsrf(data.csrf);
+    if (typeof data.csrf === "string" && data.csrf !== "") {
+      options.setCsrf(data.csrf);
+    } else if (method === "POST" && CSRF_ROTATING_PATHS.has(path)) {
+      // Older servers rotate the token without returning it.
+      await transmit<AuthSession>("GET", "/auth/me");
+    }
     return data as T;
   }
 
@@ -234,8 +244,8 @@ export function createAuthClient(options: AuthClientOptions) {
       post<{ ok: true; email: string }>("/profile/email", input),
     enableTwoFactor: () => post<TwoFactorSetup>("/profile/two-factor/enable"),
     confirmTwoFactor: (input: { code: string }) =>
-      post<{ ok: true; recoveryCodes: string[] }>("/profile/two-factor/confirm", input),
-    disableTwoFactor: () => post<Ok>("/profile/two-factor/disable"),
+      post<{ ok: true; recoveryCodes: string[]; csrf?: string }>("/profile/two-factor/confirm", input),
+    disableTwoFactor: () => post<Ok & { csrf?: string }>("/profile/two-factor/disable"),
     regenerateRecoveryCodes: () =>
       post<{ recoveryCodes: string[] }>("/profile/two-factor/recovery-codes"),
     /** Browser navigation URL for signing in with a social provider. */

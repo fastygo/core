@@ -660,7 +660,7 @@ describe("createConfirmableAuthClient tenant header", () => {
             { status: 403, headers: { "Content-Type": "application/json" } },
           );
         }
-        return new Response(JSON.stringify({ ok: true }), {
+        return new Response(JSON.stringify({ ok: true, csrf: "tok" }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });

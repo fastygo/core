@@ -76,7 +76,7 @@ const cases: Array<[string, (c: AuthClient) => Promise<unknown>, "GET" | "POST",
 
 describe("endpoints", () => {
   test.each(cases)("%s", async (_name, call, method, path, body) => {
-    const s = setup();
+    const s = setup([json({ ok: true, csrf: "initial" })]);
     await call(s.client);
     expect(s.calls).toEqual([
       {
@@ -130,6 +130,66 @@ describe("CSRF", () => {
     await s.client.logout();
     expect(s.csrf()).toBe("");
   });
+});
+
+describe("two-factor CSRF rotation", () => {
+  const actions: Array<[string, string, (c: AuthClient) => Promise<unknown>, Record<string, unknown>]> = [
+    ["confirm", "/profile/two-factor/confirm", (c) => c.confirmTwoFactor({ code: "123456" }), { ok: true, recoveryCodes: ["code-one"] }],
+    ["disable", "/profile/two-factor/disable", (c) => c.disableTwoFactor(), { ok: true }],
+  ];
+
+  for (const [name, path, action, body] of actions) {
+    for (const server of ["new", "old"] as const) {
+      test(`2FA ${name} -> next write succeeds without a manual me() (${server} server)`, async () => {
+        let csrf = "initial";
+        let serverCsrf = "initial";
+        const calls: string[] = [];
+        const client = createAuthClient({
+          base: "/admin",
+          tenant: "org-a",
+          getCsrf: () => csrf,
+          setCsrf: (token) => {
+            csrf = token;
+          },
+          fetch: async (url, init) => {
+            const route = (init?.method ?? "GET") + " " + url.slice("/admin/api".length);
+            calls.push(route);
+            if (route === "GET /auth/me") {
+              return json({ user: { id: "1", username: "ann", name: "Ann", role: "user" }, csrf: serverCsrf });
+            }
+            if (new Headers(init?.headers).get("X-CSRF-Token") !== serverCsrf) {
+              return json({ error: { code: "csrf", message: "Missing or invalid CSRF token." } }, 403);
+            }
+            if (route === "POST " + path) {
+              serverCsrf = "rotated";
+              return json(server === "new" ? { ...body, csrf: serverCsrf } : body);
+            }
+            return json({ confirmed: true, expiresAt: "2030-01-01T00:00:00Z" });
+          },
+        });
+
+        const result = await action(client);
+        expect(result).toEqual(server === "new" ? { ...body, csrf: "rotated" } : body);
+        expect(csrf).toBe("rotated");
+        expect(await client.confirmPassword({ password: "pw" })).toEqual({
+          confirmed: true,
+          expiresAt: "2030-01-01T00:00:00Z",
+        });
+        expect(calls).toEqual([
+          "POST " + path,
+          ...(server === "old" ? ["GET /auth/me"] : []),
+          "POST /auth/confirm",
+        ]);
+      });
+    }
+
+    test(`does not refresh after a failed 2FA ${name}`, async () => {
+      const s = setup([json({ error: { code: "invalid_code", message: "Invalid code." } }, 422)]);
+      await expect(action(s.client)).rejects.toMatchObject({ code: "invalid_code" });
+      expect(s.calls).toHaveLength(1);
+      expect(s.csrf()).toBe("initial");
+    });
+  }
 });
 
 describe("password confirmation", () => {
@@ -203,7 +263,7 @@ describe("password confirmation", () => {
       setCsrf: () => {},
       fetch: async () => {
         count++;
-        return count <= 2 ? required() : json({ ok: true });
+        return count <= 2 ? required() : json({ ok: true, csrf: "token" });
       },
       onPasswordConfirmationRequired: async () => {
         prompts++;
@@ -335,7 +395,7 @@ describe("X-Adminity-Tenant header", () => {
       tenant: "org-a",
       fetch: async (_url, init) => {
         seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
-        return json({ ok: true });
+        return json({ ok: true, csrf: "tok" });
       },
     });
     await call(client);
@@ -351,7 +411,7 @@ describe("X-Adminity-Tenant header", () => {
       tenant: "org-a",
       fetch: async (_url, init) => {
         seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
-        return json({ ok: true });
+        return json({ ok: true, csrf: "tok" });
       },
     });
     await call(client);
@@ -368,7 +428,7 @@ describe("X-Adminity-Tenant header", () => {
       tenant: () => active,
       fetch: async (_url, init) => {
         seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
-        return json({ ok: true });
+        return json({ ok: true, csrf: "tok" });
       },
     });
     for (const value of ["org-a", "org-b", null, undefined, ""]) {
@@ -386,7 +446,7 @@ describe("X-Adminity-Tenant header", () => {
       setCsrf: () => {},
       fetch: async (_url, init) => {
         seen.push(new Headers(init?.headers).has("X-Adminity-Tenant"));
-        return json({ ok: true });
+        return json({ ok: true, csrf: "tok" });
       },
     });
     for (const [, call] of [...requiredCalls, ...exemptCalls]) await call(client);
@@ -402,7 +462,7 @@ describe("X-Adminity-Tenant header", () => {
       tenant: () => "org-a",
       fetch: async (_url, init) => {
         seen.push(new Headers(init?.headers).has("X-Adminity-Tenant"));
-        return json({ ok: true });
+        return json({ ok: true, csrf: "tok" });
       },
     });
     await call(client);
@@ -456,7 +516,7 @@ describe("X-Adminity-Tenant header", () => {
       tenant: () => active,
       fetch: async (_url, init) => {
         seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
-        return json({ ok: true });
+        return json({ ok: true, csrf: "tok" });
       },
     });
     await client.confirmPassword({ password: "pw" });

@@ -70,8 +70,9 @@ provider redirects are not fetched by the client.
   host for the current tenant.
 - To inject the header yourself, copy `init.headers` into a new `Headers` object, set `X-Adminity-Tenant` for account
   writes, and pass the result to `fetch` with the remaining options.
-- Successful sign-in, `me()`, and password-change responses update the stored CSRF token when they contain a non-empty
-  `csrf`. Successful logout clears it.
+- Successful sign-in, `me()`, password-change, and two-factor confirmation and disabling responses update the stored CSRF
+  token when they contain a non-empty `csrf`. If an older server omits it after confirming or disabling two-factor
+  authentication, the client calls `me()` once before resolving. Successful logout clears it.
 - A `password_confirmation_required` response outside `/api/auth/` calls `onPasswordConfirmationRequired`. If the callback
   returns `true`, the request is retried once. Concurrent requests share one callback. If the callback cancels, or the
   CSRF token changed while it was pending, the original error is thrown.
@@ -117,6 +118,7 @@ const { client, confirmation } = createConfirmableAuthClient({
   base: "/admin",
   getCsrf: () => csrf,
   setCsrf: (token) => { csrf = token; },
+  tenant: () => activeTenantId,
 });
 
 // Render the dialog when confirmation.getState().open is true, then call
