@@ -2492,7 +2492,9 @@
     "socialProviderLabel": "Provider",
     "socialSignInWith": "Sign in with {provider}",
     "socialTitle": "Connected accounts",
-    "socialUnlinkSuccess": "The account has been disconnected."
+    "socialUnlinkSuccess": "The account has been disconnected.",
+    "tenantChangedReload": "The active organization changed. The page was reloaded; please try again.",
+    "staleChangeReload": "This page was changed by someone else. It was reloaded; please review and try again."
   },
   "ru": {
     "actions": "Действия",
@@ -2839,7 +2841,9 @@
     "socialProviderLabel": "Провайдер",
     "socialSignInWith": "Войти через {provider}",
     "socialTitle": "Подключённые учётные записи",
-    "socialUnlinkSuccess": "Учётная запись отключена."
+    "socialUnlinkSuccess": "Учётная запись отключена.",
+    "tenantChangedReload": "Активная организация изменилась. Страница перезагружена, повторите действие.",
+    "staleChangeReload": "Эту страницу изменил кто-то другой. Она перезагружена, проверьте данные и повторите действие."
   },
   "icons": [
     "account",
