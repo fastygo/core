@@ -66,11 +66,13 @@ func openAuthStore(ctx context.Context, dataDir, dsn string, dev bool) (*authSto
 	if err != nil {
 		return nil, fmt.Errorf("open auth db: %w", err)
 	}
-	if err := fgauth.EnsureSystemTables(ctx, raw, dialect); err != nil {
+	gate := trackingGate{inner: SharedWriteGate()}
+	if err := fgauth.EnsureSystemTablesWithWriteGate(ctx, raw, dialect, gate); err != nil {
 		_ = raw.Close()
 		return nil, fmt.Errorf("ensure auth tables: %w", err)
 	}
 	users := fgauth.NewUsers(raw, dialect)
+	users.WriteGate = gate
 	if dev {
 		seeded, err := devAdminExists(ctx, raw, dialect)
 		if err != nil {
@@ -103,6 +105,7 @@ func openAuthStore(ctx context.Context, dataDir, dsn string, dev bool) (*authSto
 	tokens := fgauth.NewTokenGuard(raw, dialect, users, fgauth.TokenGuardOptions{
 		TenantColumn:  true,
 		RevokedColumn: true,
+		WriteGate:     gate,
 	})
 	return &authStore{
 		db:      raw,

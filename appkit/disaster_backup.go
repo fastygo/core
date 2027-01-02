@@ -88,6 +88,10 @@ type DisasterRestoreOptions struct {
 	KeyFile string
 	// AllowNewKey permits restoring without an .app_key (sessions/cookies will be invalidated).
 	AllowNewKey bool
+	// RevokeTokens revokes every API token after restore. Tokens issued before
+	// the snapshot stay in the archive; revocations made after the snapshot are
+	// otherwise lost.
+	RevokeTokens bool
 	// beforeCommit is an internal test hook injected after staging & verification,
 	// right before or midway through committing files into TargetDir.
 	BeforeCommit func(stagedDir, targetDir string) error
@@ -381,6 +385,37 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 		RequiredRoles:  append([]string(nil), requiredDisasterDBRoles...),
 	}
 
+	// Pause writers in this process, then take an exclusive SQLite lock on every
+	// database before copying any of them. The exclusive lock also blocks writers
+	// in another process, which the in-memory gate cannot reach.
+	resume, err := SharedWriteGate().Pause(ctx)
+	if err != nil {
+		return DisasterManifest{}, fmt.Errorf("pause writes for disaster backup: %w", err)
+	}
+	defer resume()
+
+	locks := make([]*sqliteExclusiveLock, 0, len(dbOrder))
+	defer func() {
+		for _, l := range locks {
+			l.close()
+		}
+	}()
+	lockByPath := map[string]*sqliteExclusiveLock{}
+	for _, absPath := range dbOrder {
+		if _, err := os.Stat(absPath); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return DisasterManifest{}, fmt.Errorf("required %s database not found at %s (run adminity:install first or check DSN configuration)", strings.Join(dbByPath[absPath].roles, "/"), absPath)
+			}
+			return DisasterManifest{}, fmt.Errorf("stat %s database %s: %w", strings.Join(dbByPath[absPath].roles, "/"), absPath, err)
+		}
+		lk, err := lockSQLiteExclusive(ctx, absPath)
+		if err != nil {
+			return DisasterManifest{}, err
+		}
+		locks = append(locks, lk)
+		lockByPath[absPath] = lk
+	}
+
 	usedNames := map[string]bool{}
 	for _, absPath := range dbOrder {
 		info := dbByPath[absPath]
@@ -392,7 +427,7 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 		}
 		archiveName := uniqueArchiveName(usedNames, absPath, info.roles[0])
 		dst := filepath.Join(staging, archiveName)
-		if err := snapshotSQLite(ctx, absPath, dst); err != nil {
+		if err := lockByPath[absPath].snapshot(ctx, dst); err != nil {
 			return DisasterManifest{}, err
 		}
 		if hasRole(info.roles, "auth") {
@@ -589,22 +624,36 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 // configured destination. On any error, all destinations are rolled back to their exact
 // prior state with zero partial files left behind.
 func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) error {
+	_, err := RestoreDisasterBackupReport(ctx, opts)
+	return err
+}
+
+// DisasterRestoreReport describes a completed disaster restore.
+type DisasterRestoreReport struct {
+	SnapshotTime  string
+	Warning       string
+	TokensRevoked bool
+}
+
+// RestoreDisasterBackupReport restores an archive and reports the snapshot time.
+func RestoreDisasterBackupReport(ctx context.Context, opts DisasterRestoreOptions) (DisasterRestoreReport, error) {
+	report := DisasterRestoreReport{}
 	if strings.TrimSpace(opts.InputPath) == "" {
-		return fmt.Errorf("input archive path is required")
+		return DisasterRestoreReport{}, fmt.Errorf("input archive path is required")
 	}
 	if strings.TrimSpace(opts.TargetDir) == "" {
-		return fmt.Errorf("target dir is required")
+		return DisasterRestoreReport{}, fmt.Errorf("target dir is required")
 	}
 	absTargetDir, err := filepath.Abs(filepath.Clean(opts.TargetDir))
 	if err != nil {
-		return fmt.Errorf("resolve target dir: %w", err)
+		return DisasterRestoreReport{}, fmt.Errorf("resolve target dir: %w", err)
 	}
 	if err := os.MkdirAll(absTargetDir, 0o750); err != nil {
-		return err
+		return DisasterRestoreReport{}, err
 	}
 	staging, err := os.MkdirTemp(absTargetDir, ".restore-staging-*")
 	if err != nil {
-		return err
+		return DisasterRestoreReport{}, err
 	}
 	defer os.RemoveAll(staging)
 
@@ -623,20 +672,20 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		}
 		p, err := resolveSQLitePath(pair.role, pair.dsn)
 		if err != nil {
-			return err
+			return DisasterRestoreReport{}, err
 		}
 		explicitDBTargets[pair.role] = p
 	}
 
 	inFile, err := os.Open(opts.InputPath)
 	if err != nil {
-		return fmt.Errorf("open archive: %w", err)
+		return DisasterRestoreReport{}, fmt.Errorf("open archive: %w", err)
 	}
 	defer inFile.Close()
 
 	gz, err := gzip.NewReader(inFile)
 	if err != nil {
-		return fmt.Errorf("gzip reader: %w", err)
+		return DisasterRestoreReport{}, fmt.Errorf("gzip reader: %w", err)
 	}
 	defer gz.Close()
 
@@ -647,11 +696,11 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("read archive: %w", err)
+			return DisasterRestoreReport{}, fmt.Errorf("read archive: %w", err)
 		}
 		clean := filepath.Base(hdr.Name)
 		if clean == "." || clean == ".." || clean != hdr.Name {
-			return fmt.Errorf("invalid archive entry name %q", hdr.Name)
+			return DisasterRestoreReport{}, fmt.Errorf("invalid archive entry name %q", hdr.Name)
 		}
 		dst := filepath.Join(staging, clean)
 		mode := os.FileMode(0o640)
@@ -660,55 +709,55 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		}
 		out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
 		if err != nil {
-			return err
+			return DisasterRestoreReport{}, err
 		}
 		if _, err := io.Copy(out, tr); err != nil {
 			_ = out.Close()
-			return err
+			return DisasterRestoreReport{}, err
 		}
 		if err := out.Close(); err != nil {
-			return err
+			return DisasterRestoreReport{}, err
 		}
 	}
 
 	manifestBytes, err := os.ReadFile(filepath.Join(staging, "manifest.json"))
 	if err != nil {
-		return fmt.Errorf("archive missing manifest.json: %w", err)
+		return DisasterRestoreReport{}, fmt.Errorf("archive missing manifest.json: %w", err)
 	}
 	var manifest DisasterManifest
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
-		return fmt.Errorf("invalid manifest.json: %w", err)
+		return DisasterRestoreReport{}, fmt.Errorf("invalid manifest.json: %w", err)
 	}
 	if manifest.Version == 1 {
 		migrated, err := migrateDisasterManifestV1(manifest, staging)
 		if err != nil {
-			return err
+			return DisasterRestoreReport{}, err
 		}
 		manifest = migrated
 	} else if manifest.Version != disasterManifestVersion {
-		return fmt.Errorf("unsupported disaster backup version %d (expected %d)", manifest.Version, disasterManifestVersion)
+		return DisasterRestoreReport{}, fmt.Errorf("unsupported disaster backup version %d (expected %d)", manifest.Version, disasterManifestVersion)
 	}
 	if len(manifest.Files) == 0 {
-		return fmt.Errorf("disaster backup manifest lists no files")
+		return DisasterRestoreReport{}, fmt.Errorf("disaster backup manifest lists no files")
 	}
 
 	coveredRoles := map[string]bool{}
 	for _, entry := range manifest.Files {
 		clean := filepath.Base(entry.Name)
 		if clean == "." || clean == ".." || clean != entry.Name {
-			return fmt.Errorf("invalid manifest entry name %q", entry.Name)
+			return DisasterRestoreReport{}, fmt.Errorf("invalid manifest entry name %q", entry.Name)
 		}
 		p := filepath.Join(staging, clean)
 		sum, size, err := sha256File(p)
 		if err != nil {
-			return fmt.Errorf("missing archive file %s: %w", entry.Name, err)
+			return DisasterRestoreReport{}, fmt.Errorf("missing archive file %s: %w", entry.Name, err)
 		}
 		if size != entry.Size || !strings.EqualFold(sum, entry.SHA256) {
-			return fmt.Errorf("checksum mismatch for %s", entry.Name)
+			return DisasterRestoreReport{}, fmt.Errorf("checksum mismatch for %s", entry.Name)
 		}
 		if entry.Kind == "sqlite" {
 			if err := sqliteIntegrityCheck(ctx, p); err != nil {
-				return err
+				return DisasterRestoreReport{}, err
 			}
 			for _, r := range entry.Roles {
 				coveredRoles[r] = true
@@ -719,7 +768,7 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 	// Ensure every required database role is present in the archive.
 	for _, reqRole := range requiredDisasterDBRoles {
 		if !coveredRoles[reqRole] {
-			return fmt.Errorf("disaster backup archive is incomplete: missing required %q database role", reqRole)
+			return DisasterRestoreReport{}, fmt.Errorf("disaster backup archive is incomplete: missing required %q database role", reqRole)
 		}
 	}
 
@@ -728,18 +777,18 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 	if strings.TrimSpace(opts.KeyFile) != "" {
 		b, err := os.ReadFile(opts.KeyFile)
 		if err != nil {
-			return fmt.Errorf("read key file: %w", err)
+			return DisasterRestoreReport{}, fmt.Errorf("read key file: %w", err)
 		}
 		if strings.TrimSpace(string(b)) == "" {
-			return fmt.Errorf("key file %s is empty", opts.KeyFile)
+			return DisasterRestoreReport{}, fmt.Errorf("key file %s is empty", opts.KeyFile)
 		}
 		if err := os.WriteFile(filepath.Join(staging, ".app_key"), b, 0o600); err != nil {
-			return err
+			return DisasterRestoreReport{}, err
 		}
 		haveKey = true
 	}
 	if !haveKey && strings.TrimSpace(os.Getenv("APP_KEY")) == "" && !opts.AllowNewKey {
-		return fmt.Errorf("app key not present in archive and no --key-file or APP_KEY provided (pass --allow-new-key to generate a new key)")
+		return DisasterRestoreReport{}, fmt.Errorf("app key not present in archive and no --key-file or APP_KEY provided (pass --allow-new-key to generate a new key)")
 	}
 
 	// Build concrete restore plan: (stagedSrc -> dstPath).
@@ -814,12 +863,12 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 					// Duplicate staged file when a shared source DB is split across distinct target paths.
 					dup := filepath.Join(staging, fmt.Sprintf(".dup-%d-%s", i, entry.Name))
 					if err := copyFileWithMode(staged, dup, 0o640); err != nil {
-						return err
+						return DisasterRestoreReport{}, err
 					}
 					src = dup
 				}
 				if err := addTarget(src, dst, 0o640, true); err != nil {
-					return err
+					return DisasterRestoreReport{}, err
 				}
 			}
 		case "config":
@@ -837,24 +886,24 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 				}
 			}
 			if err := addTarget(staged, dst, 0o640, false); err != nil {
-				return err
+				return DisasterRestoreReport{}, err
 			}
 		case "key":
 			if err := addTarget(staged, filepath.Join(absTargetDir, ".app_key"), 0o600, false); err != nil {
-				return err
+				return DisasterRestoreReport{}, err
 			}
 		}
 	}
 	if strings.TrimSpace(opts.KeyFile) != "" && !manifest.AppKeyIncluded {
 		if err := addTarget(filepath.Join(staging, ".app_key"), filepath.Join(absTargetDir, ".app_key"), 0o600, false); err != nil {
-			return err
+			return DisasterRestoreReport{}, err
 		}
 	}
 
 	// Prepare rollback directory for atomic swap.
 	rollbackDir, err := os.MkdirTemp(absTargetDir, ".restore-rollback-*")
 	if err != nil {
-		return err
+		return DisasterRestoreReport{}, err
 	}
 	defer os.RemoveAll(rollbackDir)
 
@@ -882,12 +931,12 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		if idx == len(plan)/2 && opts.BeforeCommit != nil {
 			if err := opts.BeforeCommit(staging, absTargetDir); err != nil {
 				rollback()
-				return fmt.Errorf("restore interrupted midway: %w", err)
+				return DisasterRestoreReport{}, fmt.Errorf("restore interrupted midway: %w", err)
 			}
 		}
 		if err := os.MkdirAll(filepath.Dir(item.dstPath), 0o750); err != nil {
 			rollback()
-			return fmt.Errorf("create target dir for %s: %w", item.dstPath, err)
+			return DisasterRestoreReport{}, fmt.Errorf("create target dir for %s: %w", item.dstPath, err)
 		}
 		rec := movedPair{
 			dstPath:   item.dstPath,
@@ -897,7 +946,7 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		if _, err := os.Stat(item.dstPath); err == nil {
 			if err := moveFileAtomic(item.dstPath, rec.backupRef, item.mode); err != nil {
 				rollback()
-				return fmt.Errorf("backup existing %s: %w", item.dstPath, err)
+				return DisasterRestoreReport{}, fmt.Errorf("backup existing %s: %w", item.dstPath, err)
 			}
 			rec.hadPrev = true
 		}
@@ -908,7 +957,7 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 		if err := moveFileAtomic(item.stagedSrc, item.dstPath, item.mode); err != nil {
 			applied = append(applied, rec)
 			rollback()
-			return fmt.Errorf("commit %s: %w", item.dstPath, err)
+			return DisasterRestoreReport{}, fmt.Errorf("commit %s: %w", item.dstPath, err)
 		}
 		rec.installed = true
 		applied = append(applied, rec)
@@ -916,10 +965,22 @@ func RestoreDisasterBackup(ctx context.Context, opts DisasterRestoreOptions) err
 	for dst := range authTargets {
 		if err := scrubAuthSessions(ctx, dst); err != nil {
 			rollback()
-			return fmt.Errorf("clear restored sessions: %w", err)
+			return DisasterRestoreReport{}, fmt.Errorf("clear restored sessions: %w", err)
+		}
+		if opts.RevokeTokens {
+			if err := revokeRestoredAPITokens(ctx, dst); err != nil {
+				rollback()
+				return DisasterRestoreReport{}, err
+			}
 		}
 	}
-	return nil
+	report.SnapshotTime = manifest.CreatedAt
+	report.TokensRevoked = opts.RevokeTokens
+	report.Warning = restoreTokenWarning(manifest.CreatedAt)
+	if opts.RevokeTokens {
+		report.Warning = "Snapshot time: " + manifest.CreatedAt + ". Every restored API token was revoked."
+	}
+	return report, nil
 }
 
 // disasterBackupCmd implements adminity:disaster-backup.
@@ -972,6 +1033,7 @@ type disasterRestoreCmd struct {
 	authConfig    string
 	keyFile       string
 	allowNewKey   bool
+	revokeTokens  bool
 }
 
 func (c *disasterRestoreCmd) Name() string { return c.cfg.appName() + ":disaster-restore" }
@@ -989,6 +1051,7 @@ func (c *disasterRestoreCmd) Flags(fs *flag.FlagSet) {
 	fs.StringVar(&c.authConfig, "auth-config", "", "explicit target path for auth.config.json")
 	fs.StringVar(&c.keyFile, "key-file", "", "path to separately backed-up .app_key file (0600)")
 	fs.BoolVar(&c.allowNewKey, "allow-new-key", false, "allow restoring without .app_key (existing sessions will be invalidated)")
+	fs.BoolVar(&c.revokeTokens, "revoke-tokens", false, "revoke every restored API token")
 }
 
 func (c *disasterRestoreCmd) Run(ctx context.Context, out *console.Console) error {
@@ -1007,6 +1070,7 @@ func (c *disasterRestoreCmd) Run(ctx context.Context, out *console.Console) erro
 		AuthConfigPath: strings.TrimSpace(c.authConfig),
 		KeyFile:        c.keyFile,
 		AllowNewKey:    c.allowNewKey,
+		RevokeTokens:   c.revokeTokens,
 	}
 	// When --target is not explicitly passed, restore to the active environment's configured DSNs and config paths.
 	if !explicitTarget {
@@ -1026,9 +1090,12 @@ func (c *disasterRestoreCmd) Run(ctx context.Context, out *console.Console) erro
 			opts.AuthConfigPath = strings.TrimSpace(os.Getenv("ADMINITY_AUTH_CONFIG"))
 		}
 	}
-	if err := RestoreDisasterBackup(ctx, opts); err != nil {
+	report, err := RestoreDisasterBackupReport(ctx, opts)
+	if err != nil {
 		return err
 	}
 	out.Successf("Restored installation disaster backup into %s.", target)
+	out.Infof("Snapshot time: %s", report.SnapshotTime)
+	out.Infof("%s", report.Warning)
 	return nil
 }

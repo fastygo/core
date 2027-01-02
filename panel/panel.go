@@ -571,6 +571,9 @@ func coreErr(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusForbidden, "tenant_unconfigured", "This collection has no tenant configuration.")
 	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrUnauthorized):
 		writeErr(w, http.StatusForbidden, "forbidden", "You may not do that.")
+	case errors.Is(err, domain.ErrWritePaused):
+		w.Header().Set("Retry-After", "1")
+		writeErr(w, http.StatusServiceUnavailable, "write_paused", "Writes are temporarily paused.")
 	default:
 		writeErr(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 	}

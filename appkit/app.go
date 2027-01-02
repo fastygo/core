@@ -30,6 +30,7 @@ import (
 	"github.com/fastygo/server/pkg/ports"
 	"github.com/fastygo/server/pkg/service"
 	"github.com/fastygo/server/pkg/store/factory"
+	"github.com/fastygo/server/pkg/store/sqlstore"
 
 	"github.com/fastygo/core/meta"
 	"github.com/fastygo/core/panel"
@@ -247,6 +248,7 @@ type Runtime struct {
 	Tokens      *fgauth.TokenGuard
 	Panel       *panel.Panel
 	SQLStore    SQLStore
+	WriteGate   *sqlstore.PauseGate
 	Media       ports.MediaStore
 	auth        *authStore
 	httpHandler http.Handler
@@ -304,7 +306,14 @@ func OpenStores(ctx context.Context, cfg Config) (*Runtime, error) {
 	if err := os.MkdirAll(dataDir, 0o750); err != nil {
 		return nil, err
 	}
-	st, err := factory.Open(ctx, cfg.coreDSN())
+	gate := SharedWriteGate()
+	var st ports.Store
+	var err error
+	if sqlStoreDSN(cfg.coreDSN()) {
+		st, err = factory.OpenWithOptions(ctx, cfg.coreDSN(), sqlstore.WithWriteGate(trackingGate{inner: gate}))
+	} else {
+		st, err = factory.Open(ctx, cfg.coreDSN())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -321,6 +330,7 @@ func OpenStores(ctx context.Context, cfg Config) (*Runtime, error) {
 		_ = st.Close()
 		return nil, err
 	}
+	metaStore.SetWriteGate(trackingGate{inner: gate})
 	authDB, err := openAuthStore(ctx, dataDir, cfg.authDSN(), cfg.devMode())
 	if err != nil {
 		_ = metaStore.Close()
@@ -328,16 +338,17 @@ func OpenStores(ctx context.Context, cfg Config) (*Runtime, error) {
 		return nil, err
 	}
 	rt := &Runtime{
-		Config:   cfg,
-		DataDir:  dataDir,
-		Svc:      svc,
-		Meta:     metaStore,
-		Users:    authDB.users,
-		Tokens:   authDB.tokens,
-		SQLStore: sqlSt,
-		Media:    original,
-		auth:     authDB,
-		close:    []func() error{st.Close, metaStore.Close, authDB.Close},
+		Config:    cfg,
+		DataDir:   dataDir,
+		Svc:       svc,
+		Meta:      metaStore,
+		Users:     authDB.users,
+		Tokens:    authDB.tokens,
+		SQLStore:  sqlSt,
+		WriteGate: gate,
+		Media:     original,
+		auth:      authDB,
+		close:     []func() error{st.Close, metaStore.Close, authDB.Close},
 	}
 	if cfg.OnOpenStore != nil {
 		cfg.OnOpenStore(rt, st)
@@ -757,7 +768,7 @@ func (rt *Runtime) Handler() (http.Handler, error) {
 		return nil, err
 	}
 	rt.close = append([]func() error{a.Close}, rt.close...)
-	rt.httpHandler = a
+	rt.httpHandler = mapPausedWrites(a)
 	return rt.httpHandler, nil
 }
 

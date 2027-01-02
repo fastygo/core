@@ -33,12 +33,14 @@ type Store struct {
 	db      *sql.DB
 	dialect string // "sqlite" or "postgres"
 	prefix  string // table prefix; "panel_" on PostgreSQL
+	gate    WriteGate
 }
 
 // tx is a transaction whose queries go through the store's dialect.
 type tx struct {
 	*sql.Tx
-	s *Store
+	s       *Store
+	release func()
 }
 
 var tableRef = regexp.MustCompile(`\b(ON|FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)(\s+)(trash|roles|users|activity|logs|backups|views|uploads|notifications|profiles|record_history|erasure_tombstones|user_dashboards|app_settings|meta_migrations)\b`)
@@ -57,6 +59,11 @@ func (s *Store) rewrite(q string) string {
 }
 
 func (s *Store) exec(ctx context.Context, q string, args ...any) (sql.Result, error) {
+	release, err := s.enterWrite(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	return s.db.ExecContext(ctx, s.rewrite(q), args...)
 }
 
@@ -69,11 +76,37 @@ func (s *Store) queryRow(ctx context.Context, q string, args ...any) *sql.Row {
 }
 
 func (s *Store) beginTx(ctx context.Context) (*tx, error) {
-	t, err := s.db.BeginTx(ctx, nil)
+	release, err := s.enterWrite(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &tx{Tx: t, s: s}, nil
+	t, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	return &tx{Tx: t, s: s, release: release}, nil
+}
+
+func (t *tx) releaseGate() {
+	if t.release != nil {
+		t.release()
+		t.release = nil
+	}
+}
+
+// Commit commits the transaction and releases the write gate.
+func (t *tx) Commit() error {
+	err := t.Tx.Commit()
+	t.releaseGate()
+	return err
+}
+
+// Rollback rolls the transaction back and releases the write gate.
+func (t *tx) Rollback() error {
+	err := t.Tx.Rollback()
+	t.releaseGate()
+	return err
 }
 
 func (t *tx) exec(ctx context.Context, q string, args ...any) (sql.Result, error) {
