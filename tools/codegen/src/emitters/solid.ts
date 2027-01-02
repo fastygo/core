@@ -3,7 +3,7 @@
  * React's `<stem>.tsx`). Presentation-only components using `splitProps`,
  * `Dynamic` for polymorphic roots, and the shared classes helpers.
  *
- * Composition: no Radix-style `asChild` (React-only). Callers style another
+ * Composition: no polymorphic `asChild` (React-only). Callers style another
  * element via `buttonClasses()` / `*Classes()` — same substitute as Svelte/Vue.
  */
 

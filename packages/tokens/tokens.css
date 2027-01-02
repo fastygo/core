@@ -1,4 +1,4 @@
-/* Adminity design tokens: shadcn-style CSS variables, three skins (Sky, Minimal, Grafite), light and dark.
+/* Adminity design tokens: semantic theme CSS variables, three skins (Sky, Minimal, Grafite), light and dark.
    Sky and Minimal come from codegen-x/ui8kit (packages/compose-gen/runtimes/core/assets/styles/skins),
    Minimal is the tweakcn "modern-minimal" preset (Apache-2.0). Grafite is Adminity's neutral grey skin.
    Fonts fall back to system faces so the single binary needs no network. */

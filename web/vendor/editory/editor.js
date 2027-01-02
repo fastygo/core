@@ -245,7 +245,7 @@ export class Editor {
         };
     }
 }
-/** Atomic command chain. No framework or Tiptap runtime participates. */
+/** Atomic command chain. No framework or external rich-text editor runtime participates. */
 export class EditorChain {
     editor;
     tr;

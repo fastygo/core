@@ -54,7 +54,7 @@ export declare class Editor {
         }) => boolean;
     };
 }
-/** Atomic command chain. No framework or Tiptap runtime participates. */
+/** Atomic command chain. No framework or external rich-text editor runtime participates. */
 export declare class EditorChain {
     private editor;
     private tr;

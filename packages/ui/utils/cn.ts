@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 
 /**
  * Merge class values with Tailwind conflict resolution.
- * Mirrors shadcn's `cn` = clsx + tailwind-merge.
+ * Combines clsx + tailwind-merge.
  * Caller-supplied classes win over recipe classes.
  */
 export function cn(...inputs: ClassValue[]): string {

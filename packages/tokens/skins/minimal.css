@@ -1,4 +1,4 @@
-/* Adminity skin: Minimal. Tailwind v4 and shadcn-compatible tokens.
+/* Adminity skin: Minimal. Tailwind v4 and semantic theme tokens.
    All three skin files can be loaded together; each applies to its data-skin value. */
 
 @custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
