@@ -34,6 +34,12 @@ type Store struct {
 	dialect string // "sqlite" or "postgres"
 	prefix  string // table prefix; "panel_" on PostgreSQL
 	gate    WriteGate
+
+	operatorLockID  string
+	operatorDSN     string
+	authRoles       AuthRoleReader
+	authRoleWriter  AuthRoleWriter
+	authRoleRestore func(context.Context, []AuthRoleAccount) error
 }
 
 // tx is a transaction whose queries go through the store's dialect.
@@ -270,7 +276,12 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, dialect: "sqlite"}, nil
+	lockID, err := sqliteOperatorLockID(ctx, db)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, dialect: "sqlite", operatorLockID: lockID}, nil
 }
 
 // TablePrefix is prepended to panel tables stored in PostgreSQL, next to the core tables.
@@ -339,7 +350,7 @@ func openPostgres(ctx context.Context, dsn string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("panel store: %w", err)
 	}
-	s := &Store{db: db, dialect: "postgres", prefix: TablePrefix}
+	s := &Store{db: db, dialect: "postgres", prefix: TablePrefix, operatorDSN: dsn}
 	if err := renameLegacyPrefix(ctx, db); err != nil {
 		db.Close()
 		return nil, err

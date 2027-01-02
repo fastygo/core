@@ -27,7 +27,8 @@ type client struct {
 	user, pass string
 	noConfirm  bool
 	// raw sends writes exactly as given, without the tenant and If-Match headers a current UI adds.
-	raw bool
+	raw     bool
+	authEnv *testAuthEnv
 }
 
 func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
@@ -52,7 +53,8 @@ func setup(t testing.TB, dev bool) (*client, *panel.Panel) {
 		}
 	}
 	m := openMeta(t, ":memory:")
-	c, p, _ := newTestPanel(t, svc, m, panel.Config{Dev: dev, Media: st})
+	c, p, env := newTestPanel(t, svc, m, panel.Config{Dev: dev, Media: st})
+	c.authEnv = env
 	return c, p
 }
 
@@ -301,6 +303,9 @@ func TestDashboardSearchPluginsAndUploads(t *testing.T) {
 func TestRolesLimitAccess(t *testing.T) {
 	c, p := setup(t, true)
 	_ = p
+	if _, err := c.authEnv.users.CreateUser(context.Background(), "second@example.test", "second", "ops", "Pass!12345"); err != nil {
+		t.Fatal(err)
+	}
 	c.login("admin", "admin@123")
 	// Switch the session's role by assigning the viewer role to admin.
 	if rec, _ := c.do("PUT", "/admin/api/users/admin", map[string]string{"name": "Admin", "role": "viewer"}); rec.Code != 200 {

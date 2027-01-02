@@ -476,7 +476,21 @@ func (p *Panel) registerAdminRoutes(base string) {
 				return
 			}
 		}
-		etag, err := p.meta.PutUserIfMatch(r.Context(), username, body.Name, joined, ifMatch(r))
+		ctx, unlock, err := p.meta.LockOperatorChanges(r.Context())
+		if err != nil {
+			coreErr(w, err)
+			return
+		}
+		defer unlock()
+		if roleListRemovesOps(names) {
+			if err := p.checkOperatorChange(ctx, func(o *meta.OperatorState) {
+				o.SetPanelUser(username, joined)
+			}); err != nil {
+				coreErr(w, err)
+				return
+			}
+		}
+		etag, err := p.meta.PutUserSyncedIfMatch(ctx, username, body.Name, joined, ifMatch(r))
 		if errors.Is(err, meta.ErrPrecondition) {
 			writeErr(w, http.StatusConflict, "version_conflict", "This user was changed since the page was loaded. Reload and try again.")
 			return

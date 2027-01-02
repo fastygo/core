@@ -495,17 +495,9 @@ func (p *Panel) registerPluginRoutes(base string) {
 			writeErr(w, http.StatusNotFound, "not_found", "Unknown user.")
 			return
 		}
-		if !IsOps(s.Role) {
-			if IsOps(role) {
-				writeErr(w, http.StatusForbidden, "forbidden", "You may not impersonate a platform operator.")
-				return
-			}
-			emails := p.userEmailMap(r.Context())
-			email := emails[strings.ToLower(strings.TrimSpace(body.Username))]
-			if !p.userBelongsToTenant(r.Context(), body.Username, email, role, activeTenantID(r.Context())) {
-				writeErr(w, http.StatusForbidden, "forbidden", "You may only impersonate users in your active organization.")
-				return
-			}
+		if denied := p.impersonationDenied(r.Context(), s.Role, body.Username, role, []string{activeTenantID(r.Context())}); denied != "" {
+			writeErr(w, http.StatusForbidden, "forbidden", denied)
+			return
 		}
 		sess := fgauth.Session(r.Context())
 		if sess == nil {

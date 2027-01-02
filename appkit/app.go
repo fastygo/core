@@ -251,6 +251,7 @@ type Runtime struct {
 	WriteGate   *sqlstore.PauseGate
 	Media       ports.MediaStore
 	auth        *authStore
+	tenants     *tenantsReloader
 	httpHandler http.Handler
 	jobsMu      sync.Mutex
 	jobStops    []func()
@@ -337,6 +338,9 @@ func OpenStores(ctx context.Context, cfg Config) (*Runtime, error) {
 		_ = st.Close()
 		return nil, err
 	}
+	metaStore.SetAuthRoleReader(authDB.operatorAccounts)
+	metaStore.SetAuthRoleWriter(authDB.prepareUserRole)
+	metaStore.SetAuthRoleRestore(authDB.restoreUserRoles)
 	rt := &Runtime{
 		Config:    cfg,
 		DataDir:   dataDir,
@@ -618,13 +622,26 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 	}
 
 	tenantScoped := mergedTenantScoped(cfg.Modules)
+	tenantPath := tenantsPath(cfg.dataDir())
+	initialTenantFile, initialTenantErr := os.Stat(tenantPath)
 	tp, err := resolveTenancyProvider(cfg)
 	if err != nil {
 		_ = rt.Close()
 		return nil, err
 	}
 	if tp != nil {
-		ten, err := tp.Tenancy(ctx, tenantScoped)
+		var ten *panel.Tenancy
+		var err error
+		if fileCfg, ok := tp.(*TenantsConfig); ok && cfg.Tenancy == nil {
+			r, live, e := newTenantsReloader(ctx, tenantPath, initialTenantFile, fileCfg, tenantScoped)
+			ten, err = live, e
+			if e == nil {
+				r.missing = initialTenantErr != nil
+				rt.tenants = r
+			}
+		} else {
+			ten, err = tp.Tenancy(ctx, tenantScoped)
+		}
 		if err != nil {
 			_ = rt.Close()
 			return nil, err
@@ -710,6 +727,9 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 	if err := rt.Panel.SeedRoles(ctx); err != nil {
 		_ = rt.Close()
 		return nil, err
+	}
+	if rt.tenants != nil {
+		rt.close = append([]func() error{rt.tenants.listenReloadSignal()}, rt.close...)
 	}
 	return rt, nil
 }

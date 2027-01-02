@@ -571,6 +571,8 @@ func coreErr(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, meta.ErrLastOperator):
+		writeErr(w, http.StatusConflict, "last_operator", meta.ErrLastOperator.Error())
 	case errors.Is(err, domain.ErrNotFound) || errors.Is(err, meta.ErrNotFound) || errors.Is(err, os.ErrNotExist):
 		writeErr(w, http.StatusNotFound, "not_found", "Not found.")
 	case errors.Is(err, domain.ErrValidation):
@@ -780,9 +782,15 @@ func (p *Panel) sessionFromContext(ctx context.Context) (meta.Session, bool) {
 			return meta.Session{}, false
 		}
 		// The actor must still be allowed to impersonate the target.
-		allowed := IsOps(actorRole) || (hasRole(actorRole, RoleAdmin) && !IsOps(role))
+		var actorTenants []string
+		if !IsOps(actorRole) && p.cfg.Tenancy != nil && p.cfg.Tenancy.Of != nil {
+			for _, t := range p.cfg.Tenancy.Of(ctx, meta.Session{UserID: u.ID, Username: actor, Email: u.Email, Role: actorRole}) {
+				actorTenants = append(actorTenants, t.ID)
+			}
+		}
+		allowed := p.impersonationDenied(ctx, actorRole, username, role, actorTenants) == ""
 		if !allowed {
-			for _, k := range []string{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role"} {
+			for _, k := range []string{"panel.impersonator", "panel.impersonate_user", "panel.impersonate_role", "panel.tenant"} {
 				sess.Forget(k)
 			}
 			username = actor

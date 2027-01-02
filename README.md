@@ -159,4 +159,16 @@ After upgrading to the split `ops` / `admin` roles, every former `admin` also ha
 - `<app>:ops:list`: list all users holding `ops`.
 - `<app>:user:revoke-role --username <username> --role ops`: remove one role without changing the user's password or display name. If no roles remain, the user becomes a `viewer`.
 
+Removing `ops` from the last platform operator fails unless `--force` is passed to `<app>:user:revoke-role` or `<app>:make-user`; the same change through the user API or a backup restore returns 409 `last_operator`, and the API has no override.
+
+Role changes through the user API and backup restore also update the authentication store.
+
 Both commands apply a pending role upgrade before running. The server logs a warning at startup when more than one user holds `ops`, and the ops-only health plugin reports `ops_holders`. API tokens and MCP bearer tokens resolve their owner's current roles on every request, so revocation takes effect on the next request.
+
+### Reloading tenant memberships
+
+The running server checks the modification time of `tenants.json` (or `ADMINITY_TENANTS_CONFIG`) and reloads changed memberships before the next request. On Unix, sending `SIGHUP` reloads the file immediately. The whole file is validated before it replaces the configuration in memory. If the file is invalid or missing, the server logs an error and keeps the previous configuration. Changing the tenant column, or enabling or disabling multi-tenancy, requires a restart.
+
+Modules that change memberships through a UI or API can use `Runtime.SetTenantMembership` or `Runtime.UpdateTenantsConfig`, which apply the change immediately after writing.
+
+For systemd, add `ExecReload=/bin/kill -HUP $MAINPID` to the service section and run `systemctl reload <service>`.

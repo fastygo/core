@@ -175,6 +175,7 @@ type revokeRoleCmd struct {
 	cfg      Config
 	username string
 	role     string
+	force    bool
 }
 
 func (c *revokeRoleCmd) Name() string { return c.cfg.appName() + ":user:revoke-role" }
@@ -184,6 +185,7 @@ func (*revokeRoleCmd) Description() string {
 func (c *revokeRoleCmd) Flags(fs *flag.FlagSet) {
 	fs.StringVar(&c.username, "username", "", "username whose role is revoked")
 	fs.StringVar(&c.role, "role", "", "role to revoke, for example ops")
+	fs.BoolVar(&c.force, "force", false, "allow removing ops from the last platform operator")
 }
 
 func (c *revokeRoleCmd) Run(ctx context.Context, out *console.Console) error {
@@ -203,6 +205,12 @@ func (c *revokeRoleCmd) Run(ctx context.Context, out *console.Console) error {
 		return err
 	}
 	defer rt.Close()
+
+	ctx, unlock, err := rt.Meta.LockOperatorChanges(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	var target *roleUser
 	users, err := rt.roleUsers(ctx)
@@ -232,6 +240,36 @@ func (c *revokeRoleCmd) Run(ctx context.Context, out *console.Console) error {
 	}
 
 	changed := slices.Contains(meta.SplitRoles(target.role), role)
+	if role == panel.RoleOps && !c.force {
+		err := rt.Meta.CheckOperatorChange(ctx, nil, func(o *meta.OperatorState) {
+			nextChanged := changed
+			accounts := o.AuthAccounts()
+			for i := range accounts {
+				if accounts[i].Username != username {
+					continue
+				}
+				next, removed := meta.WithoutRole(accounts[i].Role, role)
+				if removed {
+					accounts[i].Role = next
+					nextChanged = true
+				}
+			}
+			o.SetAuthAccounts(accounts)
+			if current, ok := o.PanelRole(username); target.hasMeta && ok && current != "" {
+				next, _ := meta.WithoutRole(current, role)
+				o.SetPanelUser(username, next)
+			} else if nextChanged {
+				next, _ := meta.WithoutRole(target.role, role)
+				o.SetPanelUser(username, next)
+			}
+		})
+		if errors.Is(err, meta.ErrLastOperator) {
+			return cliLastOperatorError(username)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	// Update the fallback store first so a partial failure cannot restore the role.
 	if rt.auth != nil {
 		release, err := EnterWriteGate(ctx)

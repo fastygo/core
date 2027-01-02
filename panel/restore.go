@@ -139,6 +139,7 @@ type restorePreState struct {
 	datasets      map[string]map[string][]Row
 	roles         []meta.Role
 	users         []map[string]string
+	authRoles     []meta.AuthRoleAccount
 	views         []meta.BackupView
 	notifications []meta.BackupNotification
 	profiles      []meta.Profile
@@ -301,6 +302,18 @@ func (p *Panel) RestoreBackupReport(ctx context.Context, name string) (RestoreRe
 		decodedUploads = append(decodedUploads, decodedUpload{meta: u, bytes: b})
 	}
 
+	locked, unlock, lockErr := p.meta.LockOperatorChanges(ctx)
+	if lockErr != nil {
+		return RestoreReport{}, lockErr
+	}
+	defer unlock()
+	ctx = locked
+	if len(bk.Panel.Users) > 0 {
+		if err := p.checkRestoreOperators(ctx, tid, bk); err != nil {
+			return RestoreReport{}, err
+		}
+	}
+
 	// Capture complete pre-restore state before mutating anything so a mid-restore
 	// error in any dataset, meta table, upload, or restore hook rolls back cleanly.
 	pre, err := p.capturePreRestoreState(ctx, tid, rs, func() []string {
@@ -417,6 +430,9 @@ func (p *Panel) capturePreRestoreState(ctx context.Context, tid string, rs []sch
 	if pre.users, err = p.meta.Users(ctx); err != nil {
 		return nil, err
 	}
+	if _, pre.authRoles, err = p.meta.AuthRoleAccounts(ctx); err != nil {
+		return nil, err
+	}
 	if pre.views, err = p.meta.AllViews(ctx, tid); err != nil {
 		return nil, err
 	}
@@ -490,6 +506,11 @@ func (p *Panel) rollbackRestoreState(ctx context.Context, tid string, rs []schem
 		}
 	}
 
+	if len(pre.authRoles) > 0 {
+		if err := p.meta.RestoreAuthRoleAccounts(context.WithoutCancel(ctx), pre.authRoles); err != nil {
+			errs = append(errs, fmt.Errorf("rollback authentication roles: %w", err))
+		}
+	}
 	if curUsers, err := p.meta.Users(ctx); err != nil {
 		errs = append(errs, fmt.Errorf("rollback read users: %w", err))
 	} else {

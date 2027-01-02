@@ -16,6 +16,7 @@ type makeUserCmd struct {
 	name     string
 	password string
 	role     string
+	force    bool
 }
 
 func (m *makeUserCmd) Name() string { return m.cfg.appName() + ":make-user" }
@@ -29,6 +30,7 @@ func (m *makeUserCmd) Flags(fs *flag.FlagSet) {
 	fs.StringVar(&m.name, "name", "", "display name")
 	fs.StringVar(&m.password, "password", "", "password (minimum 8 characters)")
 	fs.StringVar(&m.role, "role", "admin", "panel role")
+	fs.BoolVar(&m.force, "force", false, "allow removing ops from the last platform operator")
 }
 
 func (m *makeUserCmd) Run(ctx context.Context, c *console.Console) error {
@@ -78,6 +80,11 @@ func (m *makeUserCmd) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	defer rt.Close()
+	unlock, err := rt.BeginUserUpsert(ctx, email, username, role, m.force)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	if _, err := rt.Users.UpsertUser(ctx, email, username, role, password); err != nil {
 		return err
 	}
@@ -151,6 +158,11 @@ func (i *installCmd) Run(ctx context.Context, c *console.Console) error {
 			return err
 		}
 		defer rt.Close()
+		unlock, err := rt.BeginUserUpsert(ctx, email, username, role, false)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 		if _, err := rt.Users.UpsertUser(ctx, email, username, role, password); err != nil {
 			return err
 		}

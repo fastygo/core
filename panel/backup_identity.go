@@ -173,15 +173,14 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 			mismatches = append(mismatches, skipMembershipReason(username, exists))
 			continue
 		}
-		if !scoped {
+		if !scoped || !exists {
 			if err := p.meta.PutUser(ctx, username, u["name"], u["role"]); err != nil {
 				return nil, err
 			}
-			continue
-		}
-		if !exists {
-			if err := p.meta.PutUser(ctx, username, u["name"], u["role"]); err != nil {
-				return nil, err
+			if u["role"] != "" {
+				if err := p.meta.SyncAuthUserRoles(ctx, username, u["role"]); err != nil {
+					return nil, err
+				}
 			}
 			continue
 		}
