@@ -61,7 +61,7 @@ func (p *Panel) handleExtPlugin(w http.ResponseWriter, r *http.Request, s meta.S
 		writeErr(w, http.StatusNotFound, "not_found", "Plugin not found.")
 		return
 	}
-	if (pl.SuperOnly && s.Role != "admin") || !p.Can(r.Context(), s.Role, "plugin:"+name, "read") {
+	if (pl.SuperOnly && !IsOps(s.Role)) || !p.Can(r.Context(), s.Role, "plugin:"+name, "read") {
 		writeErr(w, http.StatusForbidden, "forbidden", "You may not open this plugin.")
 		return
 	}
@@ -571,7 +571,7 @@ func (p *Panel) settingDefs() []SettingDef {
 }
 
 func (p *Panel) handleSettingsGet(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.Can(r.Context(), s.Role, "*", "roles") {
+	if !IsOrgAdmin(s.Role) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Only administrators can manage application settings.")
 		return
 	}
@@ -593,7 +593,7 @@ func (p *Panel) handleSettingsGet(w http.ResponseWriter, r *http.Request, s meta
 }
 
 func (p *Panel) handleSettingsPatch(w http.ResponseWriter, r *http.Request, s meta.Session) {
-	if !p.Can(r.Context(), s.Role, "*", "roles") {
+	if !IsOrgAdmin(s.Role) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Only administrators can manage application settings.")
 		return
 	}

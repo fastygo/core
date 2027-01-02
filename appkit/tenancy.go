@@ -209,6 +209,9 @@ func (c *TenantsConfig) Tenancy(_ context.Context, tenantScoped map[string]bool)
 				ids = members[strings.ToLower(strings.TrimSpace(s.Email))]
 			}
 			if len(ids) == 0 {
+				if panel.IsOps(s.Role) {
+					return append([]panel.Tenant(nil), all...)
+				}
 				return nil
 			}
 			var out []panel.Tenant

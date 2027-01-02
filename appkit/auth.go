@@ -116,6 +116,62 @@ func openAuthStore(ctx context.Context, dataDir, dsn string, dev bool) (*authSto
 	}, nil
 }
 
+// migrateAuthUsersOps upgrades existing auth.db users who have the "admin" role
+// (and not yet "ops") to include "ops", gated by SharedWriteGate.
+func (a *authStore) migrateAuthUsersOps(ctx context.Context) error {
+	if a == nil || a.db == nil {
+		return nil
+	}
+	release, err := EnterWriteGate(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	rows, err := a.db.QueryContext(ctx, "SELECT id, role FROM users")
+	if err != nil {
+		return err
+	}
+	type item struct {
+		id   string
+		role string
+	}
+	var updates []item
+	for rows.Next() {
+		var id, role string
+		if err := rows.Scan(&id, &role); err != nil {
+			rows.Close()
+			return err
+		}
+		parts := meta.SplitRoles(role)
+		hasAdmin, hasOps := false, false
+		for _, r := range parts {
+			if r == panel.RoleAdmin {
+				hasAdmin = true
+			}
+			if r == panel.RoleOps {
+				hasOps = true
+			}
+		}
+		if hasAdmin && !hasOps {
+			updates = append(updates, item{id: id, role: meta.JoinRoles(append([]string{panel.RoleOps}, parts...))})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	q := "UPDATE users SET role = ? WHERE id = ?"
+	if a.dialect == fgauth.Postgres {
+		q = "UPDATE users SET role = $1 WHERE id = $2"
+	}
+	for _, u := range updates {
+		if _, err := a.db.ExecContext(ctx, q, u.role, u.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // devAdminExists reports whether the dev admin (by login name or email) is
 // already stored, without reading encrypted columns.
 func devAdminExists(ctx context.Context, raw *sql.DB, dialect fgauth.Dialect) (bool, error) {

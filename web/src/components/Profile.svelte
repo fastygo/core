@@ -41,9 +41,11 @@
           const out = await api("/settings");
           settingDefs = out.definitions ?? [];
           settingValues = out.values ?? {};
-          if (app.me?.user.role === "admin" && !app.me.impersonator) {
+          if (app.me?.can?.ops?.includes("platform") && !app.me.impersonator) {
             const pii = await api("/pii/unflag");
             pendingPII = pii.pending ?? [];
+          } else {
+            pendingPII = [];
           }
         } else {
           const out = await api("/profile");

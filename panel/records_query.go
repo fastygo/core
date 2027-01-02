@@ -356,7 +356,7 @@ func (p *Panel) handleList(w http.ResponseWriter, r *http.Request, s meta.Sessio
 	}
 
 	// Resolve declarative record policies so pushable WHERE predicates can run directly in SQL.
-	hasRecPolicies := !hasRole(s.Role, "admin") && p.hasRecordPolicies(res.Dataset, res.Collection)
+	hasRecPolicies := !IsOrgAdmin(s.Role) && p.hasRecordPolicies(res.Dataset, res.Collection)
 	polFilter, polPushable := p.ResolveRecordPolicy(r.Context(), s, res, "read")
 	polEqs, polPreds, polDenied, polExact := polFilter.ToStorageFiltersForResource(res)
 	if !lq.Trash && polDenied {

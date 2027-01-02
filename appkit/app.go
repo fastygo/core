@@ -505,6 +505,9 @@ func Install(ctx context.Context, cfg Config, demo bool) error {
 			}
 		}
 	}
+	if err := seedInstallRoles(ctx, rt); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -696,6 +699,10 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 		_ = rt.Close()
 		return nil, err
 	}
+	if err := rt.migrateAuthOpsIfNeeded(ctx); err != nil {
+		_ = rt.Close()
+		return nil, err
+	}
 	if err := rt.Panel.SeedRoles(ctx); err != nil {
 		_ = rt.Close()
 		return nil, err
@@ -883,4 +890,45 @@ func NewOptions(ctx context.Context, cfg Config) (laravel.Options, error) {
 	}
 	registerSocial(&opts, social)
 	return opts, nil
+}
+
+// seedInstallRoles seeds the default built-in roles (ops, admin, editor, viewer) on a
+// fresh installation and records the ops role migration as applied so subsequent
+// org-scoped --role admin accounts are not promoted to ops.
+func seedInstallRoles(ctx context.Context, rt *Runtime) error {
+	if rt == nil || rt.Meta == nil {
+		return nil
+	}
+	roles, err := rt.Meta.Roles(ctx)
+	if err != nil || len(roles) > 0 {
+		return err
+	}
+	for _, r := range []meta.Role{
+		{Name: panel.RoleOps, Label: "Platform Operator", Grants: map[string][]string{"*": {"*"}}},
+		{Name: panel.RoleAdmin, Label: "Admin", Grants: map[string][]string{"*": {"*"}}},
+		{Name: "editor", Label: "Editor", Grants: map[string][]string{"*": {"read", "create", "update", "delete", "restore", "export"}}},
+		{Name: "viewer", Label: "Viewer", Grants: map[string][]string{"*": {"read", "export"}}},
+	} {
+		if err := rt.Meta.PutRole(ctx, r); err != nil {
+			return err
+		}
+	}
+	return rt.Meta.MarkMigration(ctx, meta.OpsRoleMigration)
+}
+
+// migrateAuthOpsIfNeeded upgrades auth.db users on an existing installation before
+// Panel.SeedRoles marks meta.OpsRoleMigration as applied.
+func (rt *Runtime) migrateAuthOpsIfNeeded(ctx context.Context) error {
+	if rt == nil || rt.Meta == nil || rt.auth == nil {
+		return nil
+	}
+	roles, err := rt.Meta.Roles(ctx)
+	if err != nil || len(roles) == 0 {
+		return err
+	}
+	done, err := rt.Meta.HasMigration(ctx, meta.OpsRoleMigration)
+	if err != nil || done {
+		return err
+	}
+	return rt.auth.migrateAuthUsersOps(ctx)
 }

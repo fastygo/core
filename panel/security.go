@@ -87,13 +87,18 @@ func (p *Panel) sensitiveRoute(w http.ResponseWriter, r *http.Request, s Session
 			return false
 		}
 		return p.RequireConfirmation(w, r, s)
-	case "/api/roles/{name}", "/api/users/{username}":
+	case "/api/roles/{name}":
+		if !p.requireOps(w, s) {
+			return false
+		}
+		return p.RequireConfirmation(w, r, s)
+	case "/api/users/{username}":
 		if !p.requireAdmin(w, s) {
 			return false
 		}
 		return p.RequireConfirmation(w, r, s)
 	case "/api/settings":
-		if !p.Can(r.Context(), s.Role, "*", "roles") {
+		if !IsOrgAdmin(s.Role) {
 			writeErr(w, http.StatusForbidden, "forbidden", "Only administrators can manage application settings.")
 			return false
 		}

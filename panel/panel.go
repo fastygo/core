@@ -177,7 +177,8 @@ type Panel struct {
 	uploadHits  map[string][]time.Time
 	uploadDaily map[string][]uploadByteEntry
 
-	apiRoutes []apiRoute
+	apiRoutes      []apiRoute
+	platformRoutes map[string]string
 
 	authHandlers  *handlers.Handlers
 	startupSocial *SocialAuth
@@ -650,7 +651,7 @@ func (p *Panel) sessionPrincipal(ctx context.Context, s meta.Session) domain.Pri
 	}
 	role := domain.RoleRead
 	pii := false
-	if hasRole(s.Role, "admin") {
+	if IsOrgAdmin(s.Role) {
 		role = domain.RoleAdmin
 		pii = true
 	} else {

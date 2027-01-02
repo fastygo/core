@@ -114,7 +114,7 @@ func (p *Panel) AllTenants(ctx context.Context) []Tenant {
 	if p.cfg.Tenancy.All != nil {
 		raw = p.cfg.Tenancy.All(ctx)
 	} else if p.cfg.Tenancy.Of != nil {
-		raw = p.cfg.Tenancy.Of(ctx, meta.Session{Role: "admin"})
+		raw = p.cfg.Tenancy.Of(ctx, meta.Session{Role: RoleOps})
 	}
 	if len(raw) == 0 {
 		return nil

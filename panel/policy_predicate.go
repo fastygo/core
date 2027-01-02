@@ -252,7 +252,7 @@ func (p *Panel) AddRecordPredicate(dataset, collection string, pred RecordPredic
 // pushable is true only when every matching policy is declarative (no arbitrary
 // Go-function AddRecordPolicy entries apply). Admins always receive (AllowAll(), true).
 func (p *Panel) ResolveRecordPolicy(ctx context.Context, s meta.Session, res schema.Resource, op string) (filter PolicyFilter, pushable bool) {
-	if hasRole(s.Role, "admin") {
+	if IsOrgAdmin(s.Role) {
 		return AllowAll(), true
 	}
 	p.mu.Lock()

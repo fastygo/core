@@ -109,16 +109,17 @@ type Plugin struct {
 	Label     string `json:"label"`
 	Icon      string `json:"icon"`
 	SuperOnly bool   `json:"superOnly"`
+	AdminOnly bool   `json:"adminOnly,omitempty"`
 	External  bool   `json:"external,omitempty"`
 }
 
 func (p *Panel) plugins() []Plugin {
 	all := []Plugin{
-		{Name: "queue", Label: "Queue monitor", Icon: "clock"},
-		{Name: "health", Label: "System health", Icon: "server"},
-		{Name: "logs", Label: "Log viewer", Icon: "file-text"},
-		{Name: "backups", Label: "Backups", Icon: "database", SuperOnly: true},
-		{Name: "impersonate", Label: "Impersonation", Icon: "view", SuperOnly: true},
+		{Name: "queue", Label: "Queue monitor", Icon: "clock", SuperOnly: true},
+		{Name: "health", Label: "System health", Icon: "server", SuperOnly: true},
+		{Name: "logs", Label: "Log viewer", Icon: "file-text", SuperOnly: true},
+		{Name: "backups", Label: "Backups", Icon: "database", AdminOnly: true},
+		{Name: "impersonate", Label: "Impersonation", Icon: "view", AdminOnly: true},
 		{Name: "calendar", Label: "Calendar", Icon: "calendar-check"},
 		{Name: "mcp", Label: "AI assistants", Icon: "sparkles"},
 	}
@@ -451,7 +452,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 		if !p.pluginGuard(w, r, s, "impersonate") {
 			return
 		}
-		users, _ := p.meta.Users(r.Context())
+		users := p.visibleUsersFor(r.Context(), s)
 		writeJSON(w, http.StatusOK, map[string]any{"users": users})
 	})
 	p.api("POST "+b+"impersonate", func(w http.ResponseWriter, r *http.Request, s meta.Session) {
@@ -469,6 +470,18 @@ func (p *Panel) registerPluginRoutes(base string) {
 		if err != nil {
 			writeErr(w, http.StatusNotFound, "not_found", "Unknown user.")
 			return
+		}
+		if !IsOps(s.Role) {
+			if IsOps(role) {
+				writeErr(w, http.StatusForbidden, "forbidden", "You may not impersonate a platform operator.")
+				return
+			}
+			emails := p.userEmailMap(r.Context())
+			email := emails[strings.ToLower(strings.TrimSpace(body.Username))]
+			if !p.userBelongsToTenant(r.Context(), body.Username, email, role, activeTenantID(r.Context())) {
+				writeErr(w, http.StatusForbidden, "forbidden", "You may only impersonate users in your active organization.")
+				return
+			}
 		}
 		sess := fgauth.Session(r.Context())
 		if sess == nil {
@@ -492,8 +505,8 @@ func (p *Panel) registerPluginRoutes(base string) {
 		}
 		s.Username = s.Impersonator
 		s.Name = s.Impersonator
-		s.Role = "admin"
-		if role, err := p.meta.UserRole(r.Context(), s.Username); err == nil {
+		s.Role = ""
+		if role, err := p.meta.UserRole(r.Context(), s.Username); err == nil && role != "" {
 			s.Role = role
 		}
 		s.Impersonator = ""

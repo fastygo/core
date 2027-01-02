@@ -345,5 +345,8 @@
   "socialTitle": "Connected accounts",
   "socialUnlinkSuccess": "The account has been disconnected.",
   "tenantChangedReload": "The active organization changed. The page was reloaded; please try again.",
-  "staleChangeReload": "This page was changed by someone else. It was reloaded; please review and try again."
+  "staleChangeReload": "This page was changed by someone else. It was reloaded; please review and try again.",
+  "members": "Members",
+  "orgMembersHint": "Manage roles for members of your active organization. Global role definitions are managed by platform operators.",
+  "platformOperator": "Platform Operator"
 }

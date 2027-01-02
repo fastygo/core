@@ -17,7 +17,7 @@
   type Obj = Record<string, any>;
   type Manifest = { configSha256: string; screens: string[]; files: { path: string; sha256: string; bytes: number }[] };
 
-  const isAdmin = $derived(app.me?.can?.admin?.includes("roles") ?? false);
+  const isAdmin = $derived((app.me?.can?.ops?.includes("platform") || app.me?.can?.admin?.includes("settings") || app.me?.can?.admin?.includes("roles")) ?? false);
 
   let schema = $state.raw<Schema | null>(null);
   let config = $state<Obj | null>(null);

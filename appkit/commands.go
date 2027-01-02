@@ -20,7 +20,7 @@ type makeUserCmd struct {
 
 func (m *makeUserCmd) Name() string { return m.cfg.appName() + ":make-user" }
 func (*makeUserCmd) Description() string {
-	return "Create or update a user account: --email, --username, --name, --password, --role (admin, editor, viewer or a custom role)"
+	return "Create or update a user account: --email, --username, --name, --password, --role (ops, admin, editor, viewer or a custom role)"
 }
 
 func (m *makeUserCmd) Flags(fs *flag.FlagSet) {
@@ -89,8 +89,12 @@ func (m *makeUserCmd) Run(ctx context.Context, c *console.Console) error {
 }
 
 type installCmd struct {
-	cfg  Config
-	demo bool
+	cfg      Config
+	demo     bool
+	email    string
+	username string
+	name     string
+	password string
 }
 
 func (i *installCmd) Name() string { return i.cfg.appName() + ":install" }
@@ -100,6 +104,10 @@ func (*installCmd) Description() string {
 
 func (i *installCmd) Flags(fs *flag.FlagSet) {
 	fs.BoolVar(&i.demo, "demo", false, "seed sample demo records for registered modules")
+	fs.StringVar(&i.email, "email", "", "optional first platform operator email address")
+	fs.StringVar(&i.username, "username", "", "optional first platform operator username")
+	fs.StringVar(&i.name, "name", "", "optional first platform operator display name")
+	fs.StringVar(&i.password, "password", "", "optional first platform operator password (minimum 8 characters)")
 }
 
 func (i *installCmd) Run(ctx context.Context, c *console.Console) error {
@@ -109,10 +117,51 @@ func (i *installCmd) Run(ctx context.Context, c *console.Console) error {
 	}
 	appName := i.cfg.appName()
 	c.Successf("%s is installed in %s.", i.cfg.brand(), i.cfg.dataDir())
-	c.Line(fmt.Sprintf("Start it with %s serve and open %s. For development sign-in, set ADMINITY_ENV=dev.", appName, i.cfg.panelPath()))
-	if !i.cfg.devMode() {
-		c.Info(fmt.Sprintf("Create a user with %s:make-user --email <email> --password <password> --role admin to sign in.", appName))
+	email := strings.TrimSpace(i.email)
+	username := strings.TrimSpace(i.username)
+	name := strings.TrimSpace(i.name)
+	password := i.password
+	if email != "" || username != "" || password != "" {
+		if username == "" {
+			if local, _, ok := strings.Cut(email, "@"); ok && local != "" {
+				username = local
+			} else {
+				username = email
+			}
+		}
+		if email == "" {
+			if strings.Contains(username, "@") {
+				email = username
+			} else {
+				email = username + "@localhost"
+			}
+		}
+		if name == "" {
+			name = username
+		}
+		if len(password) < 8 {
+			return fmt.Errorf("password must be at least 8 characters")
+		}
+		role := "ops"
+		if tp, err := resolveTenancyProvider(i.cfg); err == nil && tp != nil {
+			role = "ops,admin"
+		}
+		rt, err := OpenStores(ctx, i.cfg)
+		if err != nil {
+			return err
+		}
+		defer rt.Close()
+		if _, err := rt.Users.UpsertUser(ctx, email, username, role, password); err != nil {
+			return err
+		}
+		if err := rt.Meta.PutUser(ctx, username, name, role); err != nil {
+			return err
+		}
+		c.Successf("Initial platform operator %s (%s) created with role %s.", username, email, role)
+	} else if !i.cfg.devMode() {
+		c.Info(fmt.Sprintf("Create a platform operator with %s:make-user --email <email> --password <password> --role ops to sign in.", appName))
 	}
+	c.Line(fmt.Sprintf("Start it with %s serve and open %s. For development sign-in, set ADMINITY_ENV=dev.", appName, i.cfg.panelPath()))
 	return nil
 }
 

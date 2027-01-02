@@ -246,14 +246,15 @@ func (p *Panel) contractFor(ctx context.Context, s Session) (Contract, error) {
 	routes := make([]ContractRoute, 0, len(c.Routes))
 	for _, rt := range c.Routes {
 		path := strings.TrimPrefix(rt.Path, p.cfg.Path)
-		if path == "/api/roles" || strings.HasPrefix(path, "/api/roles/") || strings.HasPrefix(path, "/api/users/") ||
-			strings.HasPrefix(path, "/api/pii/") {
-			if s.Role != "admin" {
+		if _, platform := p.IsPlatformRoute(rt.Method, rt.Path); platform {
+			if !IsOps(s.Role) {
 				continue
 			}
 		}
-		if path == "/api/settings" && !p.Can(ctx, s.Role, "*", "roles") {
-			continue
+		if path == "/api/roles" || strings.HasPrefix(path, "/api/users/") || path == "/api/settings" || strings.HasPrefix(path, "/api/auth-constructor") {
+			if !IsOrgAdmin(s.Role) {
+				continue
+			}
 		}
 		if rest, ok := strings.CutPrefix(path, "/api/plugins/"); ok && !strings.HasPrefix(rest, "ext/") {
 			name, _, _ := strings.Cut(rest, "/")

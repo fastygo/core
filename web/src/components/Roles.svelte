@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, ApiError, staleNoticeKey } from "../lib/api";
-  import { t, toast } from "../lib/state.svelte";
+  import { app, t, toast } from "../lib/state.svelte";
 
   type Role = { name: string; label: string; grants: Record<string, string[]>; etag?: string };
   let roles = $state<Role[]>([]);
@@ -11,6 +11,7 @@
   let current = $state<string>("");
   let newRole = $state("");
   let error = $state("");
+  let canManageRoles = $state(false);
 
   // A stale roles page must not overwrite a concurrent change: reload and say why.
   function staleConflict(e: unknown): boolean {
@@ -28,6 +29,7 @@
       operations = d.operations ?? [];
       users = d.users ?? [];
       plugins = d.plugins ?? [];
+      canManageRoles = d.canManageRoles ?? (app.me?.can?.ops?.includes("roles") ?? false);
       if (!current || !roles.find((r) => r.name === current)) current = roles[0]?.name ?? "";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -41,7 +43,7 @@
     return g.includes(op) || g.includes("*");
   }
   async function toggle(key: string, op: string) {
-    if (!role || role.name === "admin") return;
+    if (!canManageRoles || !role || role.name === "admin" || role.name === "ops") return;
     const grants: Record<string, string[]> = {};
     for (const k of [...resources, ...plugins.map((p) => "plugin:" + p)]) {
       const ops = k.startsWith("plugin:") ? ["read"] : operations;
@@ -89,29 +91,33 @@
   }
 </script>
 
-<div class="page-head"><h1>{t("roles")}</h1></div>
+<div class="page-head"><h1>{canManageRoles ? t("roles") : t("members")}</h1></div>
 {#if error}<div class="card empty" role="alert">{error}</div>{/if}
-<div class="row" role="tablist">
-  {#each roles as r}
-    <button role="tab" aria-selected={current === r.name} class={{ primary: current === r.name }} onclick={() => (current = r.name)}>{r.label}</button>
-  {/each}
-  <input style="width: 160px" placeholder={t("addRole")} aria-label={t("addRole")} bind:value={newRole} />
-  <button onclick={add}>{t("addRole")}</button>
-</div>
-{#if role}
-  <section class="card matrix">
-    <table class="data">
-      <thead><tr><th>{t("resources")}</th>{#each operations as op}<th>{op}</th>{/each}</tr></thead>
-      <tbody>
-        {#each resources as k}
-          <tr><td>{k}</td>{#each operations as op}<td><input type="checkbox" aria-label={role.name + " " + k + " " + op} checked={has(role, k, op)} disabled={role.name === "admin"} onchange={() => toggle(k, op)} /></td>{/each}</tr>
-        {/each}
-        {#each plugins as p}
-          <tr><td>{t("plugins")}: {p}</td><td><input type="checkbox" aria-label={role.name + " plugin " + p} checked={has(role, "plugin:" + p, "read")} disabled={role.name === "admin"} onchange={() => toggle("plugin:" + p, "read")} /></td><td colspan={operations.length - 1}></td></tr>
-        {/each}
-      </tbody>
-    </table>
-  </section>
+{#if canManageRoles}
+  <div class="row" role="tablist">
+    {#each roles as r}
+      <button role="tab" aria-selected={current === r.name} class={{ primary: current === r.name }} onclick={() => (current = r.name)}>{r.label}</button>
+    {/each}
+    <input style="width: 160px" placeholder={t("addRole")} aria-label={t("addRole")} bind:value={newRole} />
+    <button onclick={add}>{t("addRole")}</button>
+  </div>
+  {#if role}
+    <section class="card matrix">
+      <table class="data">
+        <thead><tr><th>{t("resources")}</th>{#each operations as op}<th>{op}</th>{/each}</tr></thead>
+        <tbody>
+          {#each resources as k}
+            <tr><td>{k}</td>{#each operations as op}<td><input type="checkbox" aria-label={role.name + " " + k + " " + op} checked={has(role, k, op)} disabled={role.name === "admin" || role.name === "ops"} onchange={() => toggle(k, op)} /></td>{/each}</tr>
+          {/each}
+          {#each plugins as p}
+            <tr><td>{t("plugins")}: {p}</td><td><input type="checkbox" aria-label={role.name + " plugin " + p} checked={has(role, "plugin:" + p, "read")} disabled={role.name === "admin" || role.name === "ops"} onchange={() => toggle("plugin:" + p, "read")} /></td><td colspan={operations.length - 1}></td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </section>
+  {/if}
+{:else}
+  <p class="muted">{t("orgMembersHint")}</p>
 {/if}
 <section class="card">
   <div class="card-head"><h2>{t("users")}</h2></div>

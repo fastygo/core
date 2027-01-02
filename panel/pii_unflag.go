@@ -28,8 +28,8 @@ func (p *Panel) piiHandler() *PIIUnflag {
 }
 
 func (p *Panel) requirePIIAdmin(w http.ResponseWriter, r *http.Request, s Session) bool {
-	if s.Role != "admin" || s.Impersonator != "" {
-		writeErr(w, http.StatusForbidden, "forbidden", "Only administrators may remove PII flags.")
+	if !IsOps(s.Role) || s.Impersonator != "" {
+		writeErr(w, http.StatusForbidden, "forbidden", "Only platform operators may remove PII flags.")
 		return false
 	}
 	if r.Method == http.MethodPost {

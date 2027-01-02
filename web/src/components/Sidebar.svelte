@@ -16,7 +16,8 @@
     api("/dashboards").then((out) => { dashboards = out.dashboards ?? []; hasCatalog = (out.catalog ?? []).length > 0; }).catch(() => { dashboards = []; hasCatalog = false; });
     api("/pages").then((out) => (pages = out.pages ?? [])).catch(() => (pages = []));
   });
-  const isAdmin = $derived(app.me?.can?.admin?.includes("roles") ?? false);
+  const isOps = $derived(app.me?.can?.ops?.includes("platform") ?? false);
+  const isAdmin = $derived(isOps || (app.me?.can?.admin?.includes("users") ?? false));
 </script>
 
 <div class="brand"><span class="logo"><Icon name="layers" /></span><span>{app.brand}</span></div>
@@ -52,7 +53,7 @@
   <div class="group">{t("appearance")}</div>
   <a href={href("/profile")} class={{ active: active("/profile") }} onclick={onnavigate}><Icon name="user" />{t("profile")}</a>
   {#if isAdmin}
-    <a href={href("/roles")} class={{ active: active("/roles") }} onclick={onnavigate}><Icon name="shield" />{t("roles")}</a>
+    <a href={href("/roles")} class={{ active: active("/roles") }} onclick={onnavigate}><Icon name="shield" />{isOps ? t("roles") : t("members")}</a>
     <a href={href("/settings")} class={{ active: active("/settings") }} aria-current={active("/settings") ? "page" : undefined} onclick={onnavigate}><Icon name="settings" />{t("settings")}</a>
     <a href={href("/auth-constructor")} class={{ active: active("/auth-constructor") }} aria-current={active("/auth-constructor") ? "page" : undefined} onclick={onnavigate}><Icon name="key" />{t("authConstructor.title")}</a>
   {/if}

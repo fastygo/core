@@ -112,7 +112,7 @@ func (p *Panel) handleDashboards(w http.ResponseWriter, r *http.Request, s Sessi
 				"widgetKeys": keys,
 				"widgets":    widgets,
 				"builtin":    false,
-				"canEdit":    ud.Owner == actor(s) || s.Role == "admin",
+				"canEdit":    ud.Owner == actor(s) || IsOrgAdmin(s.Role),
 			})
 		}
 	}
@@ -168,7 +168,7 @@ func (p *Panel) handleDashboardUpdate(w http.ResponseWriter, r *http.Request, s 
 		coreErr(w, err)
 		return
 	}
-	if ud.Owner != actor(s) && s.Role != "admin" {
+	if ud.Owner != actor(s) && !IsOrgAdmin(s.Role) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Forbidden.")
 		return
 	}
@@ -213,7 +213,7 @@ func (p *Panel) handleDashboardDelete(w http.ResponseWriter, r *http.Request, s 
 		coreErr(w, err)
 		return
 	}
-	if ud.Owner != actor(s) && s.Role != "admin" {
+	if ud.Owner != actor(s) && !IsOrgAdmin(s.Role) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Forbidden.")
 		return
 	}

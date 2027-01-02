@@ -33,7 +33,7 @@ func (p *Panel) registerAuthConstructorRoutes(base string) {
 }
 
 func (p *Panel) requireAuthConstructorAdmin(w http.ResponseWriter, s meta.Session) bool {
-	if !hasRole(s.Role, "admin") {
+	if !IsOrgAdmin(s.Role) {
 		writeErr(w, http.StatusForbidden, "forbidden", "Only administrators can use the auth constructor.")
 		return false
 	}

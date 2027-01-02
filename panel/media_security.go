@@ -157,7 +157,7 @@ func fieldReferencesDigest(v any, digest string) bool {
 
 // canAccessMedia enforces Private: true on resource media fields.
 func (p *Panel) canAccessMedia(ctx context.Context, s meta.Session, digest string) bool {
-	if hasRole(s.Role, "admin") {
+	if IsOrgAdmin(s.Role) {
 		return true
 	}
 	rs, err := p.resources(ctx)
