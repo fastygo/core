@@ -58,9 +58,18 @@ provider redirects are not fetched by the client.
 ## Behavior
 
 - Requests use `credentials: "same-origin"`. Every non-GET request sends `X-CSRF-Token`.
-- When `tenant` (a string or getter `() => string | undefined`) is provided, every non-GET request except the
+- `tenant` is optional: `string | (() => string | null | undefined)`. Use the ID of the tenant that the host displays.
+  A getter is read for each request that needs the header. Every non-GET request except the
   allowlisted auth endpoints (`login`, `logout`, `two-factor-challenge`, `forgot-password`, `reset-password`) sends
-  `X-Adminity-Tenant`. `createConfirmableAuthClient` forwards `tenant` to both the client and password confirmation.
+  `X-Adminity-Tenant` when a non-empty tenant value is available. Without one, the client adds no tenant header.
+  `createConfirmableAuthClient` forwards `tenant` to both the client and password confirmation.
+- On a multi-tenant AdminitY server, hosts other than the AdminitY panel must pass `tenant`, or inject
+  `X-Adminity-Tenant` through `options.fetch`, for account-writing calls: password confirmation, password and email
+  changes, two-factor settings, and connecting or disconnecting social accounts. A missing or mismatched header makes the
+  server respond with 409. The client throws an `AuthError` with `code: "tenant_changed"` and does not retry; reload the
+  host for the current tenant.
+- To inject the header yourself, copy `init.headers` into a new `Headers` object, set `X-Adminity-Tenant` for account
+  writes, and pass the result to `fetch` with the remaining options.
 - Successful sign-in, `me()`, and password-change responses update the stored CSRF token when they contain a non-empty
   `csrf`. Successful logout clears it.
 - A `password_confirmation_required` response outside `/api/auth/` calls `onPasswordConfirmationRequired`. If the callback

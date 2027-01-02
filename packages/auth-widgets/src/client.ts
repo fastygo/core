@@ -74,7 +74,7 @@ export interface AuthClientOptions {
   getCsrf: () => string;
   setCsrf: (token: string) => void;
   /** Active tenant ID (or getter) sent as X-Adminity-Tenant on non-exempt unsafe requests. */
-  tenant?: string | (() => string | undefined);
+  tenant?: string | (() => string | null | undefined);
   fetch?: AuthFetch;
   /** Called for 401 responses outside /api/auth/, which report sign-in failures themselves. */
   onUnauthenticated?: (error: AuthError) => void;

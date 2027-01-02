@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createConfirmableAuthClient } from "./headless";
 import { AuthError, createAuthClient, type AuthClient, type AuthClientOptions } from "./client";
 
 interface Call {
@@ -355,6 +356,94 @@ describe("X-Adminity-Tenant header", () => {
     });
     await call(client);
     expect(seen).toEqual([null]);
+  });
+
+  test.each(requiredCalls)("reads the tenant getter on %s", async (_name, call) => {
+    let active: string | null | undefined = "org-a";
+    const seen: Array<string | null> = [];
+    const { client } = createConfirmableAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      tenant: () => active,
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
+        return json({ ok: true });
+      },
+    });
+    for (const value of ["org-a", "org-b", null, undefined, ""]) {
+      active = value;
+      await call(client);
+    }
+    expect(seen).toEqual(["org-a", "org-b", null, null, null]);
+  });
+
+  test("omits the header for every call when tenant is not configured", async () => {
+    const seen: Array<boolean> = [];
+    const client = createAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).has("X-Adminity-Tenant"));
+        return json({ ok: true });
+      },
+    });
+    for (const [, call] of [...requiredCalls, ...exemptCalls]) await call(client);
+    expect(seen).toEqual([...requiredCalls, ...exemptCalls].map(() => false));
+  });
+
+  test.each(exemptCalls)("omits dynamic tenant on exempt/GET %s", async (_name, call) => {
+    const seen: Array<boolean> = [];
+    const client = createAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      tenant: () => "org-a",
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).has("X-Adminity-Tenant"));
+        return json({ ok: true });
+      },
+    });
+    await call(client);
+    expect(seen).toEqual([false]);
+  });
+
+  test("lets a custom fetch inject the tenant header", async () => {
+    const received: Array<string | null> = [];
+    const client = createAuthClient({
+      base: "",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      fetch: async (_url, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("X-Adminity-Tenant", "host-tenant");
+        received.push(headers.get("X-Adminity-Tenant"));
+        return json({ confirmed: true, expiresAt: "later" });
+      },
+    });
+    expect(await client.confirmPassword({ password: "pw" })).toEqual({ confirmed: true, expiresAt: "later" });
+    expect(received).toEqual(["host-tenant"]);
+  });
+
+  test("preserves tenant_changed errors without retrying", async () => {
+    const message = "The organization changed in another tab. Reload the page.";
+    let prompts = 0;
+    const s = setup([json({ error: { code: "tenant_changed", message } }, 409)], {
+      tenant: "org-a",
+      onPasswordConfirmationRequired: () => {
+        prompts++;
+        return true;
+      },
+    });
+    await expect(s.client.changePassword({ currentPassword: "pw", newPassword: "new" })).rejects.toMatchObject({
+      name: "AuthError",
+      status: 409,
+      code: "tenant_changed",
+      message,
+    });
+    expect(s.calls).toHaveLength(1);
+    expect(prompts).toBe(0);
   });
 
   test("supports dynamic tenant getter and omits header when undefined", async () => {
