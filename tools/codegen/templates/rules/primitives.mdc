@@ -32,7 +32,7 @@ Set ARIA through the primitive's typed props (e.g. {{ariaExamples}}), as static 
 Do not hand-write `role`/`aria-*` that a primitive already renders (`Icon` sets `aria-hidden`
 or `role="img"` + `aria-label` from `label`; `Switch` sets `role="switch"`).
 
-## 4. Colors only via shadcn token classes
+## 4. Colors only via semantic token classes
 
 Style with token utility classes only: `bg-background`, `text-foreground`, `bg-primary`,
 `text-primary-foreground`, `bg-secondary`, `bg-muted`, `text-muted-foreground`, `bg-accent`,

@@ -41,7 +41,7 @@ function isEventHandler(key: string, value: unknown): value is (...args: unknown
 }
 
 /**
- * Slot merges its props onto its single child element (Radix-style `asChild`).
+ * Slot merges its props onto its single child element (polymorphic `asChild`).
  *
  * - `className` is merged via `cn` (clsx + tailwind-merge), so caller classes win.
  * - `ref` is merged with the child's own ref.

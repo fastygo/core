@@ -193,7 +193,7 @@ export interface PartDef {
    * escape hatch) and referenced by `attrClass()` in the render tree.
    */
   classes?: ClassSpec;
-  /** React runtime: support Radix-style `asChild` via the shared Slot. */
+  /** React runtime: support polymorphic `asChild` via the shared Slot. */
   asChild?: boolean;
 }
 

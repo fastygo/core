@@ -1,6 +1,6 @@
 /**
  * React emitter — one `<stem>.tsx` per brick, forwardRef components, shared
- * classes helpers, Radix-style `asChild` via Slot where the contract allows.
+ * classes helpers, polymorphic `asChild` via Slot where the contract allows.
  */
 
 import type { Expr } from "../domain/expr";

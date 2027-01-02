@@ -1,6 +1,6 @@
 # Adminity design tokens
 
-Shadcn-compatible CSS variables in OKLCH for three skins:
+Semantic theme CSS variables in OKLCH for three skins:
 
 - **Sky**: sky-blue primary; default skin.
 - **Minimal**: neutral black and white.

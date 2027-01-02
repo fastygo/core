@@ -12,7 +12,7 @@ Dependency direction:
 fastygo/server  <-  fastygo/core  <-  adminity (starter) + fastygo/crm / fastygo/cms (domain modules)
 ```
 
-The admin core aims at 1:1 feature parity with [Tungsten](https://github.com/tungstengo/tungsten); see [the parity matrix](docs/parity-tungsten.md) for the current status. Domain modules add
+The admin core aims at 1:1 feature parity with the reference admin panel; see [the parity matrix](docs/parity-tungsten.md) for the current status. Domain modules add
 scenarios (CRM, CMS, PIM) as Entity v3 schemas, workflows and screen specifications; see
 [ADR-0001](docs/adr/ADR-0001-core-extracted-from-adminity.md).
 
@@ -148,6 +148,6 @@ go test ./...
 
 ## Credits
 
-- Feature parity target: [Tungsten](https://github.com/tungstengo/tungsten).
+- Feature parity target: the reference admin panel described in [the parity matrix](docs/parity-tungsten.md).
 - Icons: [Iconoir](https://iconoir.com) by Luca Burgio, MIT license (`packages/icons/LICENSE-iconoir`). `drag-handle` is an original fastygo icon.
 - Font: IBM Plex Sans, SIL Open Font License 1.1 (`packages/fonts/LICENSE-OFL.txt`).
