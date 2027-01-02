@@ -1,6 +1,8 @@
 package panel
 
 import (
+	"context"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -22,14 +24,15 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 	// remember-me cookie.
 	mw = append(slices.Clip(mw), panelIdle{p})
 	rawH := p.Handler()
-	buffered := fgauth.BufferedHandler(rawH)
-	stream := web.WrapHandler(rawH)
+	buffered := fgauth.BufferedHandler(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		rawH.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), bufferedBodyKey{}, true)))
+	}))
 	if err := p.InitError(); err != nil {
 		panic(err)
 	}
-	mcpH := web.WrapHandler(p.MCPHandler())
-
-	r.Any(MCPPath, mcpH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	// Raw handlers leave the body for pkg/requestbody, so its read deadlines
+	// apply while the client is still sending.
+	r.Handle(MCPPath, p.MCPHandler()).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	r.Handle("POST "+base+"/api/uploads", rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	// Auth and other small routes that finalize the session or remember cookie
 	// stay buffered so the handler runs before Laravel Go saves the session.
@@ -46,8 +49,8 @@ func Mount(r *routing.Router, p *Panel, mw ...web.Middleware) {
 		r.Any(pattern, buffered).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	}
 	r.Handle("POST "+base+"/api/resources/{dataset}/{collection}/import.csv", rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
-	r.Any(base+"/{path...}", stream).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
-	r.Any(base, stream).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	r.Handle(base+"/{path...}", rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
+	r.Handle(base, rawH).Limits(web.Limits{Body: web.NoLimit, Uploads: web.NoLimit}).Middleware(mw...)
 	// The framework's default callback is /auth/{provider}/callback. Mount it
 	// for every provider, including providers that tenants add after startup.
 	// The panel also serves {base}/api/auth/social/{provider}/callback.

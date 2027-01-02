@@ -425,7 +425,7 @@ func (p *Panel) runCustomAction(w http.ResponseWriter, r *http.Request, s meta.S
 		IDs   []string       `json:"ids"`
 		Input map[string]any `json:"input"`
 	}
-	_ = decode(r, &body)
+	_ = decodeOptional(r, &body, true)
 	if body.Input == nil {
 		body.Input = map[string]any{}
 	}

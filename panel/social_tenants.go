@@ -243,6 +243,9 @@ func (p *Panel) socialRestartRequired(cfg authconfig.Config) []string {
 // tenant after startup.
 func (p *Panel) defaultSocialCallback() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ReadDeadlineProbe != nil {
+			ReadDeadlineProbe(w)
+		}
 		rest := strings.TrimPrefix(r.URL.Path, "/auth/")
 		name, ok := strings.CutSuffix(rest, "/callback")
 		if !ok || name == "" || strings.Contains(name, "/") {

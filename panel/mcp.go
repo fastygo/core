@@ -25,7 +25,11 @@ type capture struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
+	// underlying is the connection writer, used for read deadlines.
+	underlying http.ResponseWriter
 }
+
+func (c *capture) Unwrap() http.ResponseWriter { return c.underlying }
 
 func (c *capture) Header() http.Header { return c.header }
 func (c *capture) Write(b []byte) (int, error) {
@@ -124,9 +128,11 @@ func (p *Panel) MCPHandler() http.Handler {
 			ctx = context.WithValue(ctx, mcpScopesKey{}, keyScopes)
 		}
 		r = r.WithContext(ctx)
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, p.maxRequestBytes()))
+		body, err := p.readMCPBody(w, r)
 		if err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_request", "Could not read the request.")
+			if !writeBodyFailure(w, err) {
+				writeErr(w, http.StatusBadRequest, "bad_request", "Could not read the request.")
+			}
 			return
 		}
 		if out, denied := p.strictMCPRequest(r, s, body); denied {
@@ -148,7 +154,10 @@ func (p *Panel) MCPHandler() http.Handler {
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.ContentLength = int64(len(body))
-		rec := &capture{header: http.Header{}}
+		rec := &capture{header: http.Header{}, underlying: w}
+		if ReadDeadlineProbe != nil {
+			ReadDeadlineProbe(rec)
+		}
 		server.ServeHTTP(rec, r)
 		out := p.scopeMCPResponse(r, s, p.mapMCPRecordError(r.Context(), body, rec.body.Bytes()))
 		for k, v := range rec.header {

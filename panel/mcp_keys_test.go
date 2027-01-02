@@ -20,7 +20,7 @@ func mcpBearerPost(t *testing.T, h http.Handler, token, body string) *httptest.R
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
+	withTestDeadlines(h).ServeHTTP(w, req)
 	return w
 }
 

@@ -58,9 +58,21 @@ func (p *Panel) storedAuthConfig(r *http.Request) (config.Config, bool, error) {
 	return cfg, true, nil
 }
 
+// readAuthConstructorBody reads an auth configuration document, capped at 1 MiB.
+func (p *Panel) readAuthConstructorBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	limit := min(p.maxRequestBytes(), int64(1<<20))
+	if bodyState(r) == nil {
+		return io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	}
+	if err := p.openBody(w, r, p.requestBodyOptions(limit)); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(r.Body)
+}
+
 // readAuthConfigBody loads the request body as auth.config.json.
 func (p *Panel) readAuthConfigBody(w http.ResponseWriter, r *http.Request) (config.Config, []byte, error) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	body, err := p.readAuthConstructorBody(w, r)
 	if err != nil {
 		return config.Config{}, nil, err
 	}
@@ -169,7 +181,7 @@ func (p *Panel) handleAuthConstructorExport(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var cfg config.Config
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	body, err := p.readAuthConstructorBody(w, r)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Invalid request.")
 		return

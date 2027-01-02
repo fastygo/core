@@ -221,7 +221,7 @@ func newOverlapFixture(t *testing.T, kind string) *overlapFixture {
 	f.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		holder := &overlapHolder{}
 		rec := httptest.NewRecorder()
-		app.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), overlapHolderKey{}, holder)))
+		withTestDeadlines(app).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), overlapHolderKey{}, holder)))
 		for _, ck := range rec.Result().Cookies() {
 			if ck.Name == "laravel_session" && holder.id != "" {
 				f.cookieIDs.Store(ck.Value, holder.id)

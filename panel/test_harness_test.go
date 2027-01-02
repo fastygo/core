@@ -110,12 +110,14 @@ func mountTestPanel(t testing.TB, p *panel.Panel, env *testAuthEnv) http.Handler
 		},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Remove(middleware.ValidateCSRFToken{}, middleware.TrustHosts{})
+			m.Global = panel.WithStreamingUploads(m.Global)
 			m.Web = append(m.Web, fgauth.RememberHash{}, lgauth.Session[fgauth.User]{}, fgauth.SessionBridge{})
 		},
 		Routes: laravel.Routes{
 			Web: func(r *routing.Router, _ *config.Config) {
 				func(g *routing.Router) {
 					panel.Mount(g, p)
+					mountedTestRoutes[p] = g.Routes
 				}(r)
 			},
 		},
@@ -135,7 +137,7 @@ func mountTestPanel(t testing.TB, p *panel.Panel, env *testAuthEnv) http.Handler
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = app.Close() })
-	return app
+	return withTestDeadlines(app)
 }
 
 func newTestPanel(t testing.TB, svc *service.CoreService, m *meta.Store, cfg panel.Config) (*client, *panel.Panel, *testAuthEnv) {

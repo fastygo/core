@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -83,5 +84,11 @@ func newInternalTestPanel(t testing.TB, svc *service.CoreService, m *meta.Store,
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = app.Close() })
-	return p, app
+	return p, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rec, ok := w.(*httptest.ResponseRecorder); ok {
+			app.ServeHTTP(internalDeadlineRecorder{rec}, r)
+			return
+		}
+		app.ServeHTTP(w, r)
+	})
 }

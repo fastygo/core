@@ -106,6 +106,8 @@ type Config struct {
 	// MaxSnapshotImports limits concurrent CSV imports. Zero uses DefaultMaxSnapshotImports (1).
 	// A negative value is rejected when the panel starts.
 	MaxSnapshotImports int
+	// BodyDeadlines sets the progress deadlines for streamed request bodies.
+	BodyDeadlines BodyDeadlines
 	// ConfirmTTL sets how long password re-confirmation remains valid. Default 15m.
 	ConfirmTTL time.Duration
 	// RemoteBackups optionally mirrors created backups to remote object storage.
@@ -258,9 +260,16 @@ func (p *Panel) api(pattern string, h func(w http.ResponseWriter, r *http.Reques
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			token := r.Header.Get("X-CSRF-Token")
 			if token == "" && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
-				r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-				if err := r.ParseForm(); err == nil {
-					token = r.PostForm.Get("csrf")
+				var openErr error
+				if bodyState(r) != nil {
+					openErr = p.openBody(w, r, p.requestBodyOptions(min(p.maxRequestBytes(), int64(1<<20))))
+				} else {
+					r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+				}
+				if openErr == nil {
+					if err := r.ParseForm(); err == nil {
+						token = r.PostForm.Get("csrf")
+					}
 				}
 			}
 			if token == "" && r.URL.Path == p.cfg.Path+"/api/tenant" && isTenantForm(r) {
@@ -445,6 +454,9 @@ func (p *Panel) Handler() http.Handler {
 			ReadDeadlineProbe(sr)
 		}
 		p.limitRequestBody(p.mux).ServeHTTP(sr, r.WithContext(ctx))
+		if sr.body != nil && sr.body.failure != nil && !sr.wrote {
+			sr.intercept(http.StatusOK)
+		}
 		p.httpTotal.Add(1)
 		if sr.status >= 500 {
 			p.http5xx.Add(1)
@@ -462,12 +474,56 @@ func (p *Panel) HTTPStats() (total int64, errors5xx int64) {
 
 type statusRecorder struct {
 	http.ResponseWriter
+	status     int
+	body       *streamedBody
+	wrote      bool
+	suppressed bool
+}
+
+// intercept replaces a handler's response with the body error when reading the
+// request body failed, including when the handler ignored that error.
+func (s *statusRecorder) intercept(code int) bool {
+	if s.wrote {
+		return s.suppressed
+	}
+	s.wrote = true
+	if s.body == nil || s.body.failure == nil {
+		return false
+	}
+	var maxErr *http.MaxBytesError
+	if code == http.StatusRequestEntityTooLarge && errors.As(s.body.failure, &maxErr) {
+		// The handler already wrote a specific size-limit response.
+		return false
+	}
+	s.suppressed = true
+	rec := &bodyErrorWriter{target: s.ResponseWriter}
+	writeBodyFailure(rec, s.body.failure)
+	s.status = rec.status
+	return true
+}
+
+type bodyErrorWriter struct {
+	target http.ResponseWriter
 	status int
 }
 
+func (b *bodyErrorWriter) Header() http.Header         { return b.target.Header() }
+func (b *bodyErrorWriter) WriteHeader(code int)        { b.status = code; b.target.WriteHeader(code) }
+func (b *bodyErrorWriter) Write(p []byte) (int, error) { return b.target.Write(p) }
+
 func (s *statusRecorder) WriteHeader(code int) {
+	if s.intercept(code) {
+		return
+	}
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusRecorder) Write(p []byte) (int, error) {
+	if s.intercept(http.StatusOK) {
+		return len(p), nil
+	}
+	return s.ResponseWriter.Write(p)
 }
 
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
@@ -521,9 +577,16 @@ func coreErr(w http.ResponseWriter, err error) {
 }
 
 func decode(r *http.Request, v any) error {
-	// The body is already capped by limitRequestBody (MaxRequestBytes).
-	dec := json.NewDecoder(r.Body)
-	return dec.Decode(v)
+	return decodeOptional(r, v, false)
+}
+
+func decodeOptional(r *http.Request, v any, allowEmpty bool) error {
+	if b := bodyState(r); b != nil {
+		_, err := decodeBody(b.w, r, v, allowEmpty, 0)
+		return err
+	}
+	// Buffered auth routes: the body is capped by limitRequestBody.
+	return json.NewDecoder(r.Body).Decode(v)
 }
 
 // logFailure logs err at error level, or at debug level when the client canceled the request or its deadline passed.

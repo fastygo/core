@@ -71,13 +71,13 @@ Laravel Go v0.7.0 creates the HTTP server in `serve.go`. The production `serve` 
 
 `App.Serve` builds that server itself. Laravel Go v0.7.0 has no option or hook to change these fields, so core does not override them and does not patch the dependency. `SERVER_BODY_TIMEOUT` (default 60 seconds) bounds how long a request body may stall between bytes.
 
-Progress-based read deadlines for core uploads and panel JSON bodies are pending: fastygo/server keeps that helper in an internal package, and core will reuse it once it is exported. Core does not duplicate it.
+Core uses fastygo/server's `pkg/requestbody`: `requestbody.Reader` for uploads, multipart and binary bodies, and CSV imports, and `requestbody.DecodeJSON` for panel JSON on streamed routes. These use the `ADMINITY_REQUEST_BODY_*` settings for ordinary requests and the `ADMINITY_SNAPSHOT_IMPORT_*` settings for CSV imports. A body that stalls or arrives too slowly gets HTTP 408; an oversized body gets HTTP 413. Streamed panel and MCP routes are mounted with `routing.Router.Handle` so Laravel Go does not read their bodies first. Hosts that build their own Laravel Go application call `panel.WithStreamingUploads` on the global middleware stack so upload and import bodies are not prefetched before the panel runs.
 
 `httpapi.ConnContext` is not wired. Laravel Go v0.7.0 builds `http.Server` itself and offers no `ConnContext` hook (`serve.go:79-85` sets only `Handler`, `ReadHeaderTimeout`, `IdleTimeout`, `BaseContext` and `ErrorLog`).
 
 `fgauth.BufferedHandler` runs the handler before Laravel Go saves the session and writes the response into an in-memory recorder. That recorder does not implement `Unwrap`, so `SetReadDeadline` returns `http.ErrNotSupported`. It stays only on small auth routes that finalize the session or remember cookie: `/admin/api/auth/...`, `/admin/api/profile...`, `/admin/api/tenant`, `/admin/api/plugins/impersonate...`, social callbacks, and the named two-factor and reset-password pages. Those bodies are bounded by `web.Limits.Body` and `SERVER_BODY_TIMEOUT`.
 
-Other panel routes, including panel JSON writes, and the MCP endpoint use `web.WrapHandler` or `routing.Router.Handle`, which stream to the real connection. `statusRecorder` and `statusWriter` implement `Unwrap`. `TestReadDeadlineThroughRawUploadRoute` and `TestReadDeadlineThroughStreamingPanelAndMCP` fail if `SetReadDeadline` returns `http.ErrNotSupported` on those routes.
+Other panel routes, including panel JSON writes, and the MCP endpoint use `routing.Router.Handle`, which streams to the real connection. `statusRecorder`, `statusWriter` and the MCP `capture` writer implement `Unwrap`. `TestDeadlineSupportOnEveryStreamedRouteGroup` calls `requestbody.CheckDeadlineSupport` on every mounted route group and lists the auth-only buffered routes explicitly; `TestReadDeadlineThroughRawUploadRoute` and `TestReadDeadlineThroughStreamingPanelAndMCP` also check deadline support.
 
 A guest response that only refreshes the session cookie can arrive after login rotates the session ID. Its `Set-Cookie` would put the guest ID back and the next request would be unauthenticated. Guest responses that repeat the request's session ID no longer send that cookie. The first response without a cookie still sets one, and authenticated responses still refresh it.
 
@@ -92,10 +92,18 @@ When Caddy is in front of the application, set server timeouts and body limits t
 Example:
 
 ```caddy
-example.com {
-  request_body {
-    max_size 1MiB
+{
+  servers {
+    timeouts {
+      read_header    10s
+      read_body      1m
+      read_body_idle 30s
+      idle           2m
+    }
   }
+}
+
+example.com {
   @imports path /admin/api/resources/*/import.csv /admin/api/uploads
   handle @imports {
     request_body {
@@ -103,8 +111,15 @@ example.com {
     }
     reverse_proxy 127.0.0.1:8080
   }
-  reverse_proxy 127.0.0.1:8080
+  handle {
+    request_body {
+      max_size 1MiB
+    }
+    reverse_proxy 127.0.0.1:8080
+  }
 }
 ```
 
 Set Caddy `servers` timeouts `read_header`, `read_body` and `idle` in the global options. Keep `read_body` moderate for the global 1 MiB routes. Do not set a hard total read time on the import route.
+
+The two `handle` blocks are mutually exclusive, so the 1 MiB limit does not apply to imports. Caddy's `read_body` applies to the whole server and cannot be disabled for a single route. If imports need longer than this limit, send them through a separate Caddy server without `read_body`, or remove `read_body` and keep `read_body_idle`, which resets whenever data arrives.

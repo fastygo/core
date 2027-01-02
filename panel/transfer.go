@@ -113,11 +113,18 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 		return
 	}
 	defer release()
-	r.Body = http.MaxBytesReader(w, r.Body, p.maxSnapshotBytes())
+	if err := p.openBody(w, r, p.importBodyOptions()); err != nil {
+		if !writeBodyFailure(w, err) {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Could not read uploaded CSV.")
+		}
+		return
+	}
 	var rd io.Reader = r.Body
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := r.ParseMultipartForm(5 << 20); err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_request", "Could not read uploaded CSV.")
+			if !writeBodyFailure(w, err) {
+				writeErr(w, http.StatusBadRequest, "bad_request", "Could not read uploaded CSV.")
+			}
 			return
 		}
 		f, _, err := r.FormFile("file")
@@ -132,7 +139,9 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 	cr.FieldsPerRecord = -1
 	headers, err := cr.Read()
 	if err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "CSV is empty or malformed.")
+		if !writeBodyFailure(w, err) {
+			writeErr(w, http.StatusBadRequest, "bad_request", "CSV is empty or malformed.")
+		}
 		return
 	}
 	// Map CSV column index to schema field name (case-insensitive name or label).
@@ -206,6 +215,10 @@ func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.S
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
 				writeErr(w, http.StatusRequestEntityTooLarge, "payload_too_large", "The CSV import is larger than the snapshot limit.")
+				return
+			}
+			if b := bodyState(r); b != nil && b.failure != nil {
+				writeBodyFailure(w, b.failure)
 				return
 			}
 			failed++

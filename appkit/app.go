@@ -508,18 +508,20 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 		_ = rt.Close()
 		return nil, err
 	}
-	if _, err := ResolveBodyDeadlines(BodyDeadlines{
+	deadlines, err := ResolveBodyDeadlines(BodyDeadlines{
 		RequestBodyIdleTimeout:    cfg.RequestBodyIdleTimeout,
 		RequestBodyWindow:         cfg.RequestBodyWindow,
 		RequestBodyMinBytes:       cfg.RequestBodyMinBytes,
 		SnapshotImportIdleTimeout: cfg.SnapshotImportIdleTimeout,
 		SnapshotImportWindow:      cfg.SnapshotImportWindow,
 		SnapshotImportMinBytes:    cfg.SnapshotImportMinBytes,
-	}); err != nil {
+	})
+	if err != nil {
 		_ = rt.Close()
 		return nil, err
 	}
 	pcfg := panel.Config{
+		BodyDeadlines:      deadlines,
 		MaxRequestBytes:    limits.MaxRequestBytes,
 		MaxSnapshotBytes:   limits.MaxSnapshotBytes,
 		MaxSnapshotImports: limits.MaxSnapshotImports,
@@ -675,6 +677,7 @@ func (rt *Runtime) Handler() (http.Handler, error) {
 		},
 		Middleware: func(m *laravel.Middleware, sessionCfg *config.Config) {
 			m.Remove(middleware.ValidateCSRFToken{}, middleware.TrustHosts{})
+			m.Global = panel.WithStreamingUploads(m.Global)
 			m.Web = panel.WithConcurrentSessions(m.Web, sessionCfg.Session.Encrypt)
 			m.Web = append(m.Web, fgauth.RememberHash{}, lgauth.Session[fgauth.User]{}, fgauth.SessionBridge{})
 		},
@@ -746,6 +749,7 @@ func Options(cfg Config) laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, sessionCfg *config.Config) {
 			m.Remove(middleware.ValidateCSRFToken{}, middleware.TrustHosts{})
+			m.Global = panel.WithStreamingUploads(m.Global)
 			m.Web = panel.WithConcurrentSessions(m.Web, sessionCfg.Session.Encrypt)
 			m.Web = append(m.Web, fgauth.RememberHash{}, lgauth.Session[fgauth.User]{}, fgauth.SessionBridge{})
 		},

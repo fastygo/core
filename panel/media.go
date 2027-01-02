@@ -221,14 +221,21 @@ func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Sess
 		writeErr(w, http.StatusRequestEntityTooLarge, "too_large", tooLargeMessage(limit))
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
+	if err := p.openBody(w, r, p.requestBodyOptions(bodyLimit)); err != nil {
+		if !writeBodyFailure(w, err) {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Attach a file.")
+		}
+		return
+	}
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
 			writeErr(w, http.StatusRequestEntityTooLarge, "too_large", tooLargeMessage(limit))
 			return
 		}
-		writeErr(w, http.StatusBadRequest, "bad_request", "Attach a file.")
+		if !writeBodyFailure(w, err) {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Attach a file.")
+		}
 		return
 	}
 	defer r.MultipartForm.RemoveAll()

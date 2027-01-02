@@ -27,7 +27,7 @@ func mcpPost(t *testing.T, h http.Handler, c *client, body string, csrf bool) (*
 		}
 	}
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
+	withTestDeadlines(h).ServeHTTP(w, req)
 	var out map[string]any
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
 	return w, out

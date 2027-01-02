@@ -2,6 +2,7 @@ package appkit
 
 import (
 	"fmt"
+	"github.com/fastygo/core/panel"
 	"math"
 	"os"
 	"strconv"
@@ -142,16 +143,8 @@ func ResolveSnapshotExportWait(configured time.Duration) (time.Duration, error) 
 }
 
 // BodyDeadlines are the progress-based request body deadlines from fastygo/server.
-// Zero means the server default. They are validated at startup. Applying them to
-// core uploads and panel JSON waits until fastygo/server exports its helper.
-type BodyDeadlines struct {
-	RequestBodyIdleTimeout    time.Duration
-	RequestBodyWindow         time.Duration
-	RequestBodyMinBytes       int64
-	SnapshotImportIdleTimeout time.Duration
-	SnapshotImportWindow      time.Duration
-	SnapshotImportMinBytes    int64
-}
+// Zero means the server default.
+type BodyDeadlines = panel.BodyDeadlines
 
 func durationFromEnv(name string, configured time.Duration) (time.Duration, error) {
 	if configured < 0 {

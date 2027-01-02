@@ -1,7 +1,10 @@
 package panel
 
 import (
+	"context"
 	"fmt"
+	"github.com/fastygo/server/pkg/httpapi"
+	"github.com/fastygo/server/pkg/requestbody"
 	"net/http"
 	"strings"
 	"sync"
@@ -15,8 +18,8 @@ import (
 // Defaults for Config.MaxRequestBytes, Config.MaxSnapshotBytes and
 // Config.MaxSnapshotImports. They match fastygo/server ADR-0033.
 const (
-	DefaultMaxRequestBytes    int64 = 1 << 20
-	DefaultMaxSnapshotBytes   int64 = 256 << 20
+	DefaultMaxRequestBytes    int64 = requestbody.DefaultMaxBytes
+	DefaultMaxSnapshotBytes   int64 = httpapi.DefaultMaxSnapshotBytes
 	DefaultMaxSnapshotImports       = 1
 )
 
@@ -52,6 +55,11 @@ func (p *Panel) initLimits() {
 	case p.cfg.MaxSnapshotImports < 0:
 		p.initErr = fmt.Errorf("MaxSnapshotImports must not be negative")
 	}
+	if p.initErr == nil {
+		if err := p.cfg.BodyDeadlines.Validate(); err != nil {
+			p.initErr = fmt.Errorf("body deadlines: %w", err)
+		}
+	}
 	p.csvImports = make(chan struct{}, p.maxSnapshotImports())
 }
 
@@ -61,20 +69,36 @@ func (p *Panel) InitError() error {
 	return p.initErr
 }
 
-// limitRequestBody caps the body of requests that carry one. Media uploads and
-// CSV imports keep their own limits (the upload limit and MaxSnapshotBytes).
-// Every other body, including module routes registered with HandleAPI, is
-// wrapped in http.MaxBytesReader with MaxRequestBytes, so a handler that
-// forgets its own limit still cannot read an unbounded body.
+// limitRequestBody attaches the server's body reader to requests that carry a
+// body. Streamed handlers use requestbody directly for uploads, imports and
+// JSON; module routes that read r.Body get the same reader lazily. Uploads and
+// CSV imports have their own limits. Buffered auth routes cannot set read
+// deadlines; their small bodies are bounded by size and by SERVER_BODY_TIMEOUT.
 func (p *Panel) limitRequestBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Body != nil && r.Body != http.NoBody && r.Method != http.MethodGet && r.Method != http.MethodHead {
-			path := r.URL.Path
-			upload := path == p.cfg.Path+"/api/uploads"
-			csv := strings.HasPrefix(path, p.cfg.Path+"/api/resources/") && strings.HasSuffix(path, "/import.csv")
-			if !upload && !csv {
+		path := r.URL.Path
+		upload := path == p.cfg.Path+"/api/uploads"
+		csv := strings.HasPrefix(path, p.cfg.Path+"/api/resources/") && strings.HasSuffix(path, "/import.csv")
+		if isBufferedBody(r) {
+			if r.Body != nil && r.Body != http.NoBody && r.Method != http.MethodGet && r.Method != http.MethodHead && !upload && !csv {
 				r.Body = http.MaxBytesReader(w, r.Body, p.maxRequestBytes())
 			}
+			next.ServeHTTP(w, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			original := r.Body
+			if original == nil {
+				original = http.NoBody
+			}
+			b := &streamedBody{p: p, w: w, original: original}
+			r = r.WithContext(context.WithValue(r.Context(), bodyStateKey{}, b))
+			b.req = r
+			r.Body = b
+			if sr, ok := w.(*statusRecorder); ok {
+				sr.body = b
+			}
+			defer b.Close()
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -103,7 +127,12 @@ func (p *Panel) mcpPrincipal(r *http.Request) domain.Principal {
 // mcpInitError builds the MCP handler once and returns its construction error.
 func (p *Panel) mcpInitError() error {
 	p.mcpOnce.Do(func() {
-		h, err := mcp.NewHandler(p.svc, p.mcpPrincipal, mcp.WithConfig(mcp.Config{MaxRequestBytes: p.maxRequestBytes()}))
+		h, err := mcp.NewHandler(p.svc, p.mcpPrincipal, mcp.WithConfig(mcp.Config{
+			MaxRequestBytes:        p.maxRequestBytes(),
+			RequestBodyIdleTimeout: p.cfg.BodyDeadlines.RequestBodyIdleTimeout,
+			RequestBodyWindow:      p.cfg.BodyDeadlines.RequestBodyWindow,
+			RequestBodyMinBytes:    p.cfg.BodyDeadlines.RequestBodyMinBytes,
+		}))
 		if err != nil {
 			p.mcpErr = fmt.Errorf("mcp handler: %w", err)
 			return

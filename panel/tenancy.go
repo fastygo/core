@@ -200,7 +200,6 @@ func (p *Panel) handleSwitchTenant(w http.ResponseWriter, r *http.Request, s met
 	var decodeErr error
 	if form {
 		// The CSRF check parses the form only when the token is not in a header.
-		r.Body = http.MaxBytesReader(w, r.Body, p.maxRequestBytes())
 		decodeErr = r.ParseForm()
 		body.ID = r.PostForm.Get("id")
 	} else {

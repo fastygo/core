@@ -265,6 +265,9 @@ func (p *Panel) authAPI(pick authPick) func(http.ResponseWriter, *http.Request, 
 
 func (p *Panel) socialCallbackHandler(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ReadDeadlineProbe != nil {
+			ReadDeadlineProbe(w)
+		}
 		p.authHandlers.SocialCallbackFor(name).ServeHTTP(w, r)
 	})
 }

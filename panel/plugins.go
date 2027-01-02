@@ -229,7 +229,7 @@ func (p *Panel) registerPluginRoutes(base string) {
 				ID      string `json:"id"`
 			} `json:"jobs"`
 		}
-		_ = decode(r, &body)
+		_ = decodeOptional(r, &body, true)
 		retried, failed := 0, 0
 		if len(body.Jobs) > 0 {
 			for _, item := range body.Jobs {
