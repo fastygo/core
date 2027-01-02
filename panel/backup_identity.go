@@ -120,21 +120,40 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 		profileByName[strings.ToLower(pr.Username)] = pr
 	}
 
-	allowedUser := func(username, email string) bool {
+	// installEmail is the email stored by this installation, never the archive.
+	// The archive checksum is not a signature, so an edited archive must not be
+	// able to choose the email used for a membership check.
+	installEmail := map[string]string{}
+	for _, pr := range existingProfiles {
+		if pr.Email != "" {
+			installEmail[strings.ToLower(pr.Username)] = pr.Email
+		}
+	}
+	if p.cfg.Users != nil {
+		if authUsers, err := p.cfg.Users.ListUsers(ctx); err == nil {
+			for _, au := range authUsers {
+				if au.Email == "" {
+					continue
+				}
+				installEmail[strings.ToLower(au.Email)] = au.Email
+				if au.Name != "" {
+					installEmail[strings.ToLower(au.Name)] = au.Email
+				}
+			}
+		}
+	}
+
+	// allowRestore decides whether an archived user or profile may be applied.
+	// Existing users are matched with the email stored by this installation.
+	// New users are added only when tenants.json defines their membership by login.
+	allowRestore := func(username string, exists bool) bool {
 		if !scoped {
 			return true
 		}
-		return p.sessionInTenant(ctx, tid, username, email)
-	}
-
-	emailByUser := map[string]string{}
-	for _, pr := range bk.Panel.Profiles {
-		emailByUser[strings.ToLower(pr.Username)] = pr.Email
-	}
-	for _, pr := range existingProfiles {
-		if _, ok := emailByUser[strings.ToLower(pr.Username)]; !ok {
-			emailByUser[strings.ToLower(pr.Username)] = pr.Email
+		if exists {
+			return p.sessionInTenant(ctx, tid, username, installEmail[strings.ToLower(username)])
 		}
+		return p.sessionInTenant(ctx, tid, username, "")
 	}
 
 	for _, role := range bk.Panel.Roles {
@@ -158,11 +177,10 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 
 	for _, u := range bk.Panel.Users {
 		username := u["username"]
-		email := emailByUser[strings.ToLower(username)]
-		if !allowedUser(username, email) {
+		cur, exists := userByName[strings.ToLower(username)]
+		if !allowRestore(username, exists) {
 			continue
 		}
-		cur, exists := userByName[strings.ToLower(username)]
 		if !scoped {
 			if err := p.meta.PutUser(ctx, username, u["name"], u["role"]); err != nil {
 				return nil, err
@@ -181,10 +199,11 @@ func (p *Panel) restoreGlobalIdentity(ctx context.Context, tid string, bk backup
 	}
 
 	for _, pr := range bk.Panel.Profiles {
-		if !allowedUser(pr.Username, pr.Email) {
+		_, userExists := userByName[strings.ToLower(pr.Username)]
+		cur, exists := profileByName[strings.ToLower(pr.Username)]
+		if !allowRestore(pr.Username, userExists || exists) {
 			continue
 		}
-		cur, exists := profileByName[strings.ToLower(pr.Username)]
 		if !scoped {
 			if err := p.meta.PutProfile(ctx, pr); err != nil {
 				return nil, err
