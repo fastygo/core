@@ -203,6 +203,9 @@ func tooLargeMessage(limit int64) string {
 }
 
 func (p *Panel) handleUpload(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	if ReadDeadlineProbe != nil {
+		ReadDeadlineProbe(w)
+	}
 	if !p.Can(r.Context(), s.Role, "media", "create") {
 		writeErr(w, http.StatusForbidden, "forbidden", "Role cannot upload files.")
 		return

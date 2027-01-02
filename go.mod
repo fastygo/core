@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/fastygo/auth v0.0.0-20270101033604-1a932a2e0513
-	github.com/fastygo/server v0.0.0-20270102051845-b66e2dd94b8c
+	github.com/fastygo/server v0.0.0-20270102054527-e3c53415c3a2
 	github.com/jackc/pgx/v5 v5.14.1
 	go.laravel.com v0.7.0
 	golang.org/x/net v0.64.0

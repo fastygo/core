@@ -40,7 +40,7 @@ With one process per installation, an out-of-memory kill stops the whole install
 
 ## Request body limits
 
-Following fastygo/server ADR-0033, `appkit.Config` exposes `MaxRequestBytes` (default 1 MiB, env `ADMINITY_MAX_REQUEST_BYTES`), `MaxSnapshotBytes` (default 256 MiB, env `ADMINITY_MAX_SNAPSHOT_BYTES`) and `MaxSnapshotImports` (default 1, env `ADMINITY_MAX_SNAPSHOT_IMPORTS`). `appkit.ResolveBodyLimits` reads the same environment variables for applications that build the panel themselves, such as adminity. The panel wraps every request body except media uploads and CSV imports in `http.MaxBytesReader` with `MaxRequestBytes`, which also covers module routes. The MCP endpoint applies `MaxRequestBytes` itself. CSV imports use `MaxSnapshotBytes`, and a CSV body over that limit returns HTTP 413 `payload_too_large`. Media uploads keep their own upload limit. At most `MaxSnapshotImports` CSV imports run at once; another import is rejected before its body is read with HTTP 503, `Retry-After: 1` and `snapshot_import_busy`. A negative limit fails startup. The MCP handler is constructed with the configured request limit, and a construction error, such as colliding module tools, stops startup with a non-zero exit.
+Following fastygo/server ADR-0033, `appkit.Config` exposes `MaxRequestBytes` (default 1 MiB, env `ADMINITY_MAX_REQUEST_BYTES`), `MaxSnapshotBytes` (default 256 MiB, env `ADMINITY_MAX_SNAPSHOT_BYTES`) and `MaxSnapshotImports` (default 1, env `ADMINITY_MAX_SNAPSHOT_IMPORTS`). `appkit.ResolveBodyLimits` reads the same environment variables for applications that build the panel themselves, such as adminity. The panel wraps every request body except media uploads and CSV imports in `http.MaxBytesReader` with `MaxRequestBytes`, which also covers module routes. The MCP endpoint applies `MaxRequestBytes` itself. CSV imports use `MaxSnapshotBytes`, and a CSV body over that limit returns HTTP 413 `payload_too_large`. Media uploads keep their own upload limit. At most `MaxSnapshotImports` CSV imports run at once; another import is rejected before its body is read with HTTP 503, `Retry-After: 1` and `snapshot_import_busy`. A negative limit fails startup. `ADMINITY_SNAPSHOT_EXPORT_WAIT` (default 5s, `SnapshotExportWait`) is validated at startup to match fastygo/server; the panel does not mount the server snapshot export endpoint, so the wait is not applied to a panel route. The MCP handler is constructed with the configured request limit, and a construction error, such as colliding module tools, stops startup with a non-zero exit.
 
 ## Session watcher cost
 
@@ -58,3 +58,21 @@ Measured with `go test ./panel -run '^$' -bench BenchmarkSessionWatcher -benchti
 | slow20ms | parallel (8) | off | 2,717,048 | 21.44 | 22.69 | 83,595 | 1,040 |
 
 The watcher adds about 0.2 ms (roughly 9%) per serial dashboard request and about 0.09 ms per parallel dashboard request, plus about 40 allocations. On a 20 ms request it adds about 200 allocations and about 3 KB, while latency stays dominated by the request itself. Peak goroutine counts were too noisy between runs to compare. The watcher stays in place until the session store redesign.
+
+## HTTP server timeouts
+
+Laravel Go v0.7.0 creates the HTTP server in `serve.go`. The production `serve` command uses:
+
+- `ReadHeaderTimeout`: 10 seconds (`go.laravel.com@v0.7.0/serve.go:81`)
+- `IdleTimeout`: 2 minutes (`go.laravel.com@v0.7.0/serve.go:82`)
+- `ReadTimeout`: unset, so there is no whole-request read timeout (`serve.go:77-82`)
+- `WriteTimeout`: unset (`serve.go:79-85`)
+- `MaxHeaderBytes`: unset, so Go uses `http.DefaultMaxHeaderBytes` (1 MiB)
+
+`App.Serve` builds that server itself. Laravel Go v0.7.0 has no option or hook to change these fields, so core does not override them and does not patch the dependency. `SERVER_BODY_TIMEOUT` (default 60 seconds) bounds how long a request body may stall between bytes.
+
+Progress-based read deadlines for core uploads and panel JSON bodies are pending: fastygo/server keeps that helper in an internal package, and core will reuse it once it is exported. Core does not duplicate it.
+
+`httpapi.ConnContext` is not wired. Laravel Go v0.7.0 builds `http.Server` itself and offers no `ConnContext` hook (`serve.go:79-85` sets only `Handler`, `ReadHeaderTimeout`, `IdleTimeout`, `BaseContext` and `ErrorLog`).
+
+Panel routes other than media uploads and CSV imports are mounted with `fgauth.BufferedHandler`, which runs the handler before Laravel Go saves the session and writes the response into an in-memory recorder. That recorder does not implement `Unwrap`, and the connection writer is not available while the handler runs. `http.NewResponseController(w).SetReadDeadline` therefore returns `http.ErrNotSupported` on those routes. Upload and CSV import routes are mounted with `routing.Router.Handle`, which streams to the connection; `TestReadDeadlineThroughRawUploadRoute` checks that `SetReadDeadline` succeeds there, including through `statusRecorder` and `statusWriter`, both of which implement `Unwrap`.

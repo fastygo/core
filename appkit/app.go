@@ -69,6 +69,23 @@ type Config struct {
 	// MaxSnapshotImports limits concurrent CSV imports. Zero reads
 	// ADMINITY_MAX_SNAPSHOT_IMPORTS, and zero there uses the default (1).
 	MaxSnapshotImports int
+	// SnapshotExportWait is how long a snapshot export may wait for a slot.
+	// Zero reads ADMINITY_SNAPSHOT_EXPORT_WAIT, and zero there uses the default (5s).
+	// The panel does not mount the fastygo/server snapshot export endpoint;
+	// the value is validated at startup so a bad setting fails before serving.
+	SnapshotExportWait time.Duration
+	// RequestBodyIdleTimeout, RequestBodyWindow and RequestBodyMinBytes are the
+	// progress deadlines for ordinary request bodies. Zero reads the matching
+	// ADMINITY_ environment variable. They are validated at startup.
+	RequestBodyIdleTimeout time.Duration
+	RequestBodyWindow      time.Duration
+	RequestBodyMinBytes    int64
+	// SnapshotImportIdleTimeout, SnapshotImportWindow and SnapshotImportMinBytes
+	// are the progress deadlines for large imports. Zero reads the matching
+	// ADMINITY_ environment variable. They are validated at startup.
+	SnapshotImportIdleTimeout time.Duration
+	SnapshotImportWindow      time.Duration
+	SnapshotImportMinBytes    int64
 }
 
 func env(key, def string) string {
@@ -484,6 +501,21 @@ func Open(ctx context.Context, cfg Config) (*Runtime, error) {
 	}
 	limits, err := cfg.bodyLimits()
 	if err != nil {
+		_ = rt.Close()
+		return nil, err
+	}
+	if _, err := ResolveSnapshotExportWait(cfg.SnapshotExportWait); err != nil {
+		_ = rt.Close()
+		return nil, err
+	}
+	if _, err := ResolveBodyDeadlines(BodyDeadlines{
+		RequestBodyIdleTimeout:    cfg.RequestBodyIdleTimeout,
+		RequestBodyWindow:         cfg.RequestBodyWindow,
+		RequestBodyMinBytes:       cfg.RequestBodyMinBytes,
+		SnapshotImportIdleTimeout: cfg.SnapshotImportIdleTimeout,
+		SnapshotImportWindow:      cfg.SnapshotImportWindow,
+		SnapshotImportMinBytes:    cfg.SnapshotImportMinBytes,
+	}); err != nil {
 		_ = rt.Close()
 		return nil, err
 	}

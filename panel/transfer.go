@@ -91,6 +91,9 @@ func uniqueTupleKey(spec domain.IndexSpec, data map[string]any) (string, bool) {
 }
 
 func (p *Panel) handleImportCSV(w http.ResponseWriter, r *http.Request, s meta.Session) {
+	if ReadDeadlineProbe != nil {
+		ReadDeadlineProbe(w)
+	}
 	res, ok := p.guard(w, r, s, "create")
 	if !ok {
 		return
