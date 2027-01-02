@@ -73,6 +73,8 @@ export interface AuthClientOptions {
   base: string;
   getCsrf: () => string;
   setCsrf: (token: string) => void;
+  /** Active tenant ID (or getter) sent as X-Adminity-Tenant on non-exempt unsafe requests. */
+  tenant?: string | (() => string | undefined);
   fetch?: AuthFetch;
   /** Called for 401 responses outside /api/auth/, which report sign-in failures themselves. */
   onUnauthenticated?: (error: AuthError) => void;
@@ -103,6 +105,14 @@ function normalizeError(res: Response, data: unknown): AuthError {
   return new AuthError(res.status, code, message, fields);
 }
 
+const TENANT_HEADER_EXEMPT_PATHS = new Set([
+  "/auth/login",
+  "/auth/logout",
+  "/auth/two-factor-challenge",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+]);
+
 export function createAuthClient(options: AuthClientOptions) {
   const base = options.base.replace(/\/+$/, "");
   const send: AuthFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -128,7 +138,13 @@ export function createAuthClient(options: AuthClientOptions) {
   async function transmit<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
     const headers = new Headers();
     const init: RequestInit = { method, headers, credentials: "same-origin" };
-    if (method !== "GET") headers.set("X-CSRF-Token", options.getCsrf());
+    if (method !== "GET") {
+      headers.set("X-CSRF-Token", options.getCsrf());
+      if (!TENANT_HEADER_EXEMPT_PATHS.has(path)) {
+        const tenantId = typeof options.tenant === "function" ? options.tenant() : options.tenant;
+        if (tenantId) headers.set("X-Adminity-Tenant", tenantId);
+      }
+    }
     if (body !== undefined) {
       headers.set("Content-Type", "application/json");
       init.body = JSON.stringify(body);

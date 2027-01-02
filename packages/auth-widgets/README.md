@@ -12,6 +12,7 @@ const auth = createAuthClient({
   base: "/admin",
   getCsrf: () => csrf,
   setCsrf: (token) => { csrf = token; },
+  tenant: () => activeTenantId,
   onUnauthenticated: () => { /* show sign-in */ },
   onPasswordConfirmationRequired: async () => {
     // Ask for the password and call auth.confirmPassword({ password }).
@@ -57,6 +58,9 @@ provider redirects are not fetched by the client.
 ## Behavior
 
 - Requests use `credentials: "same-origin"`. Every non-GET request sends `X-CSRF-Token`.
+- When `tenant` (a string or getter `() => string | undefined`) is provided, every non-GET request except the
+  allowlisted auth endpoints (`login`, `logout`, `two-factor-challenge`, `forgot-password`, `reset-password`) sends
+  `X-Adminity-Tenant`. `createConfirmableAuthClient` forwards `tenant` to both the client and password confirmation.
 - Successful sign-in, `me()`, and password-change responses update the stored CSRF token when they contain a non-empty
   `csrf`. Successful logout clears it.
 - A `password_confirmation_required` response outside `/api/auth/` calls `onPasswordConfirmationRequired`. If the callback

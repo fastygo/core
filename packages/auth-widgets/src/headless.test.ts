@@ -641,3 +641,42 @@ test("headless controllers depend only on the authentication client", () => {
   expect(imports).toEqual(["./client"]);
   expect(source).not.toMatch(/\b(?:window|document|localStorage)\b/);
 });
+
+describe("createConfirmableAuthClient tenant header", () => {
+  test("threads tenant getter to confirmPassword and retried protected call", async () => {
+    let activeTenant = "org-a";
+    const calls: Array<{ url: string; tenant: string | null }> = [];
+    let attempt = 0;
+    const { client, confirmation } = createConfirmableAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      tenant: () => activeTenant,
+      fetch: async (url, init) => {
+        calls.push({ url, tenant: new Headers(init?.headers).get("X-Adminity-Tenant") });
+        if (url.endsWith("/profile/two-factor/disable") && attempt++ === 0) {
+          return new Response(
+            JSON.stringify({ error: { code: "password_confirmation_required", message: "Confirm password" } }),
+            { status: 403, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+
+    const pending = client.disableTwoFactor();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(confirmation.getState().open).toBe(true);
+    const ok = await confirmation.submit({ password: "secret" });
+    expect(ok).toBe(true);
+    await pending;
+    expect(calls).toEqual([
+      { url: "/admin/api/profile/two-factor/disable", tenant: "org-a" },
+      { url: "/admin/api/auth/confirm", tenant: "org-a" },
+      { url: "/admin/api/profile/two-factor/disable", tenant: "org-a" },
+    ]);
+  });
+});

@@ -300,3 +300,81 @@ test("client has no runtime dependencies or panel imports", () => {
   const source = readFileSync(new URL("./client.ts", import.meta.url), "utf8");
   expect(source).not.toMatch(/^\s*(import|export .* from)\b/m);
 });
+
+describe("X-Adminity-Tenant header", () => {
+  const requiredCalls: Array<[string, (c: AuthClient) => Promise<unknown>]> = [
+    ["confirmPassword", (c) => c.confirmPassword({ password: "pw" })],
+    ["changePassword", (c) => c.changePassword({ currentPassword: "pw", newPassword: "new" })],
+    ["changeEmail", (c) => c.changeEmail({ currentPassword: "pw", email: "ann@example.com" })],
+    ["enableTwoFactor", (c) => c.enableTwoFactor()],
+    ["confirmTwoFactor", (c) => c.confirmTwoFactor({ code: "123456" })],
+    ["disableTwoFactor", (c) => c.disableTwoFactor()],
+    ["regenerateRecoveryCodes", (c) => c.regenerateRecoveryCodes()],
+    ["connectSocial", (c) => c.connectSocial("google")],
+    ["disconnectSocial", (c) => c.disconnectSocial()],
+  ];
+
+  const exemptCalls: Array<[string, (c: AuthClient) => Promise<unknown>]> = [
+    ["login", (c) => c.login({ username: "ann", password: "pw" })],
+    ["logout", (c) => c.logout()],
+    ["twoFactorChallenge", (c) => c.twoFactorChallenge({ code: "123456" })],
+    ["forgotPassword", (c) => c.forgotPassword({ email: "ann@example.com" })],
+    ["resetPassword", (c) => c.resetPassword({ token: "tok", email: "ann@example.com", password: "new" })],
+    ["options (GET)", (c) => c.options()],
+    ["me (GET)", (c) => c.me()],
+    ["socialStatus (GET)", (c) => c.socialStatus()],
+  ];
+
+  test.each(requiredCalls)("sends X-Adminity-Tenant on %s", async (_name, call) => {
+    const seen: Array<string | null> = [];
+    const client = createAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      tenant: "org-a",
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
+        return json({ ok: true });
+      },
+    });
+    await call(client);
+    expect(seen).toEqual(["org-a"]);
+  });
+
+  test.each(exemptCalls)("omits X-Adminity-Tenant on exempt/GET %s", async (_name, call) => {
+    const seen: Array<string | null> = [];
+    const client = createAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      tenant: "org-a",
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
+        return json({ ok: true });
+      },
+    });
+    await call(client);
+    expect(seen).toEqual([null]);
+  });
+
+  test("supports dynamic tenant getter and omits header when undefined", async () => {
+    let active: string | undefined = "org-a";
+    const seen: Array<string | null> = [];
+    const client = createAuthClient({
+      base: "/admin",
+      getCsrf: () => "tok",
+      setCsrf: () => {},
+      tenant: () => active,
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).get("X-Adminity-Tenant"));
+        return json({ ok: true });
+      },
+    });
+    await client.confirmPassword({ password: "pw" });
+    active = "org-b";
+    await client.changePassword({ currentPassword: "pw", newPassword: "new" });
+    active = undefined;
+    await client.disableTwoFactor();
+    expect(seen).toEqual(["org-a", "org-b", null]);
+  });
+});
