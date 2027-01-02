@@ -5,19 +5,17 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
-	"strings"
 )
 
-// sqliteExclusiveLock holds an exclusive SQLite lock on one database file.
-// The lock is held by this connection until it is closed, including across
-// processes, so another process cannot commit writes while snapshots are taken.
-type sqliteExclusiveLock struct {
+// sqliteWriteLock holds a RESERVED SQLite lock so other connections, including
+// those in another process, cannot commit writes. Readers and VACUUM INTO on a
+// different connection still work. The lock lasts until the transaction ends.
+type sqliteWriteLock struct {
 	db   *sql.DB
 	conn *sql.Conn
-	path string
 }
 
-func lockSQLiteExclusive(ctx context.Context, path string) (*sqliteExclusiveLock, error) {
+func lockSQLiteWrites(ctx context.Context, path string) (*sqliteWriteLock, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, fmt.Errorf("open %s for snapshot lock: %w", filepath.Base(path), err)
@@ -33,35 +31,20 @@ func lockSQLiteExclusive(ctx context.Context, path string) (*sqliteExclusiveLock
 		_ = db.Close()
 		return nil, fmt.Errorf("busy timeout on %s: %w", filepath.Base(path), err)
 	}
-	if _, err := conn.ExecContext(ctx, "PRAGMA locking_mode = EXCLUSIVE"); err != nil {
-		_ = conn.Close()
-		_ = db.Close()
-		return nil, fmt.Errorf("exclusive locking mode on %s: %w", filepath.Base(path), err)
-	}
-	if _, err := conn.ExecContext(ctx, "BEGIN EXCLUSIVE"); err != nil {
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		_ = conn.Close()
 		_ = db.Close()
 		return nil, fmt.Errorf("lock %s for consistent backup: %w", filepath.Base(path), err)
 	}
-	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
-		_ = conn.Close()
-		_ = db.Close()
-		return nil, fmt.Errorf("hold lock on %s: %w", filepath.Base(path), err)
-	}
-	return &sqliteExclusiveLock{db: db, conn: conn, path: path}, nil
+	return &sqliteWriteLock{db: db, conn: conn}, nil
 }
 
-func (l *sqliteExclusiveLock) snapshot(ctx context.Context, dstPath string) error {
-	escaped := strings.ReplaceAll(dstPath, "'", "''")
-	if _, err := l.conn.ExecContext(ctx, "VACUUM INTO '"+escaped+"'"); err != nil {
-		return fmt.Errorf("vacuum into %s: %w", filepath.Base(dstPath), err)
-	}
-	return sqliteIntegrityCheck(ctx, dstPath)
-}
-
-func (l *sqliteExclusiveLock) close() {
+func (l *sqliteWriteLock) close() {
 	if l == nil {
 		return
+	}
+	if l.conn != nil {
+		_, _ = l.conn.ExecContext(context.Background(), "ROLLBACK")
 	}
 	if l.conn != nil {
 		_ = l.conn.Close()

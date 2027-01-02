@@ -394,13 +394,13 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 	}
 	defer resume()
 
-	locks := make([]*sqliteExclusiveLock, 0, len(dbOrder))
+	locks := make([]*sqliteWriteLock, 0, len(dbOrder))
 	defer func() {
 		for _, l := range locks {
 			l.close()
 		}
 	}()
-	lockByPath := map[string]*sqliteExclusiveLock{}
+	lockByPath := map[string]*sqliteWriteLock{}
 	for _, absPath := range dbOrder {
 		if _, err := os.Stat(absPath); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
@@ -408,7 +408,7 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 			}
 			return DisasterManifest{}, fmt.Errorf("stat %s database %s: %w", strings.Join(dbByPath[absPath].roles, "/"), absPath, err)
 		}
-		lk, err := lockSQLiteExclusive(ctx, absPath)
+		lk, err := lockSQLiteWrites(ctx, absPath)
 		if err != nil {
 			return DisasterManifest{}, err
 		}
@@ -427,7 +427,7 @@ func CreateDisasterBackup(ctx context.Context, cfg Config, opts DisasterBackupOp
 		}
 		archiveName := uniqueArchiveName(usedNames, absPath, info.roles[0])
 		dst := filepath.Join(staging, archiveName)
-		if err := lockByPath[absPath].snapshot(ctx, dst); err != nil {
+		if err := snapshotSQLite(ctx, absPath, dst); err != nil {
 			return DisasterManifest{}, err
 		}
 		if hasRole(info.roles, "auth") {
