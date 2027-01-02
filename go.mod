@@ -3,7 +3,7 @@ module github.com/fastygo/core
 go 1.27
 
 require (
-	github.com/fastygo/auth v0.0.0-20270102102830-8a0a13da6f8c
+	github.com/fastygo/auth v0.0.0-20270102174811-fb090ba15895
 	github.com/fastygo/server v0.0.0-20270102111453-dca1170cadc2
 	github.com/jackc/pgx/v5 v5.14.1
 	go.laravel.com v0.7.0
